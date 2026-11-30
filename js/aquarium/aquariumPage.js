@@ -1,0 +1,528 @@
+/**
+ * Aquarium — Page
+ * ────────────────
+ * Renders the Aquarium section: the tank list and a tank's detail view
+ * (Overview · Maintenance · Water tabs). All writes go through
+ * aquariumState.js. Forms open in the shared bottom sheet using the
+ * `bs-tpl-aquarium*` templates in index.html.
+ *
+ * Entry point: aqInit(), called by navTo('aquarium') in index.js.
+ */
+
+let _aqOpenTankId = null;
+let _aqTab = 'overview';
+let _aqStockKind = null;       // 'fish' | 'plants' while the stock sheet is open
+let _aqMenuTaskId = null;
+let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
+let _aqLogUnsubs = [];
+const _aqLogs = { waterChanges: [], params: [] };
+
+// ── Formatting helpers ───────────────────────────────────────────
+function aqEsc(v) { return esc(v == null ? '' : String(v)); }
+
+function aqDaysAgo(ts) {
+  if (!ts || !ts.toDate) return '';
+  const start = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((start(new Date()) - start(ts.toDate())) / 86400000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+function aqFmtDay(ts) {
+  return ts && ts.toDate ? ts.toDate().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+}
+
+function aqFmtTime(ts) {
+  return ts && ts.toDate ? ts.toDate().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }) : '';
+}
+
+function aqStatusChip(task) {
+  const s = aqTaskStatus(task);
+  if (s.state === 'unscheduled') return '<span class="dash-chip chip-either">No schedule</span>';
+  if (s.state === 'due') {
+    const over = s.dueAt ? Math.floor((Date.now() - s.dueAt) / 86400000) : 0;
+    return `<span class="dash-chip aq-chip-due">${over > 0 ? `Overdue ${over}d` : 'Due now'}</span>`;
+  }
+  if (s.state === 'soon') return '<span class="dash-chip chip-near">Due tomorrow</span>';
+  return `<span class="dash-chip chip-far">Due in ${s.daysLeft} days</span>`;
+}
+
+function aqDueCount(tank) {
+  return aqTaskList(tank).filter(t => aqTaskStatus(t).state === 'due').length;
+}
+
+/** Date input value → Timestamp (now if today, otherwise midday on that date). */
+function aqTimestampFromInput(val) {
+  const todayStr = lunaDateKey();
+  if (!val || val === todayStr) return firebase.firestore.Timestamp.now();
+  return firebase.firestore.Timestamp.fromDate(new Date(val + 'T12:00:00'));
+}
+
+// ── Entry / view switching ───────────────────────────────────────
+function aqInit() {
+  aqCloseTank();
+}
+
+function aqRefresh() {
+  if (_aqOpenTankId) aqRenderTank(); else aqRenderList();
+}
+
+function aqOpenTank(id) {
+  if (!aqTankById(id)) { _aqPendingOpenId = id; return; }
+  _aqPendingOpenId = null;
+  _aqOpenTankId = id;
+  _aqTab = 'overview';
+  document.getElementById('aq-list-view').style.display = 'none';
+  document.getElementById('aq-tank-view').style.display = '';
+  if (typeof updateFabForSection === 'function') updateFabForSection('aquarium-detail');
+  _aqListenLogs(id);
+  aqRenderTank();
+  window.scrollTo(0, 0);
+}
+
+function aqCloseTank() {
+  _aqOpenTankId = null;
+  _aqPendingOpenId = null;
+  _aqLogUnsubs.forEach(u => u());
+  _aqLogUnsubs = [];
+  const list = document.getElementById('aq-list-view');
+  const tank = document.getElementById('aq-tank-view');
+  if (list) list.style.display = '';
+  if (tank) tank.style.display = 'none';
+  if (typeof updateFabForSection === 'function') updateFabForSection('aquarium');
+  aqRenderList();
+}
+
+function _aqListenLogs(id) {
+  _aqLogUnsubs.forEach(u => u());
+  _aqLogs.waterChanges = []; _aqLogs.params = [];
+  _aqLogUnsubs = ['waterChanges', 'params'].map(kind =>
+    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water') aqRenderTank(); }));
+}
+
+function aqSetTab(tab) {
+  _aqTab = tab;
+  aqRenderTank();
+}
+
+// ── Tank list ────────────────────────────────────────────────────
+function aqRenderList() {
+  const el = document.getElementById('aq-list-view');
+  if (!el) return;
+  if (!AQ_STATE.loaded) { el.innerHTML = '<div class="loading">Loading…</div>'; return; }
+  if (!AQ_STATE.tanks.length) {
+    el.innerHTML = `
+      <div class="empty"><div class="emo">🐠</div><p>No tanks yet — add your first one!</p></div>
+      <button class="btn-primary" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
+    return;
+  }
+  el.innerHTML = AQ_STATE.tanks.map(t => {
+    const fishCount = (t.fish || []).reduce((n, f) => n + (Number(f.qty) || 0), 0);
+    const plantCount = (t.plants || []).length;
+    const due = aqDueCount(t);
+    const wc = t.lastWaterChange && t.lastWaterChange.at;
+    return `
+      <div class="aq-tank-card" onclick="aqOpenTank('${t.id}')">
+        <div class="aq-tank-card-icon">🐠</div>
+        <div class="aq-tank-card-body">
+          <div class="aq-tank-card-name">${aqEsc(t.name)}</div>
+          <div class="aq-tank-card-meta">${aqVolumeLitres(t)} L · 🐟 ${fishCount} · 🌿 ${plantCount}</div>
+          <div class="aq-chip-row">
+            <span class="dash-chip chip-far">💧 ${wc ? aqDaysAgo(wc) : 'No water change yet'}</span>
+            ${due ? `<span class="dash-chip aq-chip-due">${due} due</span>` : ''}
+          </div>
+        </div>
+        <div class="aq-chevron">›</div>
+      </div>`;
+  }).join('');
+}
+
+// ── Tank detail ──────────────────────────────────────────────────
+function aqRenderTank() {
+  const tank = aqTankById(_aqOpenTankId);
+  if (!tank) { aqCloseTank(); return; } // deleted elsewhere
+  document.getElementById('aq-tank-title').textContent = tank.name || 'Tank';
+  document.querySelectorAll('.aq-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === _aqTab));
+
+  const body = document.getElementById('aq-tank-body');
+  // Preserve anything being typed (e.g. notes) across live re-renders.
+  const focusedId = document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : null;
+  const kept = {};
+  body.querySelectorAll('textarea[id], input[id]').forEach(i => { kept[i.id] = i.value; });
+
+  body.innerHTML = _aqTab === 'care' ? _aqCareHtml(tank)
+                 : _aqTab === 'water' ? _aqWaterHtml(tank)
+                 : _aqOverviewHtml(tank);
+
+  Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
+  if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
+}
+
+function _aqOverviewHtml(tank) {
+  const feeds = aqFeedsToday(tank);
+  const fedLine = feeds.count
+    ? `Fed ${feeds.count}× today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
+    : 'Not fed yet today';
+  return `
+    <div class="add-card aq-volume-card">
+      <div class="aq-volume">${aqVolumeLitres(tank)}<span> litres</span></div>
+      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm (L × W × H)</div>
+    </div>
+
+    <div class="add-card">
+      <div class="add-card-title">🍤 Feeding</div>
+      <div class="aq-feed-line${feeds.count ? ' fed' : ''}">${fedLine}</div>
+      <div class="row">
+        <button class="btn-primary" onclick="aqLogFeed('${tank.id}')">Log a feed</button>
+        ${feeds.count ? `<button class="aq-btn-ghost" onclick="aqUndoFeed('${tank.id}')">Undo</button>` : ''}
+      </div>
+    </div>
+
+    ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
+    ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
+
+    <div class="add-card">
+      <div class="add-card-title">📝 Notes</div>
+      <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
+        onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
+    </div>`;
+}
+
+function _aqStockCardHtml(tank, kind, title, emptyText) {
+  const list = tank[kind] || [];
+  const rows = list.map((s, i) => `
+    <div class="aq-stock-row">
+      <div class="aq-stock-name">${aqEsc(s.name)}</div>
+      <div class="aq-stepper">
+        <button onclick="aqStockQty('${kind}', ${i}, -1)" aria-label="Less">−</button>
+        <span>${aqEsc(s.qty)}</span>
+        <button onclick="aqStockQty('${kind}', ${i}, 1)" aria-label="More">+</button>
+      </div>
+      <button class="aq-remove" onclick="aqStockRemove('${kind}', ${i})" aria-label="Remove">✕</button>
+    </div>`).join('');
+  return `
+    <div class="add-card">
+      <div class="aq-card-hdr">
+        <div class="add-card-title">${title}</div>
+        <span class="aq-link" onclick="aqOpenStockSheet('${kind}')">+ Add</span>
+      </div>
+      ${rows || `<div class="dash-empty">${emptyText}</div>`}
+    </div>`;
+}
+
+function _aqCareHtml(tank) {
+  const rows = aqTaskList(tank).map(t => {
+    const doneToday = t.lastDone && aqDaysAgo(t.lastDone) === 'today';
+    const last = t.lastDone ? `Done ${aqDaysAgo(t.lastDone)}${t.lastDoneBy ? ' by ' + aqEsc(t.lastDoneBy) : ''}` : 'Not done yet';
+    const freq = t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}` : '';
+    return `
+      <div class="aq-task-row">
+        <button class="note-item-check${doneToday ? ' checked' : ''}" onclick="aqTickTask('${t.id}')" aria-label="Mark done">✓</button>
+        <div class="aq-task-body" onclick="aqOpenTaskMenu('${t.id}')">
+          <div class="aq-task-label">${aqEsc(t.icon)} ${aqEsc(t.label)}</div>
+          <div class="aq-task-meta">${last}${freq ? ' · ' + freq : ''}</div>
+        </div>
+        ${aqStatusChip(t)}
+      </div>`;
+  }).join('');
+  return `
+    <div class="add-card">
+      <div class="aq-card-hdr">
+        <div class="add-card-title">Maintenance & cleaning</div>
+        <span class="aq-link" onclick="aqAddTaskPrompt()">+ Add</span>
+      </div>
+      ${rows || '<div class="dash-empty">No tasks yet</div>'}
+      <div class="aq-hint">Tap a task to set how often it's due — you'll both get a reminder when it is.</div>
+    </div>`;
+}
+
+function _aqWaterHtml(tank) {
+  const vol = aqVolumeLitres(tank);
+  const wcRows = _aqLogs.waterChanges.map(e => `
+    <div class="aq-log-row">
+      <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.percent)}% · ${aqEsc(e.litres)} L
+        ${e.notes ? `<div class="aq-log-notes">${aqEsc(e.notes)}</div>` : ''}</div>
+      <div class="aq-log-by">${aqEsc(e.by)}</div>
+      <button class="aq-remove" onclick="aqDeleteLog('waterChanges','${e.id}')" aria-label="Delete">✕</button>
+    </div>`).join('');
+
+  const latest = _aqLogs.params[0];
+  const tiles = latest ? AQ_PARAMS.map(p => `
+    <div class="aq-param-tile">
+      <div class="aq-param-val">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
+      <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
+    </div>`).join('') : '';
+  const pRows = _aqLogs.params.map(e => `
+    <div class="aq-log-row">
+      <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b>
+        <div class="aq-log-notes">${AQ_PARAMS.filter(p => e[p.id] != null && e[p.id] !== '')
+          .map(p => `${p.label} ${aqEsc(e[p.id])}`).join(' · ')}${e.notes ? ' — ' + aqEsc(e.notes) : ''}</div></div>
+      <div class="aq-log-by">${aqEsc(e.by)}</div>
+      <button class="aq-remove" onclick="aqDeleteLog('params','${e.id}')" aria-label="Delete">✕</button>
+    </div>`).join('');
+
+  const last = tank.lastWaterChange;
+  return `
+    <div class="add-card">
+      <div class="add-card-title">💧 Water changes</div>
+      <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqEsc(last.litres)} L)` : 'No water changes logged yet'}</div>
+      <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
+      <div class="aq-log-list">${wcRows}</div>
+    </div>
+
+    <div class="add-card">
+      <div class="add-card-title">🧪 Water parameters</div>
+      ${latest ? `<div class="aq-hint" style="margin-top:0">Latest test · ${aqFmtDay(latest.at)}</div><div class="aq-param-grid">${tiles}</div>`
+               : '<div class="aq-feed-line">No tests logged yet</div>'}
+      <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
+      <div class="aq-log-list">${pRows}</div>
+    </div>`;
+}
+
+// ── Bottom sheet forms ───────────────────────────────────────────
+function _aqOpenSheet(section, title) {
+  openBottomSheet(section);
+  const t = document.getElementById('bs-title');
+  if (t && title) t.textContent = title;
+}
+
+function aqOpenTankSheet(editId) {
+  _aqOpenSheet('aquarium', editId ? 'Edit Tank' : 'Add Tank');
+  const tank = editId && aqTankById(editId);
+  if (tank) {
+    document.getElementById('aq-f-name').value = tank.name || '';
+    document.getElementById('aq-f-length').value = tank.lengthCm || '';
+    document.getElementById('aq-f-width').value = tank.widthCm || '';
+    document.getElementById('aq-f-height').value = tank.heightCm || '';
+    const save = document.getElementById('aq-f-save');
+    save.textContent = 'Save Changes';
+    save.dataset.editId = editId; // a fresh sheet (e.g. from the FAB) never has this
+  }
+  aqPreviewVolume();
+}
+
+function aqPreviewVolume() {
+  const v = aqVolumeLitres({
+    lengthCm: document.getElementById('aq-f-length').value,
+    widthCm: document.getElementById('aq-f-width').value,
+    heightCm: document.getElementById('aq-f-height').value,
+  });
+  document.getElementById('aq-f-volume').textContent = v ? `≈ ${v} litres` : 'Enter measurements to calculate volume';
+}
+
+function aqSubmitTankForm() {
+  const name = document.getElementById('aq-f-name').value.trim();
+  const data = {
+    name,
+    lengthCm: Number(document.getElementById('aq-f-length').value) || 0,
+    widthCm: Number(document.getElementById('aq-f-width').value) || 0,
+    heightCm: Number(document.getElementById('aq-f-height').value) || 0,
+  };
+  if (!name) { showToast('Give your tank a name'); return; }
+  if (!aqVolumeLitres(data)) { showToast('Add all three measurements'); return; }
+  const editId = document.getElementById('aq-f-save').dataset.editId;
+  closeBottomSheet();
+  if (editId) {
+    aqUpdateTank(editId, data).then(() => showToast('Tank updated'));
+  } else {
+    aqCreateTank(data).then(ref => { showToast('Tank added 🐠'); aqOpenTank(ref.id); })
+      .catch(() => showToast('⚠️ Could not add tank'));
+  }
+}
+
+function aqOpenStockSheet(kind) {
+  _aqStockKind = kind;
+  _aqOpenSheet('aquarium-stock', kind === 'fish' ? 'Add Fish' : 'Add Plant');
+  document.getElementById('aq-s-name').placeholder = kind === 'fish' ? 'Species (e.g. Neon tetra)' : 'Plant (e.g. Java fern)';
+}
+
+function aqSubmitStockForm() {
+  const tank = aqTankById(_aqOpenTankId);
+  const name = document.getElementById('aq-s-name').value.trim();
+  const qty = Math.max(1, parseInt(document.getElementById('aq-s-qty').value, 10) || 1);
+  if (!tank || !name) { showToast('Add a name first'); return; }
+  closeBottomSheet();
+  aqSetLivestock(tank.id, _aqStockKind, [...(tank[_aqStockKind] || []), { name, qty }]);
+}
+
+function aqStockQty(kind, idx, delta) {
+  const tank = aqTankById(_aqOpenTankId);
+  const list = [...(tank[kind] || [])];
+  if (!list[idx]) return;
+  list[idx] = { ...list[idx], qty: Math.max(1, (Number(list[idx].qty) || 1) + delta) };
+  aqSetLivestock(tank.id, kind, list);
+}
+
+function aqStockRemove(kind, idx) {
+  const tank = aqTankById(_aqOpenTankId);
+  const prev = tank[kind] || [];
+  if (!prev[idx]) return;
+  aqSetLivestock(tank.id, kind, prev.filter((_, i) => i !== idx))
+    .then(() => showToast(`${prev[idx].name} removed`, { label: 'Undo', onClick: () => aqSetLivestock(tank.id, kind, prev) }));
+}
+
+function aqOpenWaterChangeSheet() {
+  _aqOpenSheet('aquarium-wc', 'Log Water Change');
+  document.getElementById('aq-wc-date').value = lunaDateKey();
+  document.getElementById('aq-wc-percent').value = AQ_DEFAULT_WC_PERCENT;
+  aqPreviewWaterChange();
+}
+
+function aqPreviewWaterChange() {
+  const tank = aqTankById(_aqOpenTankId);
+  const pct = Number(document.getElementById('aq-wc-percent').value) || 0;
+  const litres = Math.round(aqVolumeLitres(tank) * pct / 10) / 10;
+  document.getElementById('aq-wc-litres').textContent = pct ? `≈ ${litres} litres` : '';
+  return litres;
+}
+
+function aqSubmitWaterChange() {
+  const percent = Number(document.getElementById('aq-wc-percent').value);
+  if (!percent || percent <= 0 || percent > 100) { showToast('Enter a % between 1 and 100'); return; }
+  const litres = aqPreviewWaterChange();
+  const at = aqTimestampFromInput(document.getElementById('aq-wc-date').value);
+  const notes = document.getElementById('aq-wc-notes').value.trim();
+  closeBottomSheet();
+  aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
+    .then(() => showToast('Water change logged 💧'))
+    .catch(() => showToast('⚠️ Could not save'));
+}
+
+function aqOpenParamsSheet() {
+  _aqOpenSheet('aquarium-params', 'Log Test Results');
+  document.getElementById('aq-p-date').value = lunaDateKey();
+  document.getElementById('aq-p-fields').innerHTML = AQ_PARAMS.map(p => `
+    <label class="aq-p-field">
+      <span>${p.label}${p.unit ? ' <em>' + p.unit + '</em>' : ''}</span>
+      <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}">
+    </label>`).join('');
+}
+
+function aqSubmitParams() {
+  const reading = { at: aqTimestampFromInput(document.getElementById('aq-p-date').value),
+                    notes: document.getElementById('aq-p-notes').value.trim() };
+  let any = false;
+  AQ_PARAMS.forEach(p => {
+    const v = document.getElementById('aq-p-' + p.id).value;
+    reading[p.id] = v === '' ? null : Number(v);
+    if (v !== '') any = true;
+  });
+  if (!any) { showToast('Enter at least one result'); return; }
+  closeBottomSheet();
+  aqAddParams(_aqOpenTankId, reading)
+    .then(() => showToast('Test results logged 🧪'))
+    .catch(() => showToast('⚠️ Could not save'));
+}
+
+function aqDeleteLog(kind, entryId) {
+  const tankId = _aqOpenTankId;
+  aqDeleteLogEntry(tankId, kind, entryId)
+    .then(restore => showToast('Entry deleted', { label: 'Undo', onClick: () => restore().then(() => showToast('Entry restored')) }))
+    .catch(() => showToast('⚠️ Delete failed'));
+}
+
+// ── Maintenance tasks ────────────────────────────────────────────
+function aqTickTask(taskId) {
+  const tank = aqTankById(_aqOpenTankId);
+  const task = tank && tank.tasks && tank.tasks[taskId];
+  if (!task) return;
+  const prev = { lastDone: task.lastDone || null, lastDoneBy: task.lastDoneBy || null };
+  aqCompleteTask(tank.id, taskId).then(() => showToast(`${task.label} done ✓`, {
+    label: 'Undo', onClick: () => aqSetTaskField(tank.id, taskId, prev),
+  }));
+}
+
+function aqOpenTaskMenu(taskId) {
+  _aqMenuTaskId = taskId;
+  document.getElementById('aq-task-menu-overlay').classList.add('open');
+  document.getElementById('aq-task-menu').classList.add('open');
+}
+
+function aqCloseTaskMenu() {
+  document.getElementById('aq-task-menu-overlay').classList.remove('open');
+  document.getElementById('aq-task-menu').classList.remove('open');
+}
+
+async function aqTaskMenuFrequency() {
+  aqCloseTaskMenu();
+  const tank = aqTankById(_aqOpenTankId);
+  const task = tank && tank.tasks[_aqMenuTaskId];
+  if (!task) return;
+  const val = await appPrompt('Every how many days? Enter 0 to turn off the schedule.', {
+    title: `${task.label} frequency`, defaultValue: task.freqDays ? String(task.freqDays) : '', placeholder: 'e.g. 7',
+  });
+  if (val === null) return; // cancelled
+  const days = parseInt(val, 10);
+  aqSetTaskField(tank.id, _aqMenuTaskId, { freqDays: days > 0 ? days : null });
+}
+
+async function aqTaskMenuRename() {
+  aqCloseTaskMenu();
+  const tank = aqTankById(_aqOpenTankId);
+  const task = tank && tank.tasks[_aqMenuTaskId];
+  if (!task) return;
+  const label = await appPrompt('Task name', { title: 'Rename task', defaultValue: task.label });
+  if (label) aqSetTaskField(tank.id, _aqMenuTaskId, { label });
+}
+
+async function aqTaskMenuDelete() {
+  aqCloseTaskMenu();
+  const tank = aqTankById(_aqOpenTankId);
+  const task = tank && tank.tasks[_aqMenuTaskId];
+  if (!task) return;
+  const id = _aqMenuTaskId;
+  aqDeleteTask(tank.id, id).then(() => showToast('Task deleted', {
+    label: 'Undo', onClick: () => aqUpdateTank(tank.id, { [`tasks.${id}`]: task }),
+  }));
+}
+
+async function aqAddTaskPrompt() {
+  const label = await appPrompt('What needs doing?', { title: 'New maintenance task', placeholder: 'e.g. Clean heater' });
+  if (label && _aqOpenTankId) aqAddTask(_aqOpenTankId, label);
+}
+
+// ── Tank options menu ────────────────────────────────────────────
+function aqOpenTankMenu() {
+  document.getElementById('aq-tank-menu-overlay').classList.add('open');
+  document.getElementById('aq-tank-menu').classList.add('open');
+}
+
+function aqCloseTankMenu() {
+  document.getElementById('aq-tank-menu-overlay').classList.remove('open');
+  document.getElementById('aq-tank-menu').classList.remove('open');
+}
+
+function aqTankMenuEdit() {
+  aqCloseTankMenu();
+  aqOpenTankSheet(_aqOpenTankId);
+}
+
+async function aqTankMenuDelete() {
+  aqCloseTankMenu();
+  const tank = aqTankById(_aqOpenTankId);
+  if (!tank) return;
+  const ok = await appConfirm(`Delete ${tank.name} and all of its logs?`, { title: 'Delete Tank', confirmLabel: 'Delete', danger: true });
+  if (!ok) return;
+  aqCloseTank();
+  aqDeleteTank(tank.id)
+    .then(restore => showToast('Tank deleted', { label: 'Undo', onClick: () => restore().then(() => showToast('Tank restored')) }))
+    .catch(() => showToast('⚠️ Delete failed'));
+}
+
+aqOnUpdate(() => {
+  const sec = document.getElementById('aquarium-section');
+  if (!sec || !sec.classList.contains('active')) return;
+  if (_aqPendingOpenId && aqTankById(_aqPendingOpenId)) aqOpenTank(_aqPendingOpenId);
+  else aqRefresh();
+});
+
+// Globals for inline onclick handlers (see index.html).
+Object.assign(window, {
+  aqInit, aqOpenTank, aqCloseTank, aqSetTab,
+  aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm,
+  aqOpenStockSheet, aqSubmitStockForm, aqStockQty, aqStockRemove,
+  aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
+  aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
+  aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
+  aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete,
+  aqDaysAgo, aqDueCount,
+});
