@@ -72,6 +72,7 @@ function aqOpenTank(id) {
   _aqOpenTankId = id;
   _aqTab = 'overview';
   _aqStockEdit.fish = false; _aqStockEdit.plants = false;
+  _aqStockRemoved.fish = []; _aqStockRemoved.plants = [];
   document.getElementById('aq-list-view').style.display = 'none';
   document.getElementById('aq-tank-view').style.display = '';
   if (typeof updateFabForSection === 'function') updateFabForSection('aquarium-detail');
@@ -197,17 +198,22 @@ function _aqOverviewHtml(tank) {
     </div>`;
 }
 
-// Fish / plant cards: a tidy list with count badges; ✎ switches to edit mode (−/+/✕).
+// Fish / plant cards: a tidy list with count badges; ✎ switches to edit mode (− / +).
+// Taking a count below 1 removes the entry; removed entries stay listed with
+// Undo until Done is tapped.
 const _aqStockEdit = { fish: false, plants: false };
+const _aqStockRemoved = { fish: [], plants: [] };   // [{ item, index }] while editing
 
 function aqToggleStockEdit(kind) {
   _aqStockEdit[kind] = !_aqStockEdit[kind];
+  _aqStockRemoved[kind] = [];
   aqRenderTank();
 }
 
 function _aqStockCardHtml(tank, kind, title, emptyText) {
   const list = tank[kind] || [];
-  const editing = _aqStockEdit[kind] && list.length;
+  const removed = _aqStockRemoved[kind];
+  const editing = _aqStockEdit[kind] && (list.length || removed.length);
   const rows = list.map((s, i) => {
     const qty = Number(s.qty) || 1;
     if (editing) {
@@ -219,7 +225,6 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
           <span>${qty}</span>
           <button onclick="aqStockQty('${kind}', ${i}, 1)" aria-label="More">+</button>
         </div>
-        <button class="aq-remove" onclick="aqStockRemove('${kind}', ${i})" aria-label="Remove ${aqEsc(s.name)}">✕</button>
       </div>`;
     }
     // Fish always show a count; plants only when there's more than one
@@ -229,14 +234,18 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         <div class="aq-stock-name">${aqEsc(s.name)}</div>
         ${badge}
       </div>`;
-  }).join('');
+  }).join('') + (editing ? removed.map((r, n) => `
+      <div class="aq-stock-row aq-stock-removed">
+        <div class="aq-stock-name">${aqEsc(r.item.name)}</div>
+        <button class="aq-undo-btn" onclick="aqStockUndoRemove('${kind}', ${n})">Undo</button>
+      </div>`).join('') : '');
   return `
     <div class="add-card">
       <div class="aq-card-hdr">
         <div class="add-card-title">${title}</div>
         <div class="aq-card-actions">
           <button class="aq-icon-btn" onclick="aqOpenStockSheet('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
-          ${list.length ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
+          ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
       </div>
       ${rows || `<div class="dash-empty">${emptyText}</div>`}
@@ -568,16 +577,27 @@ function aqStockQty(kind, idx, delta) {
   const tank = aqTankById(_aqOpenTankId);
   const list = [...(tank[kind] || [])];
   if (!list[idx]) return;
-  list[idx] = { ...list[idx], qty: Math.max(1, (Number(list[idx].qty) || 1) + delta) };
+  const qty = (Number(list[idx].qty) || 1) + delta;
+  if (qty < 1) {
+    // Down past 1 removes it — kept in the card with Undo until Done
+    _aqStockRemoved[kind].push({ item: { ...list[idx], qty: 1 }, index: idx });
+    list.splice(idx, 1);
+  } else {
+    list[idx] = { ...list[idx], qty };
+  }
   aqSetLivestock(tank.id, kind, list);
 }
 
-function aqStockRemove(kind, idx) {
+function aqStockUndoRemove(kind, n) {
   const tank = aqTankById(_aqOpenTankId);
-  const prev = tank[kind] || [];
-  if (!prev[idx]) return;
-  aqSetLivestock(tank.id, kind, prev.filter((_, i) => i !== idx))
-    .then(() => showToast(`${prev[idx].name} removed`, { label: 'Undo', onClick: () => aqSetLivestock(tank.id, kind, prev) }));
+  const r = _aqStockRemoved[kind][n];
+  if (!tank || !r) return;
+  _aqStockRemoved[kind].splice(n, 1);
+  const list = [...(tank[kind] || [])];
+  const same = list.findIndex(s => String(s.name).trim().toLowerCase() === String(r.item.name).trim().toLowerCase());
+  if (same >= 0) list[same] = { ...list[same], qty: (Number(list[same].qty) || 1) + r.item.qty };
+  else list.splice(Math.min(r.index, list.length), 0, r.item);
+  aqSetLivestock(tank.id, kind, list);
 }
 
 function aqOpenWaterChangeSheet() {
@@ -739,8 +759,8 @@ aqOnUpdate(() => {
 Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
   aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
-  aqToggleStockEdit, aqApplySuggested,
-  aqOpenStockSheet, aqSubmitStockForm, aqStockQty, aqStockRemove,
+  aqToggleStockEdit, aqApplySuggested, aqStockUndoRemove,
+  aqOpenStockSheet, aqSubmitStockForm, aqStockQty,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,

@@ -68,6 +68,11 @@
   background: var(--aq-blue-light); color: var(--aq-blue); font-size: 12px; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center;
 }
+.aq-stock-removed .aq-stock-name { color: var(--muted); text-decoration: line-through; }
+.aq-undo-btn {
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--primary); cursor: pointer; font-family: inherit;
+  border-radius: 99px; padding: 4px 12px; font-size: 12px; font-weight: 800;
+}
 .aq-card-actions { display: flex; gap: 6px; align-items: center; }
 .aq-icon-btn {
   min-width: 30px; height: 30px; padding: 0 8px; border-radius: 99px; cursor: pointer; font-family: inherit;
