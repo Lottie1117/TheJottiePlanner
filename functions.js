@@ -94,6 +94,8 @@ async function sendRoundups(timeKey) {
       shopping:       (items) => `🛒 ${items.length} shopping update${items.length > 1 ? 's' : ''}`,
       plans:          (items) => `📅 ${items.length} plan update${items.length > 1 ? 's' : ''}`,
       thinking:       (items) => `💭 ${items.length} Thinking of You`,
+      birthday:       (items) => `🎂 ${items.length} birthday reminder${items.length > 1 ? 's' : ''}`,
+      aquarium:       (items) => `🐠 ${items.length} aquarium task${items.length > 1 ? 's' : ''} due`,
     };
     const lines = [];
     for (const [type, items] of Object.entries(groups)) {
@@ -211,3 +213,134 @@ Example: ["Buy ingredients from supermarket","Check recipe beforehand","Preheat 
 );
 
 
+
+// ══════════════════════════════════════════════════════════════════
+//  Scheduled reminders (run on the server, so they arrive even if
+//  nobody opens the app). Each reminder is written to `notifications`
+//  for BOTH of you — that shows it in the in-app bell and, via
+//  sendShoppingNotification above, sends the push (or saves it for the
+//  roundup if that's your notification setting).
+// ══════════════════════════════════════════════════════════════════
+
+const HOUSEHOLD = ['Lottie', 'Jonny'];
+const TZ = 'Europe/London';
+
+async function notifyBoth({ type, icon, title, body, deepLink }) {
+  const db = getFirestore();
+  await Promise.all(HOUSEHOLD.map(targetUser => db.collection('notifications').add({
+    targetUser, type, icon, title, subtitle: body, body,
+    deepLink: deepLink || null, read: false, createdAt: FieldValue.serverTimestamp(),
+  })));
+}
+
+/** Today's date in London as YYYY-MM-DD. */
+function londonToday() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+}
+
+/** Whole days from London-today until the next MM-DD occurrence (0 = today). */
+function daysUntilNext(mmdd, todayStr) {
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const [bm, bd] = mmdd.split('-').map(Number);
+  const today = Date.UTC(y, m - 1, d);
+  let next = Date.UTC(y, bm - 1, bd);
+  if (next < today) next = Date.UTC(y + 1, bm - 1, bd);
+  return Math.round((next - today) / 86400000);
+}
+
+function fmtTime(t) {
+  if (!t) return '';
+  const [h, min] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'pm' : 'am';
+  return `${h % 12 || 12}${min ? ':' + String(min).padStart(2, '0') : ''}${ampm}`;
+}
+
+// ── Every morning at 8am: today's plans + upcoming birthdays ──────────
+exports.sendMorningReminders = onSchedule(
+  { schedule: '0 8 * * *', timeZone: TZ, region: 'europe-west2' },
+  async () => {
+    const db = getFirestore();
+    const today = londonToday();
+
+    // Plans happening today — one reminder listing them all
+    const plansSnap = await db.collection('calendar').where('date', '==', today).get();
+    const plans = plansSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    if (plans.length) {
+      const body = plans.map(p => (p.time ? fmtTime(p.time) + ' ' : '') + p.title).join(' · ');
+      await notifyBoth({
+        type: 'plans', icon: '📅',
+        title: plans.length === 1 ? "📅 Today's plan" : `📅 ${plans.length} plans today`,
+        body,
+        deepLink: plans.length === 1 ? { section: 'calendar', eventId: plans[0].id } : { section: 'calendar' },
+      });
+    }
+
+    // Birthdays 7 days and 1 day away
+    const bdaySnap = await db.collection('birthdays').get();
+    for (const doc of bdaySnap.docs) {
+      const b = doc.data();
+      if (!b.date || !b.name) continue;
+      const days = daysUntilNext(b.date.slice(5), today);
+      if (days !== 7 && days !== 1) continue;
+
+      const giftsSnap = await doc.ref.collection('gifts').get();
+      const gifts = giftsSnap.docs.map(g => g.data());
+      const sorted = gifts.some(g => g.status === 'purchased' || g.status === 'gifted');
+      const giftLine = sorted ? '🛍 Gift sorted'
+        : gifts.length ? `💡 ${gifts.length} gift idea${gifts.length > 1 ? 's' : ''} — nothing bought yet`
+        : '🎁 No gift yet';
+      const nextYear = Number(today.slice(0, 4)) + (b.date.slice(5) < today.slice(5) ? 1 : 0);
+      const turning = b.birthYear ? ` (turning ${nextYear - b.birthYear})` : '';
+
+      await notifyBoth({
+        type: 'birthday', icon: '🎂',
+        title: `🎂 ${b.name}'s birthday ${days === 1 ? 'is tomorrow' : 'is in a week'}${turning}`,
+        body: giftLine,
+        deepLink: { section: 'birthdays', birthdayId: doc.id },
+      });
+    }
+  }
+);
+
+// ── Every hour: aquarium maintenance that has fallen due ─────────────
+// Same rules as the app (js/aquarium): a task is due once lastDone + freqDays
+// has passed (or it has a schedule but was never done). `remindedFor` stamps the
+// due cycle so a reminder is only sent once — shared with the app's own check,
+// so the two never double up.
+exports.sendAquariumReminders = onSchedule(
+  { schedule: '0 * * * *', timeZone: TZ, region: 'europe-west2' },
+  async () => {
+    const db = getFirestore();
+    const tanks = await db.collection('aquariumTanks').get();
+    for (const tankDoc of tanks.docs) {
+      const tank = tankDoc.data();
+      for (const [taskId, task] of Object.entries(tank.tasks || {})) {
+        if (!task.freqDays) continue;
+        const due = !task.lastDone ||
+          task.lastDone.toMillis() + task.freqDays * 86400000 <= Date.now();
+        if (!due) continue;
+        const dueKey = task.lastDone ? `${task.lastDone.toMillis()}:${task.freqDays}` : `never:${task.freqDays}`;
+        if (task.remindedFor === dueKey) continue;
+
+        const claimed = await db.runTransaction(async tx => {
+          const snap = await tx.get(tankDoc.ref);
+          const cur = snap.exists && snap.data().tasks && snap.data().tasks[taskId];
+          if (!cur || cur.remindedFor === dueKey) return false;
+          tx.update(tankDoc.ref, { [`tasks.${taskId}.remindedFor`]: dueKey });
+          return true;
+        });
+        if (!claimed) continue;
+
+        const body = task.lastDone
+          ? `Due today · every ${task.freqDays} day${task.freqDays === 1 ? '' : 's'}`
+          : 'Not logged yet';
+        await notifyBoth({
+          type: 'aquarium', icon: '🐠',
+          title: `${task.icon || '🐠'} ${tank.name || 'Tank'}: ${task.label}`,
+          body, deepLink: { section: 'aquarium', tankId: tankDoc.id },
+        });
+      }
+    }
+  }
+);
