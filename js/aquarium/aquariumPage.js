@@ -161,13 +161,20 @@ function aqRenderTank() {
 
 function _aqOverviewHtml(tank) {
   const feeds = aqFeedsToday(tank);
+  const target = aqFeedTarget(tank);
   const fedLine = feeds.count
-    ? `Fed ${feeds.count}× today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
-    : 'Not fed yet today';
+    ? `Fed ${feeds.count}/${target} today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
+    : `Not fed yet today (0/${target})`;
   return `
     <div class="add-card">
-      <div class="add-card-title">🍤 Feeding</div>
-      <div class="aq-feed-line${feeds.count ? ' fed' : ''}">${fedLine}</div>
+      <div class="aq-card-hdr">
+        <div class="add-card-title">🍤 Feeding</div>
+        <div class="aq-feed-sched" role="radiogroup" aria-label="Feeding schedule">
+          ${[[1, 'Once a day'], [2, 'Twice a day']].map(([n, l]) =>
+            `<button role="radio" aria-checked="${target === n}" class="${target === n ? 'active' : ''}" onclick="aqUpdateTank('${tank.id}', { feedPerDay: ${n} })">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="aq-feed-line${feeds.count >= target ? ' fed' : ''}">${fedLine}</div>
       <div class="row">
         <button class="btn-primary" onclick="aqLogFeed('${tank.id}')">Log a feed</button>
         ${feeds.count ? `<button class="aq-btn-ghost" onclick="aqUndoFeed('${tank.id}')">Undo</button>` : ''}
@@ -250,7 +257,7 @@ function _aqWaterHtml(tank) {
   const latest = _aqLogs.params[0];
   const tiles = latest ? AQ_PARAMS.map(p => `
     <div class="aq-param-tile">
-      <div class="aq-param-val${aqOutOfRange(p, latest[p.id]) ? ' aq-param-bad' : ''}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
+      <div class="aq-param-val aq-param-${aqParamStatus(tank, p, latest[p.id]) || 'none'}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
       <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
     </div>`).join('') : '';
   const pRows = _aqLogs.params.map(e => `
@@ -278,7 +285,8 @@ function _aqWaterHtml(tank) {
       <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
       <div class="aq-log-list">${pRows}</div>
     </div>
-    ${_aqChartCardHtml()}`;
+    ${_aqChartCardHtml(tank)}
+    ${_aqIdealCardHtml(tank)}`;
 }
 
 // ── Water readings chart ─────────────────────────────────────────
@@ -286,7 +294,7 @@ let _aqChartParam = null;
 
 function aqSetChartParam(id) { _aqChartParam = id; aqRenderTank(); }
 
-function _aqChartCardHtml() {
+function _aqChartCardHtml(tank) {
   const has = p => _aqLogs.params.some(e => e[p.id] != null && e[p.id] !== '' && !isNaN(Number(e[p.id])));
   const withData = AQ_PARAMS.filter(has);
   if (!withData.length) return '';
@@ -300,12 +308,13 @@ function _aqChartCardHtml() {
     <div class="add-card">
       <div class="add-card-title">📈 Readings over time</div>
       <div class="aq-chart-pills">${pills}</div>
-      ${_aqChartSvg(param)}
-      <div class="aq-hint">Shaded band = typical safe range for a tropical community tank (${param.safe[0]}–${param.safe[1]}${param.unit ? ' ' + param.unit : ''}).</div>
+      ${_aqChartSvg(tank, param)}
+      <div class="aq-hint">${(r => r ? `Shaded band = this tank's ideal range (${r[0]}–${r[1]}${param.unit ? ' ' + param.unit : ''}).` : `Set an ideal range for ${param.label} below to shade it here.`)(aqIdeal(tank, param.id))}</div>
     </div>`;
 }
 
-function _aqChartSvg(param) {
+function _aqChartSvg(tank, param) {
+  const ideal = aqIdeal(tank, param.id);
   const pts = _aqLogs.params
     .filter(e => e.at && e[param.id] != null && e[param.id] !== '' && !isNaN(Number(e[param.id])))
     .map(e => ({ t: e.at.toMillis(), v: Number(e[param.id]) }))
@@ -314,7 +323,7 @@ function _aqChartSvg(param) {
 
   const W = 320, H = 150, L = 34, R = 10, T = 10, B = 22;
   const vals = pts.map(p => p.v);
-  let lo = Math.min(...vals, param.safe[0]), hi = Math.max(...vals, param.safe[1]);
+  let lo = Math.min(...vals, ...(ideal || [])), hi = Math.max(...vals, ...(ideal || []));
   const pad = (hi - lo) * 0.1 || 1; lo = Math.max(0, lo - pad); hi += pad;
   const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
   const x = t => pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R);
@@ -324,12 +333,12 @@ function _aqChartSvg(param) {
 
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
   const dots = pts.map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"
-      class="${aqOutOfRange(param, p.v) ? 'aq-dot-bad' : 'aq-dot'}"><title>${day(p.t)}: ${p.v}${param.unit ? ' ' + param.unit : ''}</title></circle>`).join('');
-  const bandTop = y(Math.min(param.safe[1], hi)), bandBot = y(Math.max(param.safe[0], lo));
+      class="${aqOutOfRange(tank, param, p.v) ? 'aq-dot-bad' : 'aq-dot'}"><title>${day(p.t)}: ${p.v}${param.unit ? ' ' + param.unit : ''}</title></circle>`).join('');
+  const bandTop = ideal ? y(Math.min(ideal[1], hi)) : 0, bandBot = ideal ? y(Math.max(ideal[0], lo)) : 0;
 
   return `
     <svg class="aq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${param.label} readings over time">
-      <rect x="${L}" y="${bandTop.toFixed(1)}" width="${W - L - R}" height="${Math.max(0, bandBot - bandTop).toFixed(1)}" class="aq-band"/>
+      ${ideal ? `<rect x="${L}" y="${bandTop.toFixed(1)}" width="${W - L - R}" height="${Math.max(0, bandBot - bandTop).toFixed(1)}" class="aq-band"/>` : ''}
       <line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="aq-axis"/>
       <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="aq-axis"/>
       <text x="${L - 5}" y="${T + 4}" text-anchor="end" class="aq-tick">${fmt(hi)}</text>
@@ -339,6 +348,69 @@ function _aqChartSvg(param) {
       <path d="${line}" class="aq-line"/>
       ${dots}
     </svg>`;
+}
+
+// ── Ideal ranges (per tank, set by hand) ─────────────────────────
+function _aqFmtNum(v) { return Math.round(v * 100) / 100; }
+
+function _aqIdealCardHtml(tank) {
+  const rows = AQ_PARAMS.map(p => {
+    const r = aqIdeal(tank, p.id);
+    const [smin, smax] = p.scale;
+    if (!r) {
+      return `
+        <div class="aq-ideal-row off">
+          <div class="aq-ideal-head"><b>${p.label}</b>${p.unit ? ` <span>${p.unit}</span>` : ''}
+            <button class="aq-link-btn" onclick="aqSetIdeal('${tank.id}','${p.id}',[${smin},${smax}])">+ Set range</button></div>
+        </div>`;
+    }
+    const pct = v => ((v - smin) / (smax - smin) * 100).toFixed(1);
+    return `
+      <div class="aq-ideal-row" data-param="${p.id}">
+        <div class="aq-ideal-head"><b>${p.label}</b>${p.unit ? ` <span>${p.unit}</span>` : ''}
+          <span class="aq-ideal-val" id="aq-ideal-val-${p.id}">${_aqFmtNum(r[0])} – ${_aqFmtNum(r[1])}</span>
+          <button class="aq-remove" onclick="aqSetIdeal('${tank.id}','${p.id}',null)" aria-label="Stop tracking ${p.label}">✕</button></div>
+        <div class="aq-dual" style="--lo:${pct(r[0])}%;--hi:${pct(r[1])}%">
+          <div class="aq-dual-track"></div>
+          <input type="range" min="${smin}" max="${smax}" step="${p.step}" value="${r[0]}" aria-label="${p.label} minimum"
+            oninput="aqIdealInput(this,'${p.id}',0)" onchange="aqIdealCommit('${tank.id}','${p.id}')">
+          <input type="range" min="${smin}" max="${smax}" step="${p.step}" value="${r[1]}" aria-label="${p.label} maximum"
+            oninput="aqIdealInput(this,'${p.id}',1)" onchange="aqIdealCommit('${tank.id}','${p.id}')">
+        </div>
+      </div>`;
+  }).join('');
+  return `
+    <div class="add-card">
+      <div class="add-card-title">🎯 Ideal ranges</div>
+      <div class="aq-hint" style="margin-top:0">Drag to set the healthy range for this tank. These drive the 💧 health drop, the test results and the chart.</div>
+      ${rows}
+    </div>`;
+}
+
+/** Live update while dragging (keeps min ≤ max, updates the label and track fill). */
+function aqIdealInput(input, paramId, which) {
+  const row = input.closest('.aq-ideal-row');
+  const [a, b] = row.querySelectorAll('input[type=range]');
+  let lo = Number(a.value), hi = Number(b.value);
+  if (lo > hi) { if (which === 0) { lo = hi; a.value = lo; } else { hi = lo; b.value = hi; } }
+  const p = AQ_PARAMS.find(x => x.id === paramId);
+  const pct = v => ((v - p.scale[0]) / (p.scale[1] - p.scale[0]) * 100).toFixed(1) + '%';
+  const dual = row.querySelector('.aq-dual');
+  dual.style.setProperty('--lo', pct(lo)); dual.style.setProperty('--hi', pct(hi));
+  // Keep the thumb you're dragging on top when they meet
+  a.style.zIndex = which === 0 ? 3 : 2; b.style.zIndex = which === 1 ? 3 : 2;
+  document.getElementById('aq-ideal-val-' + paramId).textContent = `${_aqFmtNum(lo)} – ${_aqFmtNum(hi)}`;
+}
+
+function aqIdealCommit(tankId, paramId) {
+  const row = document.querySelector(`.aq-ideal-row[data-param="${paramId}"]`);
+  if (!row) return;
+  const [a, b] = row.querySelectorAll('input[type=range]');
+  aqSetIdeal(tankId, paramId, [Number(a.value), Number(b.value)]);
+}
+
+function aqSetIdeal(tankId, paramId, range) {
+  return aqUpdateTank(tankId, { [`ideal.${paramId}`]: range ? range : firebase.firestore.FieldValue.delete() });
 }
 
 // ── Bottom sheet forms ───────────────────────────────────────────
@@ -581,7 +653,7 @@ aqOnUpdate(() => {
 // Globals for inline onclick handlers (see index.html).
 Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
-  aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam,
+  aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
   aqOpenStockSheet, aqSubmitStockForm, aqStockQty, aqStockRemove,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
