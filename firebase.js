@@ -14,7 +14,8 @@ const firebaseConfig = {
 // ════════════════════════════════════════════════════════════════
 
 // ── State ───────────────────────────────────────────────────────
-let db;
+let db;         // points at the household's folder once signed in (see _enterHousehold)
+let rootDb;     // the whole database — only used for users/households/invites
 let storage;
 var me = localStorage.getItem('jottie-name');
 const configured = firebaseConfig.apiKey !== 'YOUR_API_KEY';
@@ -173,33 +174,52 @@ function initFirebase() {
 
   firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
+  rootDb = db;
   storage = firebase.storage();
   initMessaging();
   initAuth(startApp);
 }
 
 // ── Sign-in gate ────────────────────────────────────────────────
-// Only Google accounts listed in Firestore under allowedUsers/{email} can get in.
-// The list lives in the database (not in this public code) and the security rules
-// enforce it — this screen is just the friendly front door.
+// Google sign-in, then find the person's household (js/household/household.js).
+// No household yet → the Start / Join screens. Once in, `db` is pointed at the
+// household's own folder so everything the app stores stays private to it.
 function initAuth(onReady) {
   let started = false;
+  hhPendingJoinCode();   // remember a ?join= link across the sign-in round trip
   firebase.auth().getRedirectResult().catch(e => _authShow(_authErrorText(e)));
   firebase.auth().onAuthStateChanged(async user => {
     if (!user) { _authShow(); return; }
-    try {
-      const allowed = await db.collection('allowedUsers').doc(user.email).get();
-      if (!allowed.exists) throw { code: 'not-allowed' };
-    } catch (e) {
-      await firebase.auth().signOut();
-      _authShow(e.code === 'not-allowed' || e.code === 'permission-denied'
-        ? `${user.email} isn't on the list for this planner.`
-        : 'Couldn\'t check your account — are you online?');
-      return;
-    }
     document.getElementById('auth-overlay').style.display = 'none';
-    if (!started) { started = true; onReady(); }
+    const proceed = () => {
+      if (started) return;
+      started = true;
+      _enterHousehold();
+      onReady();
+    };
+    try {
+      if (await hhResolve(rootDb, user)) proceed();
+      else hhShowOnboarding(proceed);
+    } catch (e) {
+      console.warn('household:', e);
+      _authShow('Couldn\'t open your household — are you online?');
+    }
   });
+}
+
+/** Point the app at the household's folder and take names from it. */
+function _enterHousehold() {
+  db = hhScopedDb(rootDb, HH.id);
+  const names = hhMemberNames();
+  if (typeof SETTINGS !== 'undefined') {
+    SETTINGS.user1Name = names[0] || SETTINGS.user1Name;
+    SETTINGS.user2Name = names[1] || 'Partner';
+  }
+  me = hhMyName() || me;
+  try { localStorage.setItem('jottie-name', me); } catch (e) {}
+  const nameOverlay = document.getElementById('name-overlay');
+  if (nameOverlay) nameOverlay.style.display = 'none';
+  if (typeof renderToday === 'function') renderToday();
 }
 
 function _authShow(msg) {

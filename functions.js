@@ -8,28 +8,43 @@ const { getAuth }           = require('firebase-admin/auth');
 
 initializeApp();
 
+// ── Households ─────────────────────────────────────────────────────
+// Each couple's data lives in households/{hid}/… (see js/household/household.js).
+// hhDb(hid) gives a db-like handle scoped to one household, so the code below
+// reads the same as before: db.collection('calendar'), etc.
+function hhDb(hid) {
+  const base = getFirestore().collection('households').doc(hid);
+  return { collection: name => base.collection(name), runTransaction: fn => getFirestore().runTransaction(fn), hid };
+}
+
+/** Every household: [{ id, db, data, names: ['Lottie', 'Jonny'] }]. */
+async function allHouseholds() {
+  const snap = await getFirestore().collection('households').get();
+  return snap.docs.map(d => ({ id: d.id, db: hhDb(d.id), data: d.data(), names: Object.values(d.data().memberNames || {}) }));
+}
+
 /**
- * Returns true if the request carries an ID token for a Google account listed in
- * allowedUsers/{email}. Otherwise sends 401/403 and returns false.
+ * Checks the request carries an ID token for someone who belongs to a household.
+ * Returns { uid, hid, db, names } — or sends 401/403 and returns false.
  */
 async function requireMember(req, res) {
   const idToken = (req.body && req.body.idToken) ||
     (req.get('Authorization') || '').replace(/^Bearer /, '');
   if (!idToken) { res.status(401).json({ error: 'Sign in required' }); return false; }
-  try {
-    const decoded = await getAuth().verifyIdToken(idToken);
-    const ok = decoded.email && decoded.email_verified &&
-      (await getFirestore().collection('allowedUsers').doc(decoded.email).get()).exists;
-    if (!ok) { res.status(403).json({ error: 'Not allowed' }); return false; }
-    return true;
-  } catch (e) {
-    res.status(401).json({ error: 'Invalid sign-in' });
-    return false;
+  let decoded;
+  try { decoded = await getAuth().verifyIdToken(idToken); }
+  catch (e) { res.status(401).json({ error: 'Invalid sign-in' }); return false; }
+  const prof = await getFirestore().collection('users').doc(decoded.uid).get();
+  const hid = prof.exists && prof.data().householdId;
+  const hh = hid ? await getFirestore().collection('households').doc(hid).get() : null;
+  if (!hh || !hh.exists || !(hh.data().members || []).includes(decoded.uid)) {
+    res.status(403).json({ error: 'Not allowed' }); return false;
   }
+  return { uid: decoded.uid, hid, db: hhDb(hid), names: Object.values(hh.data().memberNames || {}) };
 }
 
-async function sendPush(targetUser, title, body) {
-  const deviceDoc = await getFirestore().collection('devices').doc(targetUser).get();
+async function sendPush(db, targetUser, title, body) {
+  const deviceDoc = await db.collection('devices').doc(targetUser).get();
   if (!deviceDoc.exists) return;
   const token = deviceDoc.data().token;
   if (!token) return;
@@ -43,26 +58,35 @@ async function sendPush(targetUser, title, body) {
     console.error('Push send failed:', e.message);
     if (e.code === 'messaging/registration-token-not-registered' ||
         e.code === 'messaging/invalid-registration-token') {
-      await getFirestore().collection('devices').doc(targetUser).delete();
+      await db.collection('devices').doc(targetUser).delete();
     }
   }
 }
 
-exports.sendShoppingNotification = onDocumentCreated(
-  'notifications/{docId}',
+// A new notification in any household → push it to that person (unless they
+// prefer roundups). Replaces the pre-household sendShoppingNotification.
+exports.onHouseholdNotification = onDocumentCreated(
+  'households/{hid}/notifications/{docId}',
   async (event) => {
+    const db = hhDb(event.params.hid);
     const { targetUser, title, body } = event.data.data();
-    const settingsDoc = await getFirestore().collection('settings').doc(targetUser).get();
+    const settingsDoc = await db.collection('settings').doc(targetUser).get();
     const notifMode = settingsDoc.exists && settingsDoc.data().notificationSettings
       ? settingsDoc.data().notificationSettings.mode
       : 'instant';
     if (notifMode === 'roundup') return;
-    await sendPush(targetUser, title, body);
+    await sendPush(db, targetUser, title, body);
   }
 );
 
 async function sendRoundups(timeKey) {
-  const db = getFirestore();
+  for (const hh of await allHouseholds()) {
+    try { await sendHouseholdRoundups(hh.db, timeKey); }
+    catch (e) { console.error('roundup', hh.id, e.message); }
+  }
+}
+
+async function sendHouseholdRoundups(db, timeKey) {
   const settingsSnap = await db.collection('settings').get();
   for (const doc of settingsSnap.docs) {
     const targetUser = doc.id;
@@ -108,7 +132,7 @@ async function sendRoundups(timeKey) {
       }
     }
     const body = lines.join('\n') + '\nTap to catch up →';
-    await sendPush(targetUser, greeting, body);
+    await sendPush(db, targetUser, greeting, body);
     await doc.ref.set({ lastRoundupSent: new Date() }, { merge: true });
   }
 }
@@ -134,9 +158,10 @@ exports.sendTestRoundup = onRequest(
     res.set('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
     if (req.method !== 'POST') { res.status(405).send('Method Not Allowed'); return; }
-    if (!(await requireMember(req, res))) return;
+    const member = await requireMember(req, res);
+    if (!member) return;
     const { targetUser } = req.body;
-    if (!['Lottie', 'Jonny'].includes(targetUser)) { res.status(400).send('Bad targetUser'); return; }
+    if (!member.names.includes(targetUser)) { res.status(400).send('Bad targetUser'); return; }
     const title = '💜 Good evening!';
     const body  = [
       '✨ 2 new memories added',
@@ -145,7 +170,7 @@ exports.sendTestRoundup = onRequest(
       '📅 1 plan tomorrow',
       'Tap to catch up →',
     ].join('\n');
-    await sendPush(targetUser, title, body);
+    await sendPush(member.db, targetUser, title, body);
     res.status(200).send('ok');
   }
 );
@@ -222,12 +247,12 @@ Example: ["Buy ingredients from supermarket","Check recipe beforehand","Preheat 
 //  roundup if that's your notification setting).
 // ══════════════════════════════════════════════════════════════════
 
-const HOUSEHOLD = ['Lottie', 'Jonny'];
 const TZ = 'Europe/London';
 
-async function notifyBoth({ type, icon, title, body, deepLink }) {
-  const db = getFirestore();
-  await Promise.all(HOUSEHOLD.map(targetUser => db.collection('notifications').add({
+/** Notify every member of the household (by name, as the app does). */
+async function notifyBoth(hh, { type, icon, title, body, deepLink }) {
+  const db = hh.db;
+  await Promise.all(hh.names.map(targetUser => db.collection('notifications').add({
     targetUser, type, icon, title, subtitle: body, body,
     deepLink: deepLink || null, read: false, createdAt: FieldValue.serverTimestamp(),
   })));
@@ -285,7 +310,15 @@ function fmtTime(t) {
 exports.sendMorningReminders = onSchedule(
   { schedule: '0 8 * * *', timeZone: TZ, region: 'europe-west2' },
   async () => {
-    const db = getFirestore();
+    for (const hh of await allHouseholds()) {
+      try { await morningRemindersFor(hh); }
+      catch (e) { console.error('morning reminders', hh.id, e.message); }
+    }
+  }
+);
+
+async function morningRemindersFor(hh) {
+    const db = hh.db;
     const today = londonToday();
 
     // Plans happening today (including repeating ones) — one reminder listing them all
@@ -295,7 +328,7 @@ exports.sendMorningReminders = onSchedule(
       .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
     if (plans.length) {
       const body = plans.map(p => (p.time ? fmtTime(p.time) + (p.endTime ? '–' + fmtTime(p.endTime) : '') + ' ' : '') + p.title).join(' · ');
-      await notifyBoth({
+      await notifyBoth(hh, {
         type: 'plans', icon: '📅',
         title: plans.length === 1 ? "📅 Today's plan" : `📅 ${plans.length} plans today`,
         body,
@@ -320,15 +353,14 @@ exports.sendMorningReminders = onSchedule(
       const nextYear = Number(today.slice(0, 4)) + (b.date.slice(5) < today.slice(5) ? 1 : 0);
       const turning = b.birthYear ? ` (turning ${nextYear - b.birthYear})` : '';
 
-      await notifyBoth({
+      await notifyBoth(hh, {
         type: 'birthday', icon: '🎂',
         title: `🎂 ${b.name}'s birthday ${days === 1 ? 'is tomorrow' : 'is in a week'}${turning}`,
         body: giftLine,
         deepLink: { section: 'birthdays', birthdayId: doc.id },
       });
     }
-  }
-);
+}
 
 // ── Every hour: aquarium maintenance that has fallen due ─────────────
 // Same rules as the app (js/aquarium): a task is due once lastDone + freqDays
@@ -338,7 +370,15 @@ exports.sendMorningReminders = onSchedule(
 exports.sendAquariumReminders = onSchedule(
   { schedule: '0 * * * *', timeZone: TZ, region: 'europe-west2' },
   async () => {
-    const db = getFirestore();
+    for (const hh of await allHouseholds()) {
+      try { await aquariumRemindersFor(hh); }
+      catch (e) { console.error('aquarium reminders', hh.id, e.message); }
+    }
+  }
+);
+
+async function aquariumRemindersFor(hh) {
+    const db = hh.db;
     const tanks = await db.collection('aquariumTanks').get();
     for (const tankDoc of tanks.docs) {
       const tank = tankDoc.data();
@@ -362,15 +402,14 @@ exports.sendAquariumReminders = onSchedule(
         const body = task.lastDone
           ? `Due today · every ${task.freqDays} day${task.freqDays === 1 ? '' : 's'}`
           : 'Not logged yet';
-        await notifyBoth({
+        await notifyBoth(hh, {
           type: 'aquarium', icon: '🐠',
           title: `${task.icon || '🐠'} ${tank.name || 'Tank'}: ${task.label}`,
           body, deepLink: { section: 'aquarium', tankId: tankDoc.id },
         });
       }
     }
-  }
-);
+}
 
 // ══════════════════════════════════════════════════════════════════
 //  Link preview for the Christmas list: given a product URL, returns
