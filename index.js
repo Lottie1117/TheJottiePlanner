@@ -455,21 +455,68 @@ function badge(name) {
 }
 
 // ── Plans ─────────────────────────────────────────────────────
+const PLAN_REPEAT_LABELS = { weekly: 'Every week', fortnightly: 'Every 2 weeks', monthly: 'Every month', yearly: 'Every year' };
+
+function _planLocalToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+/**
+ * The date a plan next happens (YYYY-MM-DD). One-off plans: their own date.
+ * Repeating plans: the first occurrence on or after today. Monthly/yearly
+ * plans on e.g. the 31st fall on the last day of shorter months.
+ */
+function planNextDate(ev, todayStr) {
+  todayStr = todayStr || _planLocalToday();
+  if (!ev.repeat || !ev.date || ev.date >= todayStr) return ev.date;
+  const [y, m, d] = ev.date.split('-').map(Number);
+  const [ty, tm, td] = todayStr.split('-').map(Number);
+  const iso = (Y, M, D) => `${Y}-${String(M).padStart(2,'0')}-${String(D).padStart(2,'0')}`;
+  if (ev.repeat === 'weekly' || ev.repeat === 'fortnightly') {
+    const step = ev.repeat === 'weekly' ? 7 : 14;
+    const start = Date.UTC(y, m - 1, d), today = Date.UTC(ty, tm - 1, td);
+    const next = new Date(start + Math.ceil((today - start) / 86400000 / step) * step * 86400000);
+    return iso(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+  }
+  const clamp = (Y, M) => Math.min(d, new Date(Date.UTC(Y, M, 0)).getUTCDate());
+  if (ev.repeat === 'monthly') {
+    let Y = ty, M = tm;
+    if (iso(Y, M, clamp(Y, M)) < todayStr) { M++; if (M > 12) { M = 1; Y++; } }
+    return iso(Y, M, clamp(Y, M));
+  }
+  if (ev.repeat === 'yearly') {
+    let Y = ty;
+    if (iso(Y, m, clamp(Y, m)) < todayStr) Y++;
+    return iso(Y, m, clamp(Y, m));
+  }
+  return ev.date;
+}
+
+function planTimeLabel(ev) {
+  if (!ev.time) return '';
+  return ev.endTime ? `${ev.time}–${ev.endTime}` : ev.time;
+}
+
 function addEvent() {
   const title = document.getElementById('ev-title').value.trim();
   const date  = document.getElementById('ev-date').value;
   const time  = document.getElementById('ev-time').value;
+  const endTime = (document.getElementById('ev-end-time') || {}).value || '';
+  const repeat  = (document.getElementById('ev-repeat') || {}).value || '';
   const notes = document.getElementById('ev-notes').value.trim();
   if (!title || !date) return;
   if (!db) return;
   db.collection('calendar').add({
-    title, date, time, notes,
+    title, date, time, endTime: time ? endTime : '', repeat, notes,
     addedBy: me,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   }).then(() => {
     sendNotification('📅 Plans', `${me} added ${title}`);
     document.getElementById('ev-title').value = '';
     document.getElementById('ev-time').value  = '';
+    const _end = document.getElementById('ev-end-time'); if (_end) _end.value = '';
+    const _rep = document.getElementById('ev-repeat');   if (_rep) _rep.value = '';
     document.getElementById('ev-notes').value = '';
   });
 }
@@ -479,7 +526,8 @@ function delEvent(id) { db.collection('calendar').doc(id).delete(); }
 function listenCalendar() {
   db.collection('calendar').orderBy('date','asc')
     .onSnapshot(snap => {
-      _calData = snap.docs.map(d => ({id:d.id,...d.data()}));
+      const todayKey = _planLocalToday();
+      _calData = snap.docs.map(d => { const ev = { id: d.id, ...d.data() }; ev.next = planNextDate(ev, todayKey); return ev; });
       renderToday();
       if (typeof renderDashPinnedPlansBirthdays === 'function') renderDashPinnedPlansBirthdays();
       const el = document.getElementById('calendar-list');
@@ -487,12 +535,10 @@ function listenCalendar() {
         el.innerHTML = '<div class="empty"><div class="emo">📅</div><p>No events yet — add your first one above!</p></div>';
         return;
       }
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayKey;
       const upcoming = [], past = [];
-      snap.docs.forEach(doc => {
-        const ev = {id: doc.id, ...doc.data()};
-        (ev.date >= today ? upcoming : past).push(ev);
-      });
+      _calData.forEach(ev => { (ev.next >= today ? upcoming : past).push(ev); });
+      upcoming.sort((a, b) => (a.next + (a.time || '')).localeCompare(b.next + (b.time || '')));
 
       let html = '';
       if (upcoming.length === 0 && past.length > 0) {
@@ -501,7 +547,7 @@ function listenCalendar() {
       // Group upcoming by month
       let lastMonth = null;
       upcoming.forEach(ev => {
-        const monthLabel = new Date(ev.date + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+        const monthLabel = new Date(ev.next + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
         if (monthLabel !== lastMonth) {
           html += `<div class="month-divider"><span>${monthLabel}</span></div>`;
           lastMonth = monthLabel;
@@ -520,12 +566,12 @@ function evCard(ev, isPast) {
   return `
   <div class="item-card${isPast ? ' done' : ''}" onclick="openEventDetail('${ev.id}')">
     <div class="date-pill">
-      <div class="date-day">${dayOf(ev.date)}</div>
-      <div class="date-month">${monOf(ev.date)}</div>
+      <div class="date-day">${dayOf(ev.next || ev.date)}</div>
+      <div class="date-month">${monOf(ev.next || ev.date)}</div>
     </div>
     <div class="item-body">
       <div class="item-title">${ev.pinned ? '<span class="item-pin">📌</span>' : ''}${esc(ev.title)}</div>
-      ${ev.time  ? `<div class="item-notes">⏰ ${esc(ev.time)}</div>` : ''}
+      ${ev.time || ev.repeat ? `<div class="item-notes">${ev.time ? '⏰ ' + esc(planTimeLabel(ev)) : ''}${ev.time && ev.repeat ? ' · ' : ''}${ev.repeat ? '🔁 ' + (PLAN_REPEAT_LABELS[ev.repeat] || '') : ''}</div>` : ''}
       ${ev.notes ? `<div class="item-notes">${esc(ev.notes)}</div>` : ''}
       <div class="item-meta">${badge(ev.addedBy)} · ${ago(ev.createdAt)}</div>
     </div>
@@ -561,8 +607,9 @@ function renderEventDetailBody(ev) {
   document.getElementById('event-detail-body').innerHTML = `
     <h1 class="td-title">${ev.pinned ? '<span class="item-pin">📌</span>' : ''}${esc(ev.title)}</h1>
     <div class="td-meta-row">
-      <span class="td-due-date">📅 ${fmtDate(ev.date)}${ev.time ? ' · ⏰ ' + esc(ev.time) : ''}</span>
+      <span class="td-due-date">📅 ${fmtDate(ev.next || ev.date)}${ev.time ? ' · ⏰ ' + esc(planTimeLabel(ev)) : ''}</span>
     </div>
+    ${ev.repeat ? `<div class="td-meta-row"><span class="td-due-date">🔁 ${PLAN_REPEAT_LABELS[ev.repeat] || ''} · since ${fmtDate(ev.date)}</span></div>` : ''}
     ${ev.notes ? `
     <div class="td-section-card td-notes-card">
       <div class="td-section-title">Notes</div>
@@ -589,8 +636,10 @@ function eventMenuEdit() {
     <input type="text" id="ev-edit-title" value="${escapeAttr(ev.title)}" placeholder="Event title">
     <div class="row">
       <input type="date" id="ev-edit-date" value="${ev.date || ''}">
-      <input type="time" id="ev-edit-time" value="${ev.time || ''}">
+      <input type="time" id="ev-edit-time" value="${ev.time || ''}" aria-label="Start time">
+      <input type="time" id="ev-edit-end-time" value="${ev.endTime || ''}" aria-label="End time">
     </div>
+    <select id="ev-edit-repeat">${_planRepeatOptions(ev.repeat)}</select>
     <textarea id="ev-edit-notes" placeholder="Notes (optional)">${esc(ev.notes || '')}</textarea>
     <div class="row">
       <button class="btn-primary" onclick="saveEventEdit()">Save</button>
@@ -598,17 +647,24 @@ function eventMenuEdit() {
     </div>
   `;
 }
+function _planRepeatOptions(sel) {
+  return [['', "Doesn't repeat"], ...Object.entries(PLAN_REPEAT_LABELS)]
+    .map(([v, l]) => `<option value="${v}"${(sel || '') === v ? ' selected' : ''}>${l}</option>`).join('');
+}
+
 function saveEventEdit() {
   const title = document.getElementById('ev-edit-title').value.trim();
   const date  = document.getElementById('ev-edit-date').value;
   const time  = document.getElementById('ev-edit-time').value;
+  const endTime = time ? document.getElementById('ev-edit-end-time').value : '';
+  const repeat  = document.getElementById('ev-edit-repeat').value;
   const notes = document.getElementById('ev-edit-notes').value.trim();
   if (!title || !date || !_currentEventId) return;
-  db.collection('calendar').doc(_currentEventId).update({ title, date, time, notes })
+  db.collection('calendar').doc(_currentEventId).update({ title, date, time, endTime, repeat, notes })
     .then(() => {
       showToast('✏️ Plan updated');
       const ev = _calData.find(e => e.id === _currentEventId);
-      if (ev) renderEventDetailBody({ ...ev, title, date, time, notes });
+      if (ev) { const upd = { ...ev, title, date, time, endTime, repeat, notes }; upd.next = planNextDate(upd); renderEventDetailBody(upd); }
     });
 }
 function eventMenuPin() {
@@ -2356,7 +2412,7 @@ function renderDashPinnedPlansBirthdays() {
   const slot = el.closest('.dash-widget-slot');
   const pinnedEvents = (_calData || []).filter(e => e.pinned).map(e => ({
     type: 'event', id: e.id, emoji: '📅', label: e.title,
-    sub: fmtDate(e.date) + (e.time ? ' · ' + e.time : '')
+    sub: fmtDate(e.next || e.date) + (e.time ? ' · ' + planTimeLabel(e) : '') + (e.repeat ? ' · 🔁' : '')
   }));
   const pinnedBdays = (typeof _birthdaysData !== 'undefined' ? _birthdaysData : []).filter(b => b.pinned).map(b => {
     const { dateLabel } = getBirthdayInfo(b.date, b.birthYear);

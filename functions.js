@@ -248,6 +248,32 @@ function daysUntilNext(mmdd, todayStr) {
   return Math.round((next - today) / 86400000);
 }
 
+/** Next date a plan happens on/after todayStr (same rules as planNextDate in index.js). */
+function planNextDate(ev, todayStr) {
+  if (!ev.repeat || !ev.date || ev.date >= todayStr) return ev.date;
+  const [y, m, d] = ev.date.split('-').map(Number);
+  const [ty, tm, td] = todayStr.split('-').map(Number);
+  const iso = (Y, M, D) => `${Y}-${String(M).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
+  if (ev.repeat === 'weekly' || ev.repeat === 'fortnightly') {
+    const step = ev.repeat === 'weekly' ? 7 : 14;
+    const start = Date.UTC(y, m - 1, d), today = Date.UTC(ty, tm - 1, td);
+    const next = new Date(start + Math.ceil((today - start) / 86400000 / step) * step * 86400000);
+    return iso(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+  }
+  const clamp = (Y, M) => Math.min(d, new Date(Date.UTC(Y, M, 0)).getUTCDate());
+  if (ev.repeat === 'monthly') {
+    let Y = ty, M = tm;
+    if (iso(Y, M, clamp(Y, M)) < todayStr) { M++; if (M > 12) { M = 1; Y++; } }
+    return iso(Y, M, clamp(Y, M));
+  }
+  if (ev.repeat === 'yearly') {
+    let Y = ty;
+    if (iso(Y, m, clamp(Y, m)) < todayStr) Y++;
+    return iso(Y, m, clamp(Y, m));
+  }
+  return ev.date;
+}
+
 function fmtTime(t) {
   if (!t) return '';
   const [h, min] = t.split(':').map(Number);
@@ -262,12 +288,13 @@ exports.sendMorningReminders = onSchedule(
     const db = getFirestore();
     const today = londonToday();
 
-    // Plans happening today — one reminder listing them all
-    const plansSnap = await db.collection('calendar').where('date', '==', today).get();
+    // Plans happening today (including repeating ones) — one reminder listing them all
+    const plansSnap = await db.collection('calendar').get();
     const plans = plansSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(p => planNextDate(p, today) === today)
       .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
     if (plans.length) {
-      const body = plans.map(p => (p.time ? fmtTime(p.time) + ' ' : '') + p.title).join(' · ');
+      const body = plans.map(p => (p.time ? fmtTime(p.time) + (p.endTime ? '–' + fmtTime(p.endTime) : '') + ' ' : '') + p.title).join(' · ');
       await notifyBoth({
         type: 'plans', icon: '📅',
         title: plans.length === 1 ? "📅 Today's plan" : `📅 ${plans.length} plans today`,
