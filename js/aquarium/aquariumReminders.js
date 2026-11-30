@@ -3,13 +3,13 @@
  * ─────────────────────
  * Whenever a scheduled task falls due, one reminder goes to BOTH of you:
  * an in-app bell notification, plus a push via the existing
- * `notifications` → sendShoppingNotification Cloud Function (no new
- * functions to deploy).
+ * `notifications` → sendShoppingNotification Cloud Function.
  *
- * Checks run whenever tank data changes and hourly while the app is open,
- * so a reminder arrives the next time either phone opens Jottie once a
- * task is due. A transaction stamps `remindedFor` with the due cycle so
- * the two phones never send duplicates.
+ * The main check is the hourly `sendAquariumReminders` Cloud Function
+ * (functions.js), so reminders arrive even when nobody opens the app.
+ * This in-app check is a backup that runs whenever tank data changes and
+ * hourly while the app is open. Both stamp `remindedFor` with the due
+ * cycle in a transaction, so between them only one reminder is sent.
  */
 
 const AQ_USERS = ['Lottie', 'Jonny'];

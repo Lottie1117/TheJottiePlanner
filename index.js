@@ -2144,6 +2144,8 @@ function openNotif(id) {
       if (dl.taskId)    setTimeout(() => openTaskDetail(dl.taskId), 100);
       if (dl.glimmerId) setTimeout(() => openGlimmerDetail(dl.glimmerId), 100);
       if (dl.tankId)    setTimeout(() => aqOpenTank(dl.tankId), 100);
+      if (dl.eventId)   setTimeout(() => openEventDetail(dl.eventId), 100);
+      if (dl.birthdayId) setTimeout(() => openBirthday(dl.birthdayId), 100);
     }
   }
 }
