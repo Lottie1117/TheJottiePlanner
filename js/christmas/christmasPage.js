@@ -208,26 +208,32 @@ function xmRenderPerson() {
 
 function _xmGiftRow(r, g) {
   const isBought = xmIsBought(g);
-  const thumb = g.image
+  const edit = `xmOpenGiftSheet('${r.id}','${g.id}')`;
+  const thumbInner = g.image
     ? `<img class="xm-thumb" src="${xmEsc(g.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'xm-thumb xm-thumb-empty',textContent:'🎁'}))">`
     : `<div class="xm-thumb xm-thumb-empty">${g.url ? '🔗' : '🎁'}</div>`;
+  const title = xmEsc(g.title || g.site || 'Gift idea');
+  // With a link: picture + title open the shop page. Without one: they open the editor.
+  const open = g.url
+    ? inner => `<a class="xm-link" href="${xmEsc(g.url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+    : inner => `<span class="xm-link" onclick="${edit}">${inner}</span>`;
   const meta = [];
   if (g.site) meta.push(xmEsc(g.site));
   if (isBought) meta.push(`Paid ${xmMoney(xmGiftCost(g))}`);
   else if (g.price != null) meta.push(xmMoney(g.price));
-  const link = g.url ? `<a class="xm-open" href="${xmEsc(g.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="Open link">↗</a>` : '';
   const wrap = isBought
-    ? `<button class="xm-wrap-chip${g.status === 'wrapped' ? ' on' : ''}" onclick="event.stopPropagation(); xmToggleWrapped('${r.id}','${g.id}')">🎀 ${g.status === 'wrapped' ? 'Wrapped' : 'Wrap'}</button>`
+    ? `<button class="xm-wrap-chip${g.status === 'wrapped' ? ' on' : ''}" onclick="xmToggleWrapped('${r.id}','${g.id}')">🎀 ${g.status === 'wrapped' ? 'Wrapped' : 'Wrap'}</button>`
     : '';
   return `
-    <div class="xm-gift${isBought ? ' bought' : ''}" onclick="xmOpenGiftSheet('${r.id}','${g.id}')">
-      ${thumb}
+    <div class="xm-gift${isBought ? ' bought' : ''}">
+      ${open(thumbInner)}
       <div class="xm-gift-body">
-        <div class="xm-gift-title">${xmEsc(g.title || g.site || 'Gift idea')}</div>
-        <div class="xm-gift-meta">${meta.join(' · ')} ${link}</div>
+        <div class="xm-gift-title">${open(title + (g.url ? ' <span class="xm-ext" aria-hidden="true">↗</span>' : ''))}</div>
+        ${meta.length ? `<div class="xm-gift-meta">${meta.join(' · ')}</div>` : ''}
         ${wrap}
       </div>
-      <button class="note-item-check${isBought ? ' checked' : ''}" onclick="event.stopPropagation(); xmToggleBought('${r.id}','${g.id}')" aria-label="${isBought ? 'Mark as not bought' : 'Mark as bought'}">✓</button>
+      <button class="xm-edit-btn" onclick="${edit}" aria-label="Edit gift">✎</button>
+      <button class="note-item-check${isBought ? ' checked' : ''}" onclick="xmToggleBought('${r.id}','${g.id}')" aria-label="${isBought ? 'Mark as not bought' : 'Mark as bought'}">✓</button>
     </div>`;
 }
 
