@@ -1,1 +1,24 @@
-{ "functions": { "source": "." }, "hosting": { "public": ".", "ignore": ["firebase.json", "**/.*", "**/node_modules/**"] } }
+{
+  "functions": {
+    "source": "."
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js|css|json)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  }
+}
