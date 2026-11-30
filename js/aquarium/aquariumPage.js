@@ -620,13 +620,16 @@ function _aqSpeciesFits(tank, sp) {
 
 function aqToggleGuideFits() { _aqGuideFits = !_aqGuideFits; aqRenderGuide(); }
 
-// Temperature pill colour: 15°C = green → 31°C = red (as a gradient across the fish's range)
+// Temperature pill colour: coolest ranges green → warmest red, from the range's midpoint
+const _AQ_MID_TEMPS = AQ_SPECIES.map(sp => (sp[5][0] + sp[5][1]) / 2);
+const _AQ_MID_MIN = Math.min(..._AQ_MID_TEMPS), _AQ_MID_MAX = Math.max(..._AQ_MID_TEMPS);
 function _aqTempColour(t) {
-  const f = Math.max(0, Math.min(1, (t - 15) / 16));
+  const f = Math.max(0, Math.min(1, (t - _AQ_MID_MIN) / (_AQ_MID_MAX - _AQ_MID_MIN)));
   return `hsl(${Math.round(140 - 140 * f)}, 62%, 42%)`;
 }
 function _aqTempPill(r) {
-  return `<span class="aq-temp-pill" style="background:linear-gradient(90deg, ${_aqTempColour(r[0])}, ${_aqTempColour(r[1])})">${r[0]}–${r[1]}°C</span>`;
+  // One solid colour per fish, from the middle of its range
+  return `<span class="aq-temp-pill" style="background:${_aqTempColour((r[0] + r[1]) / 2)}">${r[0]}–${r[1]}°C</span>`;
 }
 
 function _aqInTankCounts(tank) {
