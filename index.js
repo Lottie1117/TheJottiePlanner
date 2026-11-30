@@ -130,7 +130,7 @@ function openBottomSheet(section) {
   const overlay = document.getElementById('bs-overlay');
   if (!tpl || !body || !sheet) return;
   const _pet = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
-  const sectionNames = { todos: 'Add Task', shopping: 'Add Item', calendar: 'Add Plan', birthdays: 'Add Birthday', glimmers: 'Add Glimmer', luna: `${_pet} Note`, lists: 'Add Item', 'new-note': 'New Note', aquarium: 'Add Tank' };
+  const sectionNames = { todos: 'Add Task', shopping: 'Add Item', calendar: 'Add Plan', birthdays: 'Add Birthday', glimmers: 'Add Glimmer', luna: `${_pet} Note`, lists: 'Add Item', 'new-note': 'New Note', aquarium: 'Add Tank', 'xm-person': 'Add a person', 'xm-gift': 'Add a gift idea' };
   if (title) title.textContent = sectionNames[section] || '';
   body.innerHTML = '';
   body.appendChild(document.importNode(tpl.content, true));
@@ -324,7 +324,7 @@ function navTo(sec, navItemEl) {
 
   // update header section title
   const _petName = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
-  const sectionNames = {"today":"Today","calendar":"Plans","shopping":"Shopping","todos":"To-Do","lists":"Notes","birthdays":"Birthdays","mood":"Mood","glimmers":"Glimmers","luna":`${_petName} 🐾`,"home":"🏡 Home Sweet Home","aquarium":"🐠 Aquarium","dev-settings":"🧪 Dev Settings"};
+  const sectionNames = {"today":"Today","calendar":"Plans","shopping":"Shopping","todos":"To-Do","lists":"Notes","birthdays":"Birthdays","mood":"Mood","glimmers":"Glimmers","luna":`${_petName} 🐾`,"home":"🏡 Home Sweet Home","aquarium":"🐠 Aquarium","christmas":"🎄 Christmas Shopping List","dev-settings":"🧪 Dev Settings"};
   const titleEl = document.getElementById('section-title');
   if (titleEl) titleEl.textContent = sectionNames[sec] || '';
   // Toggle greeting (today) vs section title (all others)
@@ -354,6 +354,7 @@ function navTo(sec, navItemEl) {
     if (typeof initHomeSweetHome === 'function') initHomeSweetHome();
   }
   if (sec === 'aquarium' && typeof aqInit === 'function') aqInit();
+  if (sec === 'christmas' && typeof xmInit === 'function') xmInit();
   if (sec === 'glimmers') {
     if (typeof initGlimmerSection === 'function') initGlimmerSection();
     if (typeof loadGlimmersList === 'function') loadGlimmersList();
@@ -5027,6 +5028,8 @@ document.querySelectorAll('.tab').forEach(tab => {
     luna:           '🦴',
     lists:          '📝',
     aquarium:       '🐠',
+    christmas:      '🎄',
+    'christmas-detail': '🎁',
     'note-detail':  '+',
     'glimmer-detail': ''
   };
@@ -5071,12 +5074,13 @@ document.querySelectorAll('.tab').forEach(tab => {
     } else if (sec === 'task-detail' || sec === 'event-detail' || sec === 'birthday-detail' || sec === 'note-item-detail' || sec === 'aquarium-detail') {
       navBtn.style.display = 'none';
     } else {
-      navBtn.setAttribute('aria-label', sec === 'lists' ? 'New note' : 'Add to ' + sec);
+      navBtn.setAttribute('aria-label', sec === 'lists' ? 'New note' : sec === 'christmas' ? 'Add a person' : sec === 'christmas-detail' ? 'Add a gift idea' : 'Add to ' + sec);
       navBtn.innerHTML = '<span id="nav-fab-icon">' + (SECTION_ICONS[sec] || '') + '</span>+';
     }
   };
 
   window.contextFabAction = function(sec) {
+    if ((sec === 'christmas' || sec === 'christmas-detail') && typeof xmFabAction === 'function') return xmFabAction(sec);
     openBottomSheet(sec);
   };
 
@@ -5159,7 +5163,7 @@ const DASH_WIDGET_SIZE_KEY  = 'jottie-dash-widget-size';
 
 // All possible widget IDs in default order
 const DASH_DEFAULT_WIDGETS = [
-  'luna', 'thinking', 'events', 'tasks', 'shopping', 'mood', 'aquarium',
+  'luna', 'thinking', 'events', 'tasks', 'shopping', 'mood', 'aquarium', 'christmas',
   'pinned-notes', 'pinned-plans', 'pinned-glimmer-1', 'pinned-glimmer-2',
   'pinned-glimmer-3', 'pinned-glimmer-4'
 ];

@@ -371,3 +371,112 @@ exports.sendAquariumReminders = onSchedule(
     }
   }
 );
+
+// ══════════════════════════════════════════════════════════════════
+//  Link preview for the Christmas list: given a product URL, returns
+//  { title, image, site, price } read from the page's Open Graph /
+//  structured data. Members only; refuses private/internal addresses.
+// ══════════════════════════════════════════════════════════════════
+const dns = require('dns').promises;
+const net = require('net');
+
+function isPrivateIp(ip) {
+  if (net.isIPv6(ip)) {
+    const v = ip.toLowerCase();
+    if (v.startsWith('::ffff:')) return isPrivateIp(v.slice(7));
+    return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+  }
+  const [a, b] = ip.split('.').map(Number);
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+}
+
+async function assertPublicUrl(raw) {
+  const u = new URL(raw);
+  if (!/^https?:$/.test(u.protocol)) throw new Error('Only http(s) links');
+  if (net.isIP(u.hostname) || /(^|\.)(localhost|internal|local)$/i.test(u.hostname)) throw new Error('Address not allowed');
+  const addrs = await dns.lookup(u.hostname, { all: true });
+  if (!addrs.length || addrs.some(a => isPrivateIp(a.address))) throw new Error('Address not allowed');
+  return u;
+}
+
+function decodeEntities(s) {
+  return String(s || '')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, ' ').trim();
+}
+
+function metaContent(html, names) {
+  for (const name of names) {
+    const re1 = new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${name}["'][^>]*content=["']([^"']*)["']`, 'i');
+    const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name|itemprop)=["']${name}["']`, 'i');
+    const m = html.match(re1) || html.match(re2);
+    if (m && m[1].trim()) return decodeEntities(m[1]);
+  }
+  return '';
+}
+
+function jsonLdPrice(html) {
+  const blocks = html.match(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi) || [];
+  for (const b of blocks) {
+    const m = b.match(/"price"\s*:\s*"?([\d.,]+)"?/);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+exports.linkPreview = onRequest(
+  { region: 'europe-west2', cors: true, timeoutSeconds: 20, memory: '256MiB' },
+  async (req, res) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+    if (req.method !== 'POST') { res.status(405).send('Method Not Allowed'); return; }
+    if (typeof req.body === 'string') { try { req.body = JSON.parse(req.body); } catch (e) { req.body = {}; } }
+    if (!(await requireMember(req, res))) return;
+
+    try {
+      let url = await assertPublicUrl(String((req.body && req.body.url) || ''));
+      let html = '';
+      // Follow up to 4 redirects manually so every hop is checked.
+      for (let hop = 0; hop < 5; hop++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        const r = await fetch(url, {
+          redirect: 'manual', signal: ctrl.signal,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; JottieLinkPreview/1.0)',
+            'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-GB,en;q=0.9',
+          },
+        }).finally(() => clearTimeout(timer));
+        if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
+          url = await assertPublicUrl(new URL(r.headers.get('location'), url).toString());
+          continue;
+        }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const buf = Buffer.from(await r.arrayBuffer());
+        html = buf.subarray(0, 1500000).toString('utf8');
+        break;
+      }
+
+      const title = metaContent(html, ['og:title', 'twitter:title']) ||
+        decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
+      let image = metaContent(html, ['og:image:secure_url', 'og:image', 'twitter:image']);
+      if (image) { try { image = new URL(image, url).toString(); } catch (e) { image = ''; } }
+      if (image && !/^https:/i.test(image)) image = '';
+      const priceRaw = metaContent(html, ['product:price:amount', 'og:price:amount', 'price']) || jsonLdPrice(html);
+      const price = priceRaw ? Number(String(priceRaw).replace(/,/g, '')) : null;
+      const site = metaContent(html, ['og:site_name']) || url.hostname.replace(/^www\./, '');
+
+      res.status(200).json({
+        title: title.slice(0, 200), image, site: site.slice(0, 60),
+        price: price != null && isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : null,
+      });
+    } catch (e) {
+      res.status(200).json({ title: '', image: '', site: '', price: null, error: String(e.message || e).slice(0, 100) });
+    }
+  }
+);
