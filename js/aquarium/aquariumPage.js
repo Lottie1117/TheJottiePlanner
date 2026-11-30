@@ -71,6 +71,7 @@ function aqOpenTank(id) {
   _aqPendingOpenId = null;
   _aqOpenTankId = id;
   _aqTab = 'overview';
+  _aqStockEdit.fish = false; _aqStockEdit.plants = false;
   document.getElementById('aq-list-view').style.display = 'none';
   document.getElementById('aq-tank-view').style.display = '';
   if (typeof updateFabForSection === 'function') updateFabForSection('aquarium-detail');
@@ -196,23 +197,47 @@ function _aqOverviewHtml(tank) {
     </div>`;
 }
 
+// Fish / plant cards: a tidy list with count badges; ✎ switches to edit mode (−/+/✕).
+const _aqStockEdit = { fish: false, plants: false };
+
+function aqToggleStockEdit(kind) {
+  _aqStockEdit[kind] = !_aqStockEdit[kind];
+  aqRenderTank();
+}
+
 function _aqStockCardHtml(tank, kind, title, emptyText) {
   const list = tank[kind] || [];
-  const rows = list.map((s, i) => `
-    <div class="aq-stock-row">
-      <div class="aq-stock-name">${aqEsc(s.name)}</div>
-      <div class="aq-stepper">
-        <button onclick="aqStockQty('${kind}', ${i}, -1)" aria-label="Less">−</button>
-        <span>${aqEsc(s.qty)}</span>
-        <button onclick="aqStockQty('${kind}', ${i}, 1)" aria-label="More">+</button>
-      </div>
-      <button class="aq-remove" onclick="aqStockRemove('${kind}', ${i})" aria-label="Remove">✕</button>
-    </div>`).join('');
+  const editing = _aqStockEdit[kind] && list.length;
+  const rows = list.map((s, i) => {
+    const qty = Number(s.qty) || 1;
+    if (editing) {
+      return `
+      <div class="aq-stock-row">
+        <div class="aq-stock-name">${aqEsc(s.name)}</div>
+        <div class="aq-stepper">
+          <button onclick="aqStockQty('${kind}', ${i}, -1)" aria-label="Less">−</button>
+          <span>${qty}</span>
+          <button onclick="aqStockQty('${kind}', ${i}, 1)" aria-label="More">+</button>
+        </div>
+        <button class="aq-remove" onclick="aqStockRemove('${kind}', ${i})" aria-label="Remove ${aqEsc(s.name)}">✕</button>
+      </div>`;
+    }
+    // Fish always show a count; plants only when there's more than one
+    const badge = kind === 'fish' || qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : '';
+    return `
+      <div class="aq-stock-row">
+        <div class="aq-stock-name">${aqEsc(s.name)}</div>
+        ${badge}
+      </div>`;
+  }).join('');
   return `
     <div class="add-card">
       <div class="aq-card-hdr">
         <div class="add-card-title">${title}</div>
-        <span class="aq-link" onclick="aqOpenStockSheet('${kind}')">+ Add</span>
+        <div class="aq-card-actions">
+          <button class="aq-icon-btn" onclick="aqOpenStockSheet('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
+          ${list.length ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
+        </div>
       </div>
       ${rows || `<div class="dash-empty">${emptyText}</div>`}
     </div>`;
@@ -383,8 +408,50 @@ function _aqIdealCardHtml(tank) {
     <div class="add-card">
       <div class="add-card-title">🎯 Ideal ranges</div>
       <div class="aq-hint" style="margin-top:0">Drag to set the healthy range for this tank. These drive the 💧 health drop, the test results and the chart.</div>
+      ${_aqSuggestHtml(tank)}
       ${rows}
     </div>`;
+}
+
+/** "Suggested for your fish" — from the species guide (aquariumSpecies.js). */
+function _aqSuggestHtml(tank) {
+  if (!(tank.fish || []).length) return '';
+  const s = aqSuggestRanges(tank);
+  const fmt = (p, r) => `${p.label} ${r[0]}–${r[1]}${p.unit ? ' ' + p.unit.replace('°dH', '°dH') : ''}`;
+  const suggested = AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]);
+  const applied = suggested.length && suggested.every(p => {
+    const cur = aqIdeal(tank, p.id); return cur && cur[0] === s.ranges[p.id][0] && cur[1] === s.ranges[p.id][1];
+  });
+  const who = s.matched.map(m => `${aqEsc(m.sp[0])}${Number(m.qty) > 1 ? ' ×' + aqEsc(m.qty) : ''}`).join(', ');
+  return `
+    <div class="aq-suggest">
+      <div class="aq-suggest-title">💡 Suggested for your fish</div>
+      ${s.matched.length ? `<div class="aq-suggest-who">${who}</div>` : ''}
+      ${suggested.length ? `<div class="aq-suggest-vals">${suggested.map(p => fmt(p, s.ranges[p.id])).join(' · ')}</div>` : ''}
+      ${s.conflicts.map(c => `<div class="aq-suggest-warn">⚠️ No shared ${c.param.label} range: ${aqEsc(c.low.sp[0])} (up to ${c.low.sp[c.param.idx][1]}${c.param.unit ? ' ' + c.param.unit : ''}) vs ${aqEsc(c.high.sp[0])} (from ${c.high.sp[c.param.idx][0]}${c.param.unit ? ' ' + c.param.unit : ''})</div>`).join('')}
+      ${s.unknown.length ? `<div class="aq-suggest-unknown">Not in the guide: ${s.unknown.map(aqEsc).join(', ')}</div>` : ''}
+      ${!s.matched.length ? '<div class="aq-suggest-unknown">None of these fish are in the guide yet — pick names from the suggestions when adding fish.</div>' : ''}
+      ${suggested.length ? (applied
+        ? '<div class="aq-suggest-done">✓ Applied</div>'
+        : `<button class="aq-suggest-btn" onclick="aqApplySuggested('${tank.id}')">Apply</button>`) : ''}
+      <div class="aq-suggest-note">A general guide — check your own fish's needs.</div>
+    </div>`;
+}
+
+async function aqApplySuggested(tankId) {
+  const tank = aqTankById(tankId); if (!tank) return;
+  const s = aqSuggestRanges(tank);
+  const prev = {}, upd = {};
+  AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]).forEach(p => {
+    const param = AQ_PARAMS.find(x => x.id === p.id);
+    const [lo, hi] = s.ranges[p.id];
+    prev[`ideal.${p.id}`] = aqIdeal(tank, p.id) || firebase.firestore.FieldValue.delete();
+    // Keep within the slider's scale (e.g. goldfish down to 10°C → 15°C)
+    upd[`ideal.${p.id}`] = [Math.max(param.scale[0], Math.min(lo, param.scale[1])), Math.min(param.scale[1], Math.max(hi, param.scale[0]))];
+  });
+  if (!Object.keys(upd).length) return;
+  await aqUpdateTank(tankId, upd);
+  showToast('🎯 Suggested ranges applied', { label: 'Undo', onClick: () => aqUpdateTank(tankId, prev) });
 }
 
 /** Live update while dragging (keeps min ≤ max, updates the label and track fill). */
@@ -467,7 +534,19 @@ function aqSubmitTankForm() {
 function aqOpenStockSheet(kind) {
   _aqStockKind = kind;
   _aqOpenSheet('aquarium-stock', kind === 'fish' ? 'Add Fish' : 'Add Plant');
-  document.getElementById('aq-s-name').placeholder = kind === 'fish' ? 'Species (e.g. Neon tetra)' : 'Plant (e.g. Java fern)';
+  const input = document.getElementById('aq-s-name');
+  input.placeholder = kind === 'fish' ? 'Species (e.g. Neon tetra)' : 'Plant (e.g. Java fern)';
+  // Fish: suggest species from the guide as you type (keeps names matchable)
+  if (kind === 'fish') {
+    let dl = document.getElementById('aq-species-list');
+    if (!dl) {
+      dl = document.createElement('datalist'); dl.id = 'aq-species-list';
+      dl.innerHTML = AQ_SPECIES.map(sp => `<option value="${aqEsc(sp[0])}">`).join('');
+      document.body.appendChild(dl);
+    }
+    input.setAttribute('list', 'aq-species-list');
+  } else input.removeAttribute('list');
+  setTimeout(() => input.focus(), 250);
 }
 
 function aqSubmitStockForm() {
@@ -476,7 +555,13 @@ function aqSubmitStockForm() {
   const qty = Math.max(1, parseInt(document.getElementById('aq-s-qty').value, 10) || 1);
   if (!tank || !name) { showToast('Add a name first'); return; }
   closeBottomSheet();
-  aqSetLivestock(tank.id, _aqStockKind, [...(tank[_aqStockKind] || []), { name, qty }]);
+  // Adding something that's already listed just adds to its count
+  const list = [...(tank[_aqStockKind] || [])];
+  const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase());
+  if (i >= 0) list[i] = { ...list[i], qty: (Number(list[i].qty) || 1) + qty };
+  else list.push({ name, qty });
+  aqSetLivestock(tank.id, _aqStockKind, list);
+  if (i >= 0) showToast(`${list[i].name}: now ${list[i].qty}`);
 }
 
 function aqStockQty(kind, idx, delta) {
@@ -654,6 +739,7 @@ aqOnUpdate(() => {
 Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
   aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
+  aqToggleStockEdit, aqApplySuggested,
   aqOpenStockSheet, aqSubmitStockForm, aqStockQty, aqStockRemove,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,

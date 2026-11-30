@@ -63,6 +63,36 @@
 }
 .aq-stock-row:last-child, .aq-task-row:last-of-type, .aq-log-row:last-child { border-bottom: none; }
 .aq-stock-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; }
+.aq-count-badge {
+  min-width: 26px; height: 22px; padding: 0 8px; border-radius: 99px; flex-shrink: 0;
+  background: var(--aq-blue-light); color: var(--aq-blue); font-size: 12px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.aq-card-actions { display: flex; gap: 6px; align-items: center; }
+.aq-icon-btn {
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 99px; cursor: pointer; font-family: inherit;
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--primary);
+  font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.aq-icon-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-size: 12px; }
+.aq-pencil { display: inline-block; transform: scaleX(-1); }
+
+/* Suggested ranges */
+.aq-suggest {
+  background: var(--aq-blue-light); border-radius: 12px; padding: 12px; margin: 10px 0 6px;
+}
+.aq-suggest-title { font-size: 13px; font-weight: 800; color: var(--aq-blue); }
+.aq-suggest-who { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.aq-suggest-vals { font-size: 14px; font-weight: 700; margin-top: 6px; }
+.aq-suggest-warn { font-size: 12px; color: #C62828; margin-top: 6px; }
+.aq-suggest-unknown { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.aq-suggest-note { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.aq-suggest-btn {
+  margin-top: 8px; border: none; border-radius: 10px; padding: 8px 18px; cursor: pointer; font-family: inherit;
+  background: var(--aq-blue); color: #fff; font-size: 13px; font-weight: 800;
+}
+.aq-suggest-done { margin-top: 8px; font-size: 13px; font-weight: 800; color: #2E7D32; }
+html.dark .aq-suggest-warn { color: #FF8A80; }
 .aq-stepper { display: flex; align-items: center; gap: 8px; }
 .aq-stepper span { min-width: 18px; text-align: center; font-weight: 700; font-size: 14px; }
 .aq-stepper button {
