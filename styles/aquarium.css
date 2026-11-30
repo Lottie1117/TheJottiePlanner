@@ -1,0 +1,115 @@
+/* ══════════════════════════════════════════════════════════════════
+   Aquarium section — tank list, tank detail tabs, forms, dashboard row
+   (markup in index.html, rendering in js/aquarium/)
+   ══════════════════════════════════════════════════════════════════ */
+
+:root { --aq-blue: #2E86C1; --aq-blue-light: #E3F2FD; }
+
+/* ── Tank list ─────────────────────────────────────── */
+.aq-tank-card {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 14px; margin-bottom: 10px;
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.aq-tank-card:active { opacity: 0.8; }
+.aq-tank-card-icon {
+  width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+  background: linear-gradient(135deg, var(--aq-blue-light), var(--primary-light));
+}
+.aq-tank-card-body { flex: 1; min-width: 0; }
+.aq-tank-card-name { font-size: 15px; font-weight: 700; }
+.aq-tank-card-meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+.aq-chevron { font-size: 22px; color: var(--muted); }
+.aq-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.aq-chip-due { background: #FDECEA; color: #C62828; }
+
+/* ── Detail tabs ───────────────────────────────────── */
+.aq-tabs {
+  display: flex; gap: 4px; padding: 4px; margin-bottom: 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+}
+.aq-tab {
+  flex: 1; padding: 9px 4px; border: none; border-radius: 9px; background: none;
+  font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer;
+}
+.aq-tab.active { background: var(--primary); color: white; }
+
+/* ── Cards & rows ──────────────────────────────────── */
+.aq-card-hdr { display: flex; justify-content: space-between; align-items: baseline; }
+.aq-link { font-size: 13px; font-weight: 700; color: var(--primary); cursor: pointer; }
+.aq-hint { font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+
+.aq-volume-card {
+  text-align: center;
+  background: linear-gradient(135deg, var(--aq-blue) 0%, #5DADE2 55%, #76D7C4 100%);
+  color: white; border: none;
+}
+.aq-volume { font-size: 34px; font-weight: 800; letter-spacing: -0.5px; }
+.aq-volume span { font-size: 15px; font-weight: 600; opacity: 0.9; }
+.aq-dims { font-size: 13px; opacity: 0.9; margin-top: 2px; }
+
+.aq-feed-line { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+.aq-feed-line.fed { color: #2E7D32; font-weight: 600; }
+.aq-btn-ghost {
+  flex: 0 0 auto !important; padding: 0 18px; border-radius: 11px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--bg);
+  font-size: 14px; font-weight: 700; color: var(--muted);
+}
+
+.aq-stock-row, .aq-task-row, .aq-log-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+}
+.aq-stock-row:last-child, .aq-task-row:last-of-type, .aq-log-row:last-child { border-bottom: none; }
+.aq-stock-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; }
+.aq-stepper { display: flex; align-items: center; gap: 8px; }
+.aq-stepper span { min-width: 18px; text-align: center; font-weight: 700; font-size: 14px; }
+.aq-stepper button {
+  width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--bg);
+  font-size: 16px; line-height: 1; color: var(--primary);
+}
+.aq-remove {
+  background: none; border: none; color: var(--muted); font-size: 13px;
+  padding: 4px; cursor: pointer; opacity: 0.6; flex-shrink: 0;
+}
+
+.aq-task-row .note-item-check { flex-shrink: 0; }
+.aq-task-body { flex: 1; min-width: 0; cursor: pointer; }
+.aq-task-label { font-size: 14px; font-weight: 600; }
+.aq-task-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.aq-log-list { margin-top: 8px; }
+.aq-log-main { flex: 1; min-width: 0; font-size: 13px; }
+.aq-log-notes { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.aq-log-by { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+
+/* Latest parameter reading */
+.aq-param-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.aq-param-tile { background: var(--aq-blue-light); border-radius: 10px; padding: 8px 4px; text-align: center; }
+.aq-param-val { font-size: 16px; font-weight: 800; color: var(--aq-blue); }
+.aq-param-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
+.aq-param-lbl span { font-weight: 500; }
+
+/* ── Bottom sheet forms ────────────────────────────── */
+#bs-body input[type=number] {
+  width: 100%; padding: 12px 13px; margin-bottom: 9px;
+  border: 1.5px solid var(--border); border-radius: 11px;
+  font-size: 15px; font-family: inherit; color: var(--text); background: var(--bg);
+  outline: none; -webkit-appearance: none; appearance: none; -moz-appearance: textfield;
+}
+#bs-body input[type=number]:focus { border-color: var(--primary); background: white; }
+.aq-form-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+.aq-form-preview { font-size: 14px; font-weight: 700; color: var(--aq-blue); margin: -2px 0 12px; }
+.aq-p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9px; }
+.aq-p-field span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.aq-p-field em { font-style: normal; font-weight: 500; }
+
+/* ── Dashboard widget ──────────────────────────────── */
+.aq-dash-row { cursor: pointer; align-items: center; }
+.aq-dash-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.aq-dash-row .dash-chip { cursor: pointer; }
+/* Half-width card: stack the feed chip under the tank name */
+.dash-widget-slot:not(.dash-slot-full) .aq-dash-row { flex-direction: column; align-items: flex-start; gap: 5px; }
