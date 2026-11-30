@@ -82,6 +82,20 @@
 .aq-icon-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-size: 12px; }
 .aq-pencil { display: inline-block; transform: scaleX(-1); }
 
+/* Fish guide sheet */
+.aq-guide-bar { display: flex; gap: 8px; align-items: center; }
+.aq-guide-bar input { flex: 1; margin-bottom: 0 !important; }
+.aq-guide-bar .aq-chart-pill { white-space: nowrap; flex-shrink: 0; }
+.aq-guide-bar .aq-chart-pill:disabled { opacity: 0.45; cursor: default; }
+.aq-guide-note { font-size: 11px; color: var(--muted); margin: 8px 2px 4px; }
+.aq-guide-list { max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.aq-guide-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.aq-guide-row:active { opacity: 0.7; }
+.aq-guide-main { flex: 1; min-width: 0; }
+.aq-guide-name { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.aq-guide-vals { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.aq-guide-add { color: var(--primary); font-weight: 800; font-size: 17px; }
+
 /* Suggested ranges */
 .aq-suggest {
   background: var(--aq-blue-light); border-radius: 12px; padding: 12px; margin: 10px 0 6px;

@@ -244,6 +244,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
       <div class="aq-card-hdr">
         <div class="add-card-title">${title}</div>
         <div class="aq-card-actions">
+          ${kind === 'fish' ? `<button class="aq-icon-btn" onclick="aqOpenGuide()" aria-label="Fish guide">📖</button>` : ''}
           <button class="aq-icon-btn" onclick="aqOpenStockSheet('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
           ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
@@ -600,6 +601,74 @@ function aqStockUndoRemove(kind, n) {
   aqSetLivestock(tank.id, kind, list);
 }
 
+// ── Fish guide (browse the species guide, tap to add) ────────────
+let _aqGuideFits = false;
+
+function aqOpenGuide() {
+  _aqGuideFits = false;
+  _aqOpenSheet('aquarium-guide', '📖 Fish guide');
+  aqRenderGuide();
+}
+
+/** Does a species' preferred water overlap the tank's ideal ranges (where set)? */
+function _aqSpeciesFits(tank, sp) {
+  return AQ_SUGGEST_PARAMS.every(p => {
+    const r = aqIdeal(tank, p.id);
+    return !r || (sp[p.idx][0] <= r[1] && sp[p.idx][1] >= r[0]);
+  });
+}
+
+function aqToggleGuideFits() { _aqGuideFits = !_aqGuideFits; aqRenderGuide(); }
+
+function aqRenderGuide() {
+  const el = document.getElementById('aq-guide-list');
+  if (!el) return;
+  const tank = aqTankById(_aqOpenTankId);
+  const q = (document.getElementById('aq-guide-q').value || '').trim().toLowerCase();
+  const hasRanges = tank && AQ_SUGGEST_PARAMS.some(p => aqIdeal(tank, p.id));
+  const chip = document.getElementById('aq-guide-fits');
+  chip.classList.toggle('active', _aqGuideFits && hasRanges);
+  chip.disabled = !hasRanges;
+  chip.title = hasRanges ? '' : 'Set ideal ranges on the Water tab first';
+  const inTank = {};
+  ((tank && tank.fish) || []).forEach(f => { const sp = aqMatchSpecies(f.name); if (sp) inTank[sp[0]] = (inTank[sp[0]] || 0) + (Number(f.qty) || 0); });
+
+  const list = AQ_SPECIES.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(sp =>
+    (!q || [sp[0], ...sp[1]].some(n => n.toLowerCase().includes(q))) &&
+    (!_aqGuideFits || !hasRanges || _aqSpeciesFits(tank, sp)));
+  const u = (p) => p.unit === '°C' ? '°C' : '';
+  el.innerHTML = list.length ? list.map(sp => {
+    const i = AQ_SPECIES.indexOf(sp);
+    return `
+      <div class="aq-guide-row" onclick="aqGuideAdd(${i})">
+        <div class="aq-guide-main">
+          <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]} in tank</span>` : ''}</div>
+          <div class="aq-guide-vals">${AQ_SUGGEST_PARAMS.map(p => `${p.id === 'temp' ? '' : p.label + ' '}${sp[p.idx][0]}–${sp[p.idx][1]}${u(p)}`).join(' · ')}</div>
+        </div>
+        <span class="aq-guide-add" aria-hidden="true">＋</span>
+      </div>`;
+  }).join('') : `<div class="dash-empty" style="padding:14px 2px">${_aqGuideFits ? 'Nothing in the guide fits this tank\'s ranges' : 'No matches'}</div>`;
+}
+
+async function aqGuideAdd(i) {
+  const sp = AQ_SPECIES[i];
+  const tank = aqTankById(_aqOpenTankId);
+  if (!sp || !tank) return;
+  const input = document.getElementById('app-dialog-input');
+  if (input) input.inputMode = 'numeric';
+  const val = await appPrompt(`How many ${sp[0]}?`, { title: `Add ${sp[0]}`, defaultValue: '1', confirmLabel: 'Add' });
+  if (input) input.inputMode = '';
+  if (val === null) return;
+  const qty = Math.max(1, parseInt(val, 10) || 1);
+  const list = [...(tank.fish || [])];
+  const j = list.findIndex(f => aqMatchSpecies(f.name) === sp || String(f.name).trim().toLowerCase() === sp[0].toLowerCase());
+  if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
+  else list.push({ name: sp[0], qty });
+  await aqSetLivestock(tank.id, 'fish', list);
+  showToast(`🐟 ${qty} ${sp[0]} added`);
+  aqRenderGuide();
+}
+
 function aqOpenWaterChangeSheet() {
   _aqOpenSheet('aquarium-wc', 'Log Water Change');
   document.getElementById('aq-wc-date').value = lunaDateKey();
@@ -760,6 +829,7 @@ Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
   aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
   aqToggleStockEdit, aqApplySuggested, aqStockUndoRemove,
+  aqOpenGuide, aqToggleGuideFits, aqRenderGuide, aqGuideAdd,
   aqOpenStockSheet, aqSubmitStockForm, aqStockQty,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
