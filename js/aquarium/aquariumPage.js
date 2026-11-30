@@ -250,7 +250,7 @@ function _aqWaterHtml(tank) {
   const latest = _aqLogs.params[0];
   const tiles = latest ? AQ_PARAMS.map(p => `
     <div class="aq-param-tile">
-      <div class="aq-param-val">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
+      <div class="aq-param-val${aqOutOfRange(p, latest[p.id]) ? ' aq-param-bad' : ''}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
       <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
     </div>`).join('') : '';
   const pRows = _aqLogs.params.map(e => `
@@ -277,7 +277,68 @@ function _aqWaterHtml(tank) {
                : '<div class="aq-feed-line">No tests logged yet</div>'}
       <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
       <div class="aq-log-list">${pRows}</div>
+    </div>
+    ${_aqChartCardHtml()}`;
+}
+
+// ── Water readings chart ─────────────────────────────────────────
+let _aqChartParam = null;
+
+function aqSetChartParam(id) { _aqChartParam = id; aqRenderTank(); }
+
+function _aqChartCardHtml() {
+  const has = p => _aqLogs.params.some(e => e[p.id] != null && e[p.id] !== '' && !isNaN(Number(e[p.id])));
+  const withData = AQ_PARAMS.filter(has);
+  if (!withData.length) return '';
+  if (!withData.some(p => p.id === _aqChartParam)) {
+    _aqChartParam = (withData.find(p => p.id === 'nitrate') || withData[0]).id;
+  }
+  const param = AQ_PARAMS.find(p => p.id === _aqChartParam);
+  const pills = withData.map(p => `
+    <button class="aq-chart-pill${p.id === param.id ? ' active' : ''}" onclick="aqSetChartParam('${p.id}')">${p.label}</button>`).join('');
+  return `
+    <div class="add-card">
+      <div class="add-card-title">📈 Readings over time</div>
+      <div class="aq-chart-pills">${pills}</div>
+      ${_aqChartSvg(param)}
+      <div class="aq-hint">Shaded band = typical safe range for a tropical community tank (${param.safe[0]}–${param.safe[1]}${param.unit ? ' ' + param.unit : ''}).</div>
     </div>`;
+}
+
+function _aqChartSvg(param) {
+  const pts = _aqLogs.params
+    .filter(e => e.at && e[param.id] != null && e[param.id] !== '' && !isNaN(Number(e[param.id])))
+    .map(e => ({ t: e.at.toMillis(), v: Number(e[param.id]) }))
+    .sort((a, b) => a.t - b.t);
+  if (!pts.length) return '';
+
+  const W = 320, H = 150, L = 34, R = 10, T = 10, B = 22;
+  const vals = pts.map(p => p.v);
+  let lo = Math.min(...vals, param.safe[0]), hi = Math.max(...vals, param.safe[1]);
+  const pad = (hi - lo) * 0.1 || 1; lo = Math.max(0, lo - pad); hi += pad;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const x = t => pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const fmt = v => Math.round(v * 100) / 100;
+  const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const dots = pts.map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"
+      class="${aqOutOfRange(param, p.v) ? 'aq-dot-bad' : 'aq-dot'}"><title>${day(p.t)}: ${p.v}${param.unit ? ' ' + param.unit : ''}</title></circle>`).join('');
+  const bandTop = y(Math.min(param.safe[1], hi)), bandBot = y(Math.max(param.safe[0], lo));
+
+  return `
+    <svg class="aq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${param.label} readings over time">
+      <rect x="${L}" y="${bandTop.toFixed(1)}" width="${W - L - R}" height="${Math.max(0, bandBot - bandTop).toFixed(1)}" class="aq-band"/>
+      <line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="aq-axis"/>
+      <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="aq-axis"/>
+      <text x="${L - 5}" y="${T + 4}" text-anchor="end" class="aq-tick">${fmt(hi)}</text>
+      <text x="${L - 5}" y="${H - B}" text-anchor="end" class="aq-tick">${fmt(lo)}</text>
+      <text x="${L}" y="${H - 6}" class="aq-tick">${day(t0)}</text>
+      ${pts.length > 1 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" class="aq-tick">${day(t1)}</text>` : ''}
+      <path d="${line}" class="aq-line"/>
+      ${dots}
+    </svg>`;
 }
 
 // ── Bottom sheet forms ───────────────────────────────────────────
@@ -520,7 +581,7 @@ aqOnUpdate(() => {
 // Globals for inline onclick handlers (see index.html).
 Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
-  aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm,
+  aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam,
   aqOpenStockSheet, aqSubmitStockForm, aqStockQty, aqStockRemove,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
