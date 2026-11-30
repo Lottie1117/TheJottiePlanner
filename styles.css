@@ -498,7 +498,7 @@
     .prio-low    { color: var(--green); font-weight: 700; font-size: 12px; }
 
     /* ── Name setup overlay ──────────────────────────── */
-    #name-overlay {
+    #name-overlay, #auth-overlay {
       position: fixed; inset: 0;
       background: rgba(40,20,60,0.6);
       z-index: 200;
@@ -506,6 +506,8 @@
       padding: 24px;
       backdrop-filter: blur(4px);
     }
+    #auth-overlay { z-index: 210; }
+    #auth-error { margin-top: 14px; font-size: 13px; color: #C62828; line-height: 1.4; }
     .name-box {
       background: white;
       border-radius: 24px;

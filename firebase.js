@@ -165,10 +165,88 @@ function initFirebase() {
     });
     return;
   }
+  // Sign-in goes through this site's own domain (Firebase Hosting serves /__/auth/*),
+  // which keeps Google sign-in working in Safari and the home-screen app.
+  const host = window.location.hostname;
+  if (/\.(web\.app|firebaseapp\.com)$/.test(host)) firebaseConfig.authDomain = host;
+
   firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
   storage = firebase.storage();
   initMessaging();
+  initAuth(startApp);
+}
+
+// ── Sign-in gate ────────────────────────────────────────────────
+// Only Google accounts listed in Firestore under allowedUsers/{email} can get in.
+// The list lives in the database (not in this public code) and the security rules
+// enforce it — this screen is just the friendly front door.
+function initAuth(onReady) {
+  let started = false;
+  firebase.auth().getRedirectResult().catch(e => _authShow(_authErrorText(e)));
+  firebase.auth().onAuthStateChanged(async user => {
+    if (!user) { _authShow(); return; }
+    try {
+      const allowed = await db.collection('allowedUsers').doc(user.email).get();
+      if (!allowed.exists) throw { code: 'not-allowed' };
+    } catch (e) {
+      await firebase.auth().signOut();
+      _authShow(e.code === 'not-allowed' || e.code === 'permission-denied'
+        ? `${user.email} isn't on the list for this planner.`
+        : 'Couldn\'t check your account — are you online?');
+      return;
+    }
+    document.getElementById('auth-overlay').style.display = 'none';
+    if (!started) { started = true; onReady(); }
+  });
+}
+
+function _authShow(msg) {
+  document.getElementById('auth-overlay').style.display = 'flex';
+  const err = document.getElementById('auth-error');
+  err.textContent = msg || '';
+  err.style.display = msg ? 'block' : 'none';
+  const btn = document.getElementById('auth-google-btn');
+  btn.disabled = false; btn.textContent = 'Sign in with Google';
+}
+
+function _authErrorText(e) {
+  if (!e || e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return '';
+  if (e.code === 'auth/network-request-failed') return 'No connection — try again when you\'re online.';
+  return 'Sign-in didn\'t work (' + (e.code || e.message) + ').';
+}
+
+async function signInWithGoogle() {
+  const btn = document.getElementById('auth-google-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await firebase.auth().signInWithPopup(provider);
+  } catch (e) {
+    // Popups can be blocked (some phones / home-screen apps) — fall back to a full redirect.
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment',
+         'auth/web-storage-unsupported'].includes(e.code)) {
+      return firebase.auth().signInWithRedirect(provider);
+    }
+    _authShow(_authErrorText(e));
+  }
+}
+
+async function signOutOfJottie() {
+  if (!(await appConfirm('Sign out of Jottie on this device?'))) return;
+  await firebase.auth().signOut();
+  window.location.reload();
+}
+
+/** ID token for calling our Cloud Functions. */
+async function authIdToken() {
+  const u = firebase.auth().currentUser;
+  return u ? u.getIdToken() : '';
+}
+
+// ── Start syncing (only once signed in) ─────────────────────────
+function startApp() {
   listenCalendar();
   listenShopping();
   listenTodos();

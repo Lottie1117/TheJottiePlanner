@@ -13,6 +13,7 @@
 
   <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
@@ -38,6 +39,19 @@
       <button class="name-btn" id="name-lottie-btn">👩 Lottie</button>
       <button class="name-btn" id="name-jonny-btn">👨 Jonny</button>
     </div>
+  </div>
+</div>
+
+<!-- ── Sign-in gate (see initAuth in firebase.js) ─────── -->
+<div id="auth-overlay" style="display:none">
+  <div class="name-box">
+    <div style="font-size:50px;margin-bottom:10px">🔐</div>
+    <h2>Sign in to Jottie</h2>
+    <p>Use your Google account to keep your planner private to the two of you.</p>
+    <div class="name-choices">
+      <button class="name-btn primary-btn" id="auth-google-btn" onclick="signInWithGoogle()" style="text-align:center">Sign in with Google</button>
+    </div>
+    <div id="auth-error" style="display:none"></div>
   </div>
 </div>
 
@@ -236,6 +250,10 @@
     <div class="drawer-tile" id="dev-settings-tile" style="display:none" onclick="navTo('dev-settings'); closeDrawer()">
       <span class="tile-icon">🧪</span>
       <span class="tile-label">Dev Settings</span>
+    </div>
+    <div class="drawer-tile" onclick="closeDrawer(); signOutOfJottie()">
+      <span class="tile-icon">🚪</span>
+      <span class="tile-label">Sign out</span>
     </div>
   </div>
 </div>
