@@ -1,0 +1,126 @@
+/* ══════════════════════════════════════════════════════════════════
+   Christmas Shopping List — list, person page, gift rows, widget
+   (markup in index.html, rendering in js/christmas/)
+   ══════════════════════════════════════════════════════════════════ */
+
+:root { --xm-red: #C0392B; --xm-green: #2E7D32; }
+
+/* Year switcher */
+.xm-yearbar { display: flex; align-items: center; margin-bottom: 12px; }
+.xm-copy-year { width: 100%; height: 44px; margin-bottom: 10px; }
+.xm-yearbar select {
+  border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 10px; padding: 7px 10px; font-size: 14px; font-weight: 700; font-family: inherit;
+}
+
+/* Summary card */
+.xm-summary {
+  border-radius: 18px; padding: 16px; margin-bottom: 12px; color: #fff;
+  background: linear-gradient(135deg, #B3263A 0%, #D9485F 55%, #2F7D5B 140%);
+  box-shadow: var(--shadow);
+}
+.xm-summary-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.xm-summary-count { font-size: 17px; font-weight: 800; }
+.xm-summary-sorted { font-size: 13px; font-weight: 700; opacity: 0.92; white-space: nowrap; }
+.xm-summary-money { font-size: 14px; margin: 8px 0 6px; opacity: 0.95; }
+.xm-summary-money b { font-size: 22px; font-weight: 800; }
+.xm-summary-wrap { font-size: 12px; font-weight: 600; margin-top: 8px; opacity: 0.92; }
+.xm-summary .xm-meter { background: rgba(255,255,255,0.28); }
+.xm-summary .xm-meter > div { background: #fff; }
+.xm-summary .xm-meter.near > div { background: #FFD54F; }
+.xm-summary .xm-meter.over > div { background: #FFCDD2; }
+
+/* Progress meter */
+.xm-meter { height: 8px; border-radius: 99px; background: var(--primary-light); overflow: hidden; }
+.xm-meter > div { height: 100%; border-radius: 99px; background: var(--xm-green); transition: width 0.3s; }
+.xm-meter.near > div { background: #F9A825; }
+.xm-meter.over > div { background: #E53935; }
+.xm-meter-sm { height: 6px; margin: 6px 0 4px; }
+
+.xm-filters { display: flex; gap: 6px; margin-bottom: 10px; }
+
+/* Person cards */
+.xm-person-card {
+  display: flex; align-items: center; gap: 12px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 12px 14px; margin-bottom: 8px; box-shadow: var(--shadow);
+}
+.xm-person-card:active { opacity: 0.8; }
+.xm-person-card.sorted { opacity: 0.72; }
+.xm-avatar {
+  width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 17px; color: #fff;
+  background: linear-gradient(135deg, #D9485F, #2F7D5B);
+}
+.xm-person-body { flex: 1; min-width: 0; }
+.xm-person-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xm-person-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.xm-person-meta .near { color: #E65100; font-weight: 700; }
+.xm-person-meta .over { color: #C62828; font-weight: 700; }
+.xm-private { font-size: 13px; }
+.xm-add-person { margin-top: 6px; }
+
+/* Person page */
+.xm-budget-line { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.xm-budget-line b { font-size: 22px; color: var(--text); font-weight: 800; }
+.xm-budget-left { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.xm-hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.xm-notes { font-size: 14px; line-height: 1.45; }
+
+/* Gift rows */
+.xm-gift {
+  display: flex; align-items: center; gap: 11px; cursor: pointer;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.xm-gift:last-child { border-bottom: none; }
+.xm-gift .note-item-check { flex-shrink: 0; }
+.xm-thumb {
+  width: 52px; height: 52px; border-radius: 10px; flex-shrink: 0;
+  object-fit: contain; background: #fff; border: 1px solid var(--border);
+}
+.xm-thumb-empty { display: flex; align-items: center; justify-content: center; font-size: 22px; background: var(--primary-light); }
+.xm-gift-body { flex: 1; min-width: 0; }
+.xm-gift-title {
+  font-size: 14px; font-weight: 600; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.xm-gift.bought .xm-gift-title { color: var(--muted); }
+.xm-gift-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.xm-open {
+  display: inline-block; margin-left: 2px; padding: 0 6px; border-radius: 6px;
+  background: var(--primary-light); color: var(--primary); font-weight: 800; text-decoration: none;
+}
+.xm-wrap-chip {
+  margin-top: 6px; border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
+  border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.xm-wrap-chip.on { background: #FDECEF; border-color: #F4B6C2; color: #B3263A; }
+
+/* Gift form */
+.xm-g-linkrow { display: flex; gap: 10px; align-items: flex-start; }
+.xm-g-linkrow input { flex: 1; }
+#xm-g-preview .xm-thumb { width: 46px; height: 46px; }
+.xm-g-status { font-size: 12px; color: var(--muted); margin: -4px 0 8px; min-height: 0; }
+.xm-g-status:empty { display: none; }
+.xm-buyer-row { display: flex; gap: 6px; margin-bottom: 12px; }
+.xm-buyer-row button {
+  flex: 1; padding: 9px 4px; border-radius: 10px; border: 1.5px solid var(--border);
+  background: var(--bg); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.xm-buyer-row button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.xm-check-row { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 14px; cursor: pointer; font-size: 14px; }
+.xm-check-row input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex-shrink: 0; }
+.xm-check-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+/* Dashboard widget */
+.xm-dash { cursor: pointer; }
+.xm-dash-line { font-size: 14px; }
+.xm-dash-line b { font-size: 18px; }
+.xm-dash-sub { font-size: 12px; color: var(--muted); }
+
+/* Dark mode tweaks */
+html.dark .xm-thumb { background: #fff; }
+html.dark .xm-wrap-chip.on { background: #3A1E26; border-color: #6B2E3C; color: #FF9EB0; }
+html.dark .xm-person-meta .near { color: #FFB74D; }
+html.dark .xm-person-meta .over { color: #FF8A80; }

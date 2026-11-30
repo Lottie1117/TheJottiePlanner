@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles/homeSweetHome.css">
   <link rel="stylesheet" href="styles/aquarium.css">
+  <link rel="stylesheet" href="styles/christmas.css">
   <link rel="stylesheet" href="styles/dark.css">
 
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -279,6 +280,10 @@
       <span class="tile-icon">🐠</span>
       <span class="tile-label">Aquarium</span>
     </div>
+    <div class="drawer-tile" data-section="christmas" onclick="navTo('christmas'); closeDrawer()">
+      <span class="tile-icon">🎄</span>
+      <span class="tile-label">Christmas</span>
+    </div>
     <div class="drawer-tile" id="dev-settings-tile" style="display:none" onclick="navTo('dev-settings'); closeDrawer()">
       <span class="tile-icon">🧪</span>
       <span class="tile-label">Dev Settings</span>
@@ -379,6 +384,15 @@
         <span class="dash-count dash-count-link" id="dash-aq-count" onclick="navTo('aquarium'); event.stopPropagation()">-</span>
       </div>
       <div id="dash-aq-body"><div class="dash-empty">Loading…</div></div>
+    </div>
+  </template>
+  <template id="widget-tpl-christmas">
+    <div class="dash-card-sm">
+      <div class="dash-hdr">
+        <div class="dash-hdr-title">🎄 Christmas</div>
+        <span class="dash-count dash-count-link" id="dash-xm-count" onclick="navTo('christmas'); event.stopPropagation()">-</span>
+      </div>
+      <div id="dash-xm-body"><div class="dash-empty">Loading…</div></div>
     </div>
   </template>
   <template id="widget-tpl-mood">
@@ -561,6 +575,27 @@
     </div>
     <div id="aq-tank-body"></div>
   </div>
+</div>
+
+<!-- ── Christmas Shopping List ──────────────────────────────────────
+     People → gift ideas → bought → wrapped. See /js/christmas/ -->
+<div id="christmas-section" class="section">
+  <div id="xm-list-view"></div>
+  <div id="xm-person-view" style="display:none">
+    <div class="note-detail-header">
+      <button class="note-back-btn" onclick="xmClosePerson()" aria-label="Back to list">‹ List</button>
+      <div class="note-detail-title" id="xm-person-title"></div>
+      <button class="note-menu-btn" onclick="xmOpenPersonMenu()" aria-label="Person options">⋮</button>
+    </div>
+    <div id="xm-person-body"></div>
+  </div>
+</div>
+
+<div class="note-menu-overlay" id="xm-person-menu-overlay" onclick="xmClosePersonMenu()"></div>
+<div class="note-menu" id="xm-person-menu">
+  <button onclick="xmMenuEdit()">✏️ Edit name, budget &amp; notes</button>
+  <button id="xm-menu-done" onclick="xmMenuToggleDone()">✅ Mark as sorted</button>
+  <button onclick="xmMenuDelete()" class="note-menu-danger">🗑️ Delete person</button>
 </div>
 
 <!-- Aquarium tank options menu -->
@@ -931,6 +966,43 @@
 </template>
 
 <!-- Aquarium sheets (see js/aquarium/aquariumPage.js) -->
+<template id="bs-tpl-xm-person">
+  <input type="text" id="xm-f-name" placeholder="Name (e.g. Mum)">
+  <div class="aq-form-label">Budget (optional)</div>
+  <input type="number" inputmode="decimal" min="0" step="0.01" id="xm-f-budget" placeholder="£">
+  <textarea id="xm-f-notes" placeholder="Notes — sizes, likes, already has… (optional)"></textarea>
+  <label class="xm-check-row" id="xm-f-private-row">
+    <input type="checkbox" id="xm-f-private">
+    <span>🤫 Keep private<small>Only you can see this person and their gifts — perfect for each other's presents.</small></span>
+  </label>
+  <button class="btn-primary" onclick="xmSubmitPersonForm()">Save</button>
+</template>
+
+<template id="bs-tpl-xm-gift">
+  <div id="xm-g-recipient-row">
+    <select id="xm-g-recipient" aria-label="Who's it for?"></select>
+  </div>
+  <div class="xm-g-linkrow">
+    <input type="text" inputmode="url" id="xm-g-url" placeholder="Paste a link (optional)" oninput="xmOnUrlInput()" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="xm-g-preview" style="display:none"></div>
+  </div>
+  <div class="xm-g-status" id="xm-g-status"></div>
+  <input type="text" id="xm-g-title" placeholder="Gift (e.g. Lego Orchid)">
+  <input type="number" inputmode="decimal" min="0" step="0.01" id="xm-g-price" placeholder="Price £ (optional)">
+  <div id="xm-g-paid-row" style="display:none">
+    <div class="aq-form-label">Actually paid</div>
+    <input type="number" inputmode="decimal" min="0" step="0.01" id="xm-g-paid" placeholder="£">
+  </div>
+  <div class="aq-form-label">Who's buying?</div>
+  <div class="xm-buyer-row" id="xm-g-buyer" data-value="">
+    <button type="button" data-buyer="Lottie" onclick="xmPickBuyer('Lottie')">Lottie</button>
+    <button type="button" data-buyer="Jonny" onclick="xmPickBuyer('Jonny')">Jonny</button>
+    <button type="button" data-buyer="Both" onclick="xmPickBuyer('Both')">Both</button>
+  </div>
+  <button class="btn-primary" onclick="xmSubmitGiftForm()">Save</button>
+  <button class="aq-btn-ghost" id="xm-g-delete" onclick="xmDeleteGiftFromSheet()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Delete gift</button>
+</template>
+
 <template id="bs-tpl-aquarium">
   <input type="text" id="aq-f-name" placeholder="Tank name (e.g. Living room tank)">
   <div class="aq-form-label">Measurements (cm)</div>
@@ -1065,6 +1137,11 @@
 <script src="js/aquarium/aquariumReminders.js"></script>
 <script src="js/aquarium/aquariumPage.js"></script>
 <script src="js/aquarium/aquariumWidget.js"></script>
+
+<!-- Christmas Shopping List -->
+<script src="js/christmas/christmasState.js"></script>
+<script src="js/christmas/christmasPage.js"></script>
+<script src="js/christmas/christmasWidget.js"></script>
 
 <!-- Image Lightbox -->
 <div id="glimmer-lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">

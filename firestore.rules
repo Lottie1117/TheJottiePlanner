@@ -17,9 +17,23 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.token.email == email;
     }
 
+    // Christmas list: a person marked private (and their gifts, which live on the
+    // same doc) can only be seen or changed by whoever created them.
+    match /xmasRecipients/{id} {
+      function visible(data) {
+        return data.private != true || data.ownerEmail == request.auth.token.email;
+      }
+      allow read, delete: if isMember() && visible(resource.data);
+      allow create: if isMember() && request.resource.data.ownerEmail == request.auth.token.email;
+      // Privacy and owner can't be switched after creation
+      allow update: if isMember() && visible(resource.data)
+        && request.resource.data.private == resource.data.private
+        && request.resource.data.ownerEmail == resource.data.ownerEmail;
+    }
+
     // Everything else: members only.
     match /{collection}/{document=**} {
-      allow read, write: if collection != 'allowedUsers' && isMember();
+      allow read, write: if collection != 'allowedUsers' && collection != 'xmasRecipients' && isMember();
     }
   }
 }
