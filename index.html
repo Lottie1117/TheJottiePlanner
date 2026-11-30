@@ -1047,6 +1047,12 @@ if ('serviceWorker' in navigator) {
   let swReloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || swReloading) return;
+    // Safety net: never auto-reload more than once a minute (avoids any reload loop).
+    try {
+      const last = +sessionStorage.getItem('jottie-sw-reload') || 0;
+      if (Date.now() - last < 60000) return;
+      sessionStorage.setItem('jottie-sw-reload', Date.now());
+    } catch (e) {}
     swReloading = true;
     window.location.reload();
   });
