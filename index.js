@@ -3400,7 +3400,27 @@ function renderBirthdaysDash() {
 
 // ── Mood Tracker ──────────────────────────────────────────────────
 let _moodUnsub = null;
-let _moodEntries = {}; // all fetched entries, keyed YYYY-MM-DD → emoji
+let _moodEntries = {}; // MY moods, keyed YYYY-MM-DD → emoji
+let _moodPartnerEntries = {}; // the other person's moods, same shape
+
+// Each of you logs your own mood: moods/{date}.moods.{Name}. Older entries
+// (before per-person moods) stored a single `emoji` + `by` — those count as
+// the mood of whoever logged them (Lottie if unknown, as it was her tracker).
+function _moodOf(data, name) {
+  if (data.moods && data.moods[name]) return data.moods[name];
+  if (data.emoji && (data.by || 'Lottie') === name && !(data.moods && name in data.moods)) return data.emoji;
+  return null;
+}
+function _moodPartnerName() {
+  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
+  const u2 = (typeof SETTINGS !== 'undefined' && SETTINGS.user2Name) || 'Jonny';
+  return me === u1 ? u2 : u1;
+}
+function _moodWrite(key, emoji) {
+  return db.collection('moods').doc(key).set({
+    moods: { [me]: emoji }, date: key, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+}
 let _moodViewYear  = null; // currently displayed year
 let _moodViewMonth = null; // currently displayed month (0-based)
 
@@ -3430,8 +3450,13 @@ function listenMood() {
   // Listen to whole collection (small dataset, fine for personal use)
   _moodUnsub = db.collection('moods').orderBy('date', 'asc')
     .onSnapshot(snap => {
-      _moodEntries = {};
-      snap.docs.forEach(d => { _moodEntries[d.id] = d.data().emoji; });
+      _moodEntries = {}; _moodPartnerEntries = {};
+      const partner = _moodPartnerName();
+      snap.docs.forEach(d => {
+        const mine = _moodOf(d.data(), me), theirs = _moodOf(d.data(), partner);
+        if (mine) _moodEntries[d.id] = mine;
+        if (theirs) _moodPartnerEntries[d.id] = theirs;
+      });
       _renderMoodCalendar();
       _renderMoodDash();
     });
@@ -3488,11 +3513,13 @@ function _renderMoodCalendar() {
       } else {
         const key     = _moodKey(year, month, dayNum);
         const emoji   = _moodEntries[key];
+        const theirs  = _moodPartnerEntries[key];
         const isToday = (key === _moodTodayKey());
         const isFuture = (new Date(year, month, dayNum) > now && !isToday);
         const cls = ['mood-day-cell', emoji ? 'has-mood' : '', isToday ? 'is-today' : '', isFuture ? 'future' : ''].filter(Boolean).join(' ');
         const click = isFuture ? '' : `onclick="openMoodRadialPicker(this,'${key}')"`;
-        html += `<div class="${cls}" ${click}>${emoji || `<span class="mood-day-num">${dayNum}</span>`}</div>`;
+        const partnerBadge = theirs ? `<span class="mood-partner-badge" title="${esc(_moodPartnerName())}">${theirs}</span>` : '';
+        html += `<div class="${cls}" ${click}>${emoji || `<span class="mood-day-num">${dayNum}</span>`}${partnerBadge}</div>`;
         dayNum++;
       }
     }
@@ -3506,7 +3533,7 @@ function _renderMoodCalendar() {
     html += `<span class="mood-legend-item"><span class="mood-legend-emoji">${e}</span><span class="mood-legend-label">${MOOD_LABELS[e]}</span></span>`;
   });
   html += `</div>`;
-  html += `<div class="mood-cal-hint">Tap any day to set how it felt — your month fills in as a mood map 🌙</div>`;
+  html += `<div class="mood-cal-hint">Tap any day to set how it felt — your month fills in as a mood map 🌙<br>${esc(_moodPartnerName())}'s mood shows in the corner.</div>`;
   html += `</div>`;
 
   el.innerHTML = html;
@@ -3516,13 +3543,16 @@ function _renderMoodDash() {
   const titleEl = document.getElementById('dash-mood-widget-title');
   const bodyEl  = document.getElementById('dash-mood-widget-body');
   if (!titleEl || !bodyEl) return;
-  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
-  const isUser1 = (me === u1);
-  titleEl.textContent = isUser1 ? "Today's Mood" : `${u1}'s Mood`;
-  const todayEmoji = _moodEntries[_moodTodayKey()];
-  bodyEl.innerHTML = todayEmoji
-    ? `<div class="dash-mood-emoji">${todayEmoji}</div><div class="dash-mood-label">${MOOD_LABELS[todayEmoji] || ''}</div>`
-    : `<div class="dash-mood-none">${isUser1 ? "Tap to log today's mood" : 'Not logged yet'}</div>`;
+  const today = _moodTodayKey();
+  const partner = _moodPartnerName();
+  const mine = _moodEntries[today], theirs = _moodPartnerEntries[today];
+  titleEl.textContent = "Today's Moods";
+  const col = (label, emoji, empty) => `
+    <div class="dash-mood-col">
+      ${emoji ? `<div class="dash-mood-emoji">${emoji}</div>` : `<div class="dash-mood-none">${empty}</div>`}
+      <div class="dash-mood-label">${esc(label)}${emoji && MOOD_LABELS[emoji] ? ' · ' + MOOD_LABELS[emoji] : ''}</div>
+    </div>`;
+  bodyEl.innerHTML = `<div class="dash-mood-pair">${col(me || 'You', mine, 'Tap to log')}${col(partner, theirs, 'Not yet')}</div>`;
 }
 
 // ── Radial Picker ─────────────────────────────────────────────────
@@ -3605,7 +3635,7 @@ function saveMoodForDate(emoji, btnEl) {
     closeMoodRadialPicker();
     _moodEntries[key] = emoji;
     _renderMoodCalendar();
-    db.collection('moods').doc(key).set({ emoji, by: me, date: key, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    _moodWrite(key, emoji);
     // Pulse the landed cell
     setTimeout(() => {
       const cell = document.querySelector(`.mood-day-cell[onclick*="'${key}'"]`);
@@ -3717,7 +3747,7 @@ function saveMoodForDate(emoji, btnEl) {
         }
 
         // Write to Firestore
-        db.collection('moods').doc(key).set({ emoji, by: me, date: key, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        _moodWrite(key, emoji);
         _moodPickerDate = null;
       }
     }
