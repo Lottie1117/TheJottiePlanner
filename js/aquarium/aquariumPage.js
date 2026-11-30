@@ -620,34 +620,94 @@ function _aqSpeciesFits(tank, sp) {
 
 function aqToggleGuideFits() { _aqGuideFits = !_aqGuideFits; aqRenderGuide(); }
 
+// Temperature pill colour: 15°C = green → 31°C = red (as a gradient across the fish's range)
+function _aqTempColour(t) {
+  const f = Math.max(0, Math.min(1, (t - 15) / 16));
+  return `hsl(${Math.round(140 - 140 * f)}, 62%, 42%)`;
+}
+function _aqTempPill(r) {
+  return `<span class="aq-temp-pill" style="background:linear-gradient(90deg, ${_aqTempColour(r[0])}, ${_aqTempColour(r[1])})">${r[0]}–${r[1]}°C</span>`;
+}
+
+function _aqInTankCounts(tank) {
+  const inTank = {};
+  ((tank && tank.fish) || []).forEach(f => { const sp = aqMatchSpecies(f.name); if (sp) inTank[sp[0]] = (inTank[sp[0]] || 0) + (Number(f.qty) || 0); });
+  return inTank;
+}
+
 function aqRenderGuide() {
   const el = document.getElementById('aq-guide-list');
   if (!el) return;
   const tank = aqTankById(_aqOpenTankId);
   const q = (document.getElementById('aq-guide-q').value || '').trim().toLowerCase();
   const hasRanges = tank && AQ_SUGGEST_PARAMS.some(p => aqIdeal(tank, p.id));
-  const chip = document.getElementById('aq-guide-fits');
-  chip.classList.toggle('active', _aqGuideFits && hasRanges);
-  chip.disabled = !hasRanges;
-  chip.title = hasRanges ? '' : 'Set ideal ranges on the Water tab first';
-  const inTank = {};
-  ((tank && tank.fish) || []).forEach(f => { const sp = aqMatchSpecies(f.name); if (sp) inTank[sp[0]] = (inTank[sp[0]] || 0) + (Number(f.qty) || 0); });
+  const fitsOn = _aqGuideFits && hasRanges;
+  const inTank = _aqInTankCounts(tank);
 
   const list = AQ_SPECIES.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(sp =>
     (!q || [sp[0], ...sp[1]].some(n => n.toLowerCase().includes(q))) &&
-    (!_aqGuideFits || !hasRanges || _aqSpeciesFits(tank, sp)));
-  const u = (p) => p.unit === '°C' ? '°C' : '';
-  el.innerHTML = list.length ? list.map(sp => {
-    const i = AQ_SPECIES.indexOf(sp);
-    return `
-      <div class="aq-guide-row" onclick="aqGuideAdd(${i})">
-        <div class="aq-guide-main">
-          <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]} in tank</span>` : ''}</div>
-          <div class="aq-guide-vals">${AQ_SUGGEST_PARAMS.map(p => `${p.id === 'temp' ? '' : p.label + ' '}${sp[p.idx][0]}–${sp[p.idx][1]}${u(p)}`).join(' · ')}</div>
-        </div>
-        <span class="aq-guide-add" aria-hidden="true">＋</span>
-      </div>`;
-  }).join('') : `<div class="dash-empty" style="padding:14px 2px">${_aqGuideFits ? 'Nothing in the guide fits this tank\'s ranges' : 'No matches'}</div>`;
+    (!fitsOn || _aqSpeciesFits(tank, sp)));
+
+  const chip = document.getElementById('aq-guide-fits');
+  chip.classList.toggle('active', fitsOn);
+  chip.disabled = !hasRanges;
+  chip.title = hasRanges ? '' : 'Set ideal ranges on the Water tab first';
+  chip.textContent = fitsOn ? `Fits this tank · ${list.length}` : 'Fits this tank';
+
+  el.innerHTML = list.length ? list.map(sp => `
+      <div class="aq-guide-row" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
+        <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</div>
+        ${_aqTempPill(sp[5])}
+      </div>`).join('')
+    : `<div class="dash-empty" style="padding:14px 2px">${fitsOn ? 'Nothing in the guide fits this tank\'s ranges' : 'No matches'}</div>`;
+}
+
+/** Popup with a species' pH / GH / KH (and temp), whether it fits, and Add to tank. */
+function aqShowSpecies(i) {
+  const sp = AQ_SPECIES[i];
+  if (!sp) return;
+  const tank = aqTankById(_aqOpenTankId);
+  const have = _aqInTankCounts(tank)[sp[0]] || 0;
+  const rows = [
+    ['pH', sp[2], ''], ['GH', sp[3], ' °dH'], ['KH', sp[4], ' °dH'],
+  ].map(([label, r, unit]) => {
+    const ideal = tank && aqIdeal(tank, label.toLowerCase());
+    const mark = ideal ? (r[0] <= ideal[1] && r[1] >= ideal[0] ? '<span class="aq-sp-ok">✓</span>' : '<span class="aq-sp-no" title="Outside this tank\'s range">✕</span>') : '';
+    return `<div class="aq-sp-row"><span class="aq-sp-lbl">${label}</span><b>${r[0]}–${r[1]}${unit}</b>${mark}</div>`;
+  }).join('');
+  const hasRanges = tank && AQ_SUGGEST_PARAMS.some(p => aqIdeal(tank, p.id));
+  const fits = hasRanges ? (_aqSpeciesFits(tank, sp)
+    ? '<div class="aq-sp-fit ok">✓ Suits this tank\'s ideal ranges</div>'
+    : '<div class="aq-sp-fit no">✕ Outside this tank\'s ideal ranges</div>') : '';
+
+  let pop = document.getElementById('aq-species-pop');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'aq-species-pop';
+    pop.onclick = e => { if (e.target === pop) aqCloseSpecies(); };
+    document.body.appendChild(pop);
+  }
+  pop.innerHTML = `
+    <div class="aq-sp-card" role="dialog" aria-modal="true" aria-label="${aqEsc(sp[0])}">
+      <div class="aq-sp-head">
+        <div class="aq-sp-name">${aqEsc(sp[0])}</div>
+        ${_aqTempPill(sp[5])}
+      </div>
+      ${sp[1].length ? `<div class="aq-sp-aka">Also called: ${sp[1].slice(0, 4).map(aqEsc).join(', ')}</div>` : ''}
+      <div class="aq-sp-rows">${rows}</div>
+      ${fits}
+      ${have ? `<div class="aq-sp-have">🐟 ${have} in this tank</div>` : ''}
+      <div class="aq-sp-actions">
+        <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
+        <button class="btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to tank</button>
+      </div>
+    </div>`;
+  pop.classList.add('open');
+}
+
+function aqCloseSpecies() {
+  const pop = document.getElementById('aq-species-pop');
+  if (pop) pop.classList.remove('open');
 }
 
 async function aqGuideAdd(i) {
@@ -829,7 +889,7 @@ Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
   aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
   aqToggleStockEdit, aqApplySuggested, aqStockUndoRemove,
-  aqOpenGuide, aqToggleGuideFits, aqRenderGuide, aqGuideAdd,
+  aqOpenGuide, aqToggleGuideFits, aqRenderGuide, aqGuideAdd, aqShowSpecies, aqCloseSpecies,
   aqOpenStockSheet, aqSubmitStockForm, aqStockQty,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
