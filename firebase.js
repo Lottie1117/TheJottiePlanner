@@ -83,11 +83,11 @@ function renderToday() {
   const monthEndStr = monthEnd.toISOString().split('T')[0];
   const evLimit = sizeOf('events') === 'full' ? 10 : 3;
   const upcomingEvents = _calData
-    .filter(e => e.date >= todayStr && e.date <= monthEndStr)
-    .sort((a,b) => a.date.localeCompare(b.date))
+    .filter(e => (e.next || e.date) >= todayStr && (e.next || e.date) <= monthEndStr)
+    .sort((a,b) => (a.next || a.date).localeCompare(b.next || b.date))
     .slice(0, evLimit)
     .map(ev => {
-      const chip = countdownChip(ev.date);
+      const chip = countdownChip(ev.next || ev.date);
       const notes = sizeOf('events') === 'full' && ev.notes
         ? `<div class="dash-row-sub">${esc(ev.notes)}</div>` : '';
       return `<div class="dash-row"><div class="dash-row-title">${esc(ev.title)}</div><span class="dash-chip ${chip.cls}">${chip.label}</span></div>${notes}`;

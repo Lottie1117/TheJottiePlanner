@@ -455,21 +455,68 @@ function badge(name) {
 }
 
 // ── Plans ─────────────────────────────────────────────────────
+const PLAN_REPEAT_LABELS = { weekly: 'Every week', fortnightly: 'Every 2 weeks', monthly: 'Every month', yearly: 'Every year' };
+
+function _planLocalToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+/**
+ * The date a plan next happens (YYYY-MM-DD). One-off plans: their own date.
+ * Repeating plans: the first occurrence on or after today. Monthly/yearly
+ * plans on e.g. the 31st fall on the last day of shorter months.
+ */
+function planNextDate(ev, todayStr) {
+  todayStr = todayStr || _planLocalToday();
+  if (!ev.repeat || !ev.date || ev.date >= todayStr) return ev.date;
+  const [y, m, d] = ev.date.split('-').map(Number);
+  const [ty, tm, td] = todayStr.split('-').map(Number);
+  const iso = (Y, M, D) => `${Y}-${String(M).padStart(2,'0')}-${String(D).padStart(2,'0')}`;
+  if (ev.repeat === 'weekly' || ev.repeat === 'fortnightly') {
+    const step = ev.repeat === 'weekly' ? 7 : 14;
+    const start = Date.UTC(y, m - 1, d), today = Date.UTC(ty, tm - 1, td);
+    const next = new Date(start + Math.ceil((today - start) / 86400000 / step) * step * 86400000);
+    return iso(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+  }
+  const clamp = (Y, M) => Math.min(d, new Date(Date.UTC(Y, M, 0)).getUTCDate());
+  if (ev.repeat === 'monthly') {
+    let Y = ty, M = tm;
+    if (iso(Y, M, clamp(Y, M)) < todayStr) { M++; if (M > 12) { M = 1; Y++; } }
+    return iso(Y, M, clamp(Y, M));
+  }
+  if (ev.repeat === 'yearly') {
+    let Y = ty;
+    if (iso(Y, m, clamp(Y, m)) < todayStr) Y++;
+    return iso(Y, m, clamp(Y, m));
+  }
+  return ev.date;
+}
+
+function planTimeLabel(ev) {
+  if (!ev.time) return '';
+  return ev.endTime ? `${ev.time}–${ev.endTime}` : ev.time;
+}
+
 function addEvent() {
   const title = document.getElementById('ev-title').value.trim();
   const date  = document.getElementById('ev-date').value;
   const time  = document.getElementById('ev-time').value;
+  const endTime = (document.getElementById('ev-end-time') || {}).value || '';
+  const repeat  = (document.getElementById('ev-repeat') || {}).value || '';
   const notes = document.getElementById('ev-notes').value.trim();
   if (!title || !date) return;
   if (!db) return;
   db.collection('calendar').add({
-    title, date, time, notes,
+    title, date, time, endTime: time ? endTime : '', repeat, notes,
     addedBy: me,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   }).then(() => {
     sendNotification('📅 Plans', `${me} added ${title}`);
     document.getElementById('ev-title').value = '';
     document.getElementById('ev-time').value  = '';
+    const _end = document.getElementById('ev-end-time'); if (_end) _end.value = '';
+    const _rep = document.getElementById('ev-repeat');   if (_rep) _rep.value = '';
     document.getElementById('ev-notes').value = '';
   });
 }
@@ -479,7 +526,8 @@ function delEvent(id) { db.collection('calendar').doc(id).delete(); }
 function listenCalendar() {
   db.collection('calendar').orderBy('date','asc')
     .onSnapshot(snap => {
-      _calData = snap.docs.map(d => ({id:d.id,...d.data()}));
+      const todayKey = _planLocalToday();
+      _calData = snap.docs.map(d => { const ev = { id: d.id, ...d.data() }; ev.next = planNextDate(ev, todayKey); return ev; });
       renderToday();
       if (typeof renderDashPinnedPlansBirthdays === 'function') renderDashPinnedPlansBirthdays();
       const el = document.getElementById('calendar-list');
@@ -487,12 +535,10 @@ function listenCalendar() {
         el.innerHTML = '<div class="empty"><div class="emo">📅</div><p>No events yet — add your first one above!</p></div>';
         return;
       }
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayKey;
       const upcoming = [], past = [];
-      snap.docs.forEach(doc => {
-        const ev = {id: doc.id, ...doc.data()};
-        (ev.date >= today ? upcoming : past).push(ev);
-      });
+      _calData.forEach(ev => { (ev.next >= today ? upcoming : past).push(ev); });
+      upcoming.sort((a, b) => (a.next + (a.time || '')).localeCompare(b.next + (b.time || '')));
 
       let html = '';
       if (upcoming.length === 0 && past.length > 0) {
@@ -501,7 +547,7 @@ function listenCalendar() {
       // Group upcoming by month
       let lastMonth = null;
       upcoming.forEach(ev => {
-        const monthLabel = new Date(ev.date + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+        const monthLabel = new Date(ev.next + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
         if (monthLabel !== lastMonth) {
           html += `<div class="month-divider"><span>${monthLabel}</span></div>`;
           lastMonth = monthLabel;
@@ -520,12 +566,12 @@ function evCard(ev, isPast) {
   return `
   <div class="item-card${isPast ? ' done' : ''}" onclick="openEventDetail('${ev.id}')">
     <div class="date-pill">
-      <div class="date-day">${dayOf(ev.date)}</div>
-      <div class="date-month">${monOf(ev.date)}</div>
+      <div class="date-day">${dayOf(ev.next || ev.date)}</div>
+      <div class="date-month">${monOf(ev.next || ev.date)}</div>
     </div>
     <div class="item-body">
       <div class="item-title">${ev.pinned ? '<span class="item-pin">📌</span>' : ''}${esc(ev.title)}</div>
-      ${ev.time  ? `<div class="item-notes">⏰ ${esc(ev.time)}</div>` : ''}
+      ${ev.time || ev.repeat ? `<div class="item-notes">${ev.time ? '⏰ ' + esc(planTimeLabel(ev)) : ''}${ev.time && ev.repeat ? ' · ' : ''}${ev.repeat ? '🔁 ' + (PLAN_REPEAT_LABELS[ev.repeat] || '') : ''}</div>` : ''}
       ${ev.notes ? `<div class="item-notes">${esc(ev.notes)}</div>` : ''}
       <div class="item-meta">${badge(ev.addedBy)} · ${ago(ev.createdAt)}</div>
     </div>
@@ -561,8 +607,9 @@ function renderEventDetailBody(ev) {
   document.getElementById('event-detail-body').innerHTML = `
     <h1 class="td-title">${ev.pinned ? '<span class="item-pin">📌</span>' : ''}${esc(ev.title)}</h1>
     <div class="td-meta-row">
-      <span class="td-due-date">📅 ${fmtDate(ev.date)}${ev.time ? ' · ⏰ ' + esc(ev.time) : ''}</span>
+      <span class="td-due-date">📅 ${fmtDate(ev.next || ev.date)}${ev.time ? ' · ⏰ ' + esc(planTimeLabel(ev)) : ''}</span>
     </div>
+    ${ev.repeat ? `<div class="td-meta-row"><span class="td-due-date">🔁 ${PLAN_REPEAT_LABELS[ev.repeat] || ''} · since ${fmtDate(ev.date)}</span></div>` : ''}
     ${ev.notes ? `
     <div class="td-section-card td-notes-card">
       <div class="td-section-title">Notes</div>
@@ -589,8 +636,10 @@ function eventMenuEdit() {
     <input type="text" id="ev-edit-title" value="${escapeAttr(ev.title)}" placeholder="Event title">
     <div class="row">
       <input type="date" id="ev-edit-date" value="${ev.date || ''}">
-      <input type="time" id="ev-edit-time" value="${ev.time || ''}">
+      <input type="time" id="ev-edit-time" value="${ev.time || ''}" aria-label="Start time">
+      <input type="time" id="ev-edit-end-time" value="${ev.endTime || ''}" aria-label="End time">
     </div>
+    <select id="ev-edit-repeat">${_planRepeatOptions(ev.repeat)}</select>
     <textarea id="ev-edit-notes" placeholder="Notes (optional)">${esc(ev.notes || '')}</textarea>
     <div class="row">
       <button class="btn-primary" onclick="saveEventEdit()">Save</button>
@@ -598,17 +647,24 @@ function eventMenuEdit() {
     </div>
   `;
 }
+function _planRepeatOptions(sel) {
+  return [['', "Doesn't repeat"], ...Object.entries(PLAN_REPEAT_LABELS)]
+    .map(([v, l]) => `<option value="${v}"${(sel || '') === v ? ' selected' : ''}>${l}</option>`).join('');
+}
+
 function saveEventEdit() {
   const title = document.getElementById('ev-edit-title').value.trim();
   const date  = document.getElementById('ev-edit-date').value;
   const time  = document.getElementById('ev-edit-time').value;
+  const endTime = time ? document.getElementById('ev-edit-end-time').value : '';
+  const repeat  = document.getElementById('ev-edit-repeat').value;
   const notes = document.getElementById('ev-edit-notes').value.trim();
   if (!title || !date || !_currentEventId) return;
-  db.collection('calendar').doc(_currentEventId).update({ title, date, time, notes })
+  db.collection('calendar').doc(_currentEventId).update({ title, date, time, endTime, repeat, notes })
     .then(() => {
       showToast('✏️ Plan updated');
       const ev = _calData.find(e => e.id === _currentEventId);
-      if (ev) renderEventDetailBody({ ...ev, title, date, time, notes });
+      if (ev) { const upd = { ...ev, title, date, time, endTime, repeat, notes }; upd.next = planNextDate(upd); renderEventDetailBody(upd); }
     });
 }
 function eventMenuPin() {
@@ -1554,7 +1610,9 @@ async function taskMenuDelete() {
 // One Firestore doc holds the whole day's state. Whoever's app first
 // notices the date has rolled over overwrites it with a fresh default —
 // none of this needs to be kept long-term.
-const LUNA_ROUTINE_DEFS = [
+// Starting routine — used until you edit it in the app (then it's stored in
+// Firestore at luna-routine/config and shared between both phones).
+const LUNA_ROUTINE_DEFAULTS = [
   { id: 'walk1',  icon: '🦮', title: 'Morning walk',              time: '08:00', sub: 'Quick one round the block' },
   { id: 'bfast',  icon: '🍳', title: 'Breakfast + YuMove vitamin', time: '08:30', sub: 'Joint vitamin tucked in her bowl' },
   { id: 'chew1',  icon: '🥨', title: 'Twisty chew',                time: '13:00', sub: 'Lunchtime treat' },
@@ -1563,6 +1621,7 @@ const LUNA_ROUTINE_DEFS = [
   { id: 'chew2',  icon: '🦷', title: 'Chompy chew',                time: '19:00', sub: 'Evening dental chew' },
   { id: 'wee',    icon: '🌙', title: 'Night-time wee',              time: '22:30', sub: 'Last garden trip before bed' },
 ];
+let LUNA_ROUTINE_DEFS = LUNA_ROUTINE_DEFAULTS.slice();
 const LUNA_MAX_TREATS = 14;
 
 let _lunaRoutine = null; // { dateKey, items: { [id]: {done, by, at} }, treats }
@@ -1598,8 +1657,18 @@ function lunaFmtLoggedTime(ts) {
   return h + ':' + String(m).padStart(2, '0') + ap;
 }
 
+function _lunaSortDefs(list) {
+  return list.slice().sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+}
+
 function listenLunaRoutine() {
   if (!db) return;
+  // Editable routine steps (falls back to the built-in defaults)
+  db.collection('luna-routine').doc('config').onSnapshot(snap => {
+    const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : null;
+    LUNA_ROUTINE_DEFS = _lunaSortDefs(items || LUNA_ROUTINE_DEFAULTS);
+    if (_lunaRoutine) { renderLunaRoutine(); renderToday(); }
+  });
   db.collection('luna-routine').doc('current').onSnapshot(snap => {
     const today = lunaDateKey();
     if (!snap.exists || snap.data().dateKey !== today) {
@@ -1717,8 +1786,11 @@ function renderLunaRoutine() {
   document.getElementById('luna-hero-headline').textContent = headline;
   document.getElementById('luna-hero-sub').textContent = sub;
 
+  const editBtn = document.getElementById('luna-routine-edit');
+  if (editBtn) editBtn.textContent = _lunaEditing ? 'Done' : 'Edit';
+  timelineEl.classList.toggle('editing', _lunaEditing);
   timelineEl.innerHTML = items.map((it, idx) => `
-    <div class="luna-tl-row" onclick="lunaToggleItem('${it.id}')">
+    <div class="luna-tl-row" onclick="${_lunaEditing ? `lunaOpenStepEditor('${it.id}')` : `lunaToggleItem('${it.id}')`}">
       <div class="luna-tl-time">${lunaFmtSchedTime(it.time)}</div>
       <div class="luna-tl-icon-col">
         <div class="luna-tl-line" style="top:${idx === 0 ? '25px' : '0'};bottom:${idx === total - 1 ? 'calc(100% - 25px)' : '0'}"></div>
@@ -1732,14 +1804,69 @@ function renderLunaRoutine() {
           <div class="luna-tl-title${it.done ? ' done' : ''}">${esc(it.title)}</div>
           ${it.sub ? `<div class="luna-tl-sub">${esc(it.sub)}</div>` : ''}
         </div>
-        <div class="luna-tl-check${it.done ? ' done' : ''}">✓</div>
+        ${_lunaEditing ? '<div class="luna-tl-edit">✎</div>' : `<div class="luna-tl-check${it.done ? ' done' : ''}">✓</div>`}
       </div>
-    </div>`).join('');
+    </div>`).join('') + (_lunaEditing
+      ? '<button class="luna-add-step" onclick="lunaOpenStepEditor()">+ Add a step</button>'
+      : (total ? '' : '<div class="dash-empty">No routine steps yet — tap Edit to add some</div>'));
 
   const treats = _lunaRoutine.treats || 0;
   document.getElementById('luna-biscuits-count').textContent = treats;
   document.getElementById('luna-biscuits-dots').innerHTML =
     Array.from({ length: treats }).map(() => '<span class="luna-biscuit-dot">🦴</span>').join('');
+}
+
+// ── Editing the routine ─────────────────────────────────────────────
+let _lunaEditing = false;
+let _lunaEditingId = null;
+
+function lunaToggleEditRoutine() {
+  _lunaEditing = !_lunaEditing;
+  renderLunaRoutine();
+}
+
+function lunaOpenStepEditor(id) {
+  _lunaEditingId = id || null;
+  openBottomSheet('luna-step');
+  const step = id && LUNA_ROUTINE_DEFS.find(d => d.id === id);
+  document.getElementById('bs-title').textContent = step ? 'Edit step' : 'Add a step';
+  document.getElementById('ls-icon').value  = step ? step.icon : '🐾';
+  document.getElementById('ls-title').value = step ? step.title : '';
+  document.getElementById('ls-time').value  = step ? step.time : '';
+  document.getElementById('ls-sub').value   = step ? (step.sub || '') : '';
+  document.getElementById('ls-delete').style.display = step ? '' : 'none';
+  if (!step) setTimeout(() => document.getElementById('ls-title').focus(), 250);
+}
+
+function _lunaSaveDefs(list) {
+  return db.collection('luna-routine').doc('config').set({
+    items: _lunaSortDefs(list).map(({ id, icon, title, time, sub }) => ({ id, icon, title, time, sub: sub || '' })),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    updatedBy: me || null,
+  });
+}
+
+async function lunaSaveStep() {
+  const icon  = document.getElementById('ls-icon').value.trim() || '🐾';
+  const title = document.getElementById('ls-title').value.trim();
+  const time  = document.getElementById('ls-time').value;
+  const sub   = document.getElementById('ls-sub').value.trim();
+  if (!title || !time) { showToast('Add a name and a time'); return; }
+  const list = LUNA_ROUTINE_DEFS.slice();
+  const i = list.findIndex(d => d.id === _lunaEditingId);
+  const step = { id: i >= 0 ? list[i].id : 's' + Date.now().toString(36), icon, title, time, sub };
+  if (i >= 0) list[i] = step; else list.push(step);
+  closeBottomSheet();
+  try { await _lunaSaveDefs(list); } catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
+}
+
+async function lunaDeleteStep() {
+  const step = LUNA_ROUTINE_DEFS.find(d => d.id === _lunaEditingId);
+  if (!step) return;
+  if (!(await appConfirm(`Remove "${step.title}" from the routine?`))) return;
+  closeBottomSheet();
+  try { await _lunaSaveDefs(LUNA_ROUTINE_DEFS.filter(d => d.id !== step.id)); }
+  catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
 }
 
 // ── Luna memories (glimmers tagged #Luna) ──────────────────────────
@@ -2285,7 +2412,7 @@ function renderDashPinnedPlansBirthdays() {
   const slot = el.closest('.dash-widget-slot');
   const pinnedEvents = (_calData || []).filter(e => e.pinned).map(e => ({
     type: 'event', id: e.id, emoji: '📅', label: e.title,
-    sub: fmtDate(e.date) + (e.time ? ' · ' + e.time : '')
+    sub: fmtDate(e.next || e.date) + (e.time ? ' · ' + planTimeLabel(e) : '') + (e.repeat ? ' · 🔁' : '')
   }));
   const pinnedBdays = (typeof _birthdaysData !== 'undefined' ? _birthdaysData : []).filter(b => b.pinned).map(b => {
     const { dateLabel } = getBirthdayInfo(b.date, b.birthYear);
@@ -3329,7 +3456,27 @@ function renderBirthdaysDash() {
 
 // ── Mood Tracker ──────────────────────────────────────────────────
 let _moodUnsub = null;
-let _moodEntries = {}; // all fetched entries, keyed YYYY-MM-DD → emoji
+let _moodEntries = {}; // MY moods, keyed YYYY-MM-DD → emoji
+let _moodPartnerEntries = {}; // the other person's moods, same shape
+
+// Each of you logs your own mood: moods/{date}.moods.{Name}. Older entries
+// (before per-person moods) stored a single `emoji` + `by` — those count as
+// the mood of whoever logged them (Lottie if unknown, as it was her tracker).
+function _moodOf(data, name) {
+  if (data.moods && data.moods[name]) return data.moods[name];
+  if (data.emoji && (data.by || 'Lottie') === name && !(data.moods && name in data.moods)) return data.emoji;
+  return null;
+}
+function _moodPartnerName() {
+  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
+  const u2 = (typeof SETTINGS !== 'undefined' && SETTINGS.user2Name) || 'Jonny';
+  return me === u1 ? u2 : u1;
+}
+function _moodWrite(key, emoji) {
+  return db.collection('moods').doc(key).set({
+    moods: { [me]: emoji }, date: key, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+}
 let _moodViewYear  = null; // currently displayed year
 let _moodViewMonth = null; // currently displayed month (0-based)
 
@@ -3359,8 +3506,13 @@ function listenMood() {
   // Listen to whole collection (small dataset, fine for personal use)
   _moodUnsub = db.collection('moods').orderBy('date', 'asc')
     .onSnapshot(snap => {
-      _moodEntries = {};
-      snap.docs.forEach(d => { _moodEntries[d.id] = d.data().emoji; });
+      _moodEntries = {}; _moodPartnerEntries = {};
+      const partner = _moodPartnerName();
+      snap.docs.forEach(d => {
+        const mine = _moodOf(d.data(), me), theirs = _moodOf(d.data(), partner);
+        if (mine) _moodEntries[d.id] = mine;
+        if (theirs) _moodPartnerEntries[d.id] = theirs;
+      });
       _renderMoodCalendar();
       _renderMoodDash();
     });
@@ -3417,11 +3569,13 @@ function _renderMoodCalendar() {
       } else {
         const key     = _moodKey(year, month, dayNum);
         const emoji   = _moodEntries[key];
+        const theirs  = _moodPartnerEntries[key];
         const isToday = (key === _moodTodayKey());
         const isFuture = (new Date(year, month, dayNum) > now && !isToday);
         const cls = ['mood-day-cell', emoji ? 'has-mood' : '', isToday ? 'is-today' : '', isFuture ? 'future' : ''].filter(Boolean).join(' ');
         const click = isFuture ? '' : `onclick="openMoodRadialPicker(this,'${key}')"`;
-        html += `<div class="${cls}" ${click}>${emoji || `<span class="mood-day-num">${dayNum}</span>`}</div>`;
+        const partnerBadge = theirs ? `<span class="mood-partner-badge" title="${esc(_moodPartnerName())}">${theirs}</span>` : '';
+        html += `<div class="${cls}" ${click}>${emoji || `<span class="mood-day-num">${dayNum}</span>`}${partnerBadge}</div>`;
         dayNum++;
       }
     }
@@ -3435,7 +3589,7 @@ function _renderMoodCalendar() {
     html += `<span class="mood-legend-item"><span class="mood-legend-emoji">${e}</span><span class="mood-legend-label">${MOOD_LABELS[e]}</span></span>`;
   });
   html += `</div>`;
-  html += `<div class="mood-cal-hint">Tap any day to set how it felt — your month fills in as a mood map 🌙</div>`;
+  html += `<div class="mood-cal-hint">Tap any day to set how it felt — your month fills in as a mood map 🌙<br>${esc(_moodPartnerName())}'s mood shows in the corner.</div>`;
   html += `</div>`;
 
   el.innerHTML = html;
@@ -3445,13 +3599,16 @@ function _renderMoodDash() {
   const titleEl = document.getElementById('dash-mood-widget-title');
   const bodyEl  = document.getElementById('dash-mood-widget-body');
   if (!titleEl || !bodyEl) return;
-  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
-  const isUser1 = (me === u1);
-  titleEl.textContent = isUser1 ? "Today's Mood" : `${u1}'s Mood`;
-  const todayEmoji = _moodEntries[_moodTodayKey()];
-  bodyEl.innerHTML = todayEmoji
-    ? `<div class="dash-mood-emoji">${todayEmoji}</div><div class="dash-mood-label">${MOOD_LABELS[todayEmoji] || ''}</div>`
-    : `<div class="dash-mood-none">${isUser1 ? "Tap to log today's mood" : 'Not logged yet'}</div>`;
+  const today = _moodTodayKey();
+  const partner = _moodPartnerName();
+  const mine = _moodEntries[today], theirs = _moodPartnerEntries[today];
+  titleEl.textContent = "Today's Moods";
+  const col = (label, emoji, empty) => `
+    <div class="dash-mood-col">
+      ${emoji ? `<div class="dash-mood-emoji">${emoji}</div>` : `<div class="dash-mood-none">${empty}</div>`}
+      <div class="dash-mood-label">${esc(label)}${emoji && MOOD_LABELS[emoji] ? ' · ' + MOOD_LABELS[emoji] : ''}</div>
+    </div>`;
+  bodyEl.innerHTML = `<div class="dash-mood-pair">${col(me || 'You', mine, 'Tap to log')}${col(partner, theirs, 'Not yet')}</div>`;
 }
 
 // ── Radial Picker ─────────────────────────────────────────────────
@@ -3534,7 +3691,7 @@ function saveMoodForDate(emoji, btnEl) {
     closeMoodRadialPicker();
     _moodEntries[key] = emoji;
     _renderMoodCalendar();
-    db.collection('moods').doc(key).set({ emoji, by: me, date: key, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    _moodWrite(key, emoji);
     // Pulse the landed cell
     setTimeout(() => {
       const cell = document.querySelector(`.mood-day-cell[onclick*="'${key}'"]`);
@@ -3646,7 +3803,7 @@ function saveMoodForDate(emoji, btnEl) {
         }
 
         // Write to Firestore
-        db.collection('moods').doc(key).set({ emoji, by: me, date: key, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        _moodWrite(key, emoji);
         _moodPickerDate = null;
       }
     }

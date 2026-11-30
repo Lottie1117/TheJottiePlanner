@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#7C5CBF">
+<meta name="theme-color" content="#7C5CBF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2A1F40" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Jottie">
@@ -23,6 +24,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles/homeSweetHome.css">
   <link rel="stylesheet" href="styles/aquarium.css">
+  <link rel="stylesheet" href="styles/dark.css">
 
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
   
@@ -673,7 +675,10 @@
   <!-- Routine label -->
   <div class="luna-section-row">
     <span class="luna-section-eyebrow">Luna's routine</span>
-    <span class="luna-section-chip" id="luna-routine-chip">0/0 done</span>
+    <span class="luna-section-tools">
+      <span class="luna-section-chip" id="luna-routine-chip">0/0 done</span>
+      <span class="aq-link" id="luna-routine-edit" onclick="lunaToggleEditRoutine()">Edit</span>
+    </span>
   </div>
 
   <!-- Timeline -->
@@ -775,8 +780,22 @@
   <input type="text" id="ev-title" placeholder="Event title (e.g. Dinner at Zara's)">
   <div class="row">
     <input type="date" id="ev-date">
-    <input type="time" id="ev-time">
   </div>
+  <div class="row" style="margin-bottom:-4px">
+    <div class="aq-form-label" style="flex:1">Starts</div>
+    <div class="aq-form-label" style="flex:1">Ends (optional)</div>
+  </div>
+  <div class="row">
+    <input type="time" id="ev-time" aria-label="Start time" title="Start time">
+    <input type="time" id="ev-end-time" aria-label="End time (optional)" title="End time (optional)">
+  </div>
+  <select id="ev-repeat">
+    <option value="">Doesn't repeat</option>
+    <option value="weekly">Every week</option>
+    <option value="fortnightly">Every 2 weeks</option>
+    <option value="monthly">Every month</option>
+    <option value="yearly">Every year</option>
+  </select>
   <textarea id="ev-notes" placeholder="Notes (optional)"></textarea>
   <button class="btn-primary" onclick="addEvent();closeBottomSheet()">Add to Plans</button>
 </template>
@@ -936,6 +955,17 @@
   <input type="text" id="glimmer-tag-input" placeholder="Add custom tag and press Enter" onkeydown="handleTagInputKeydown(event,'glimmer')">
   <div class="tag-chip-list" id="glimmer-tag-chips"></div>
   <button class="btn-primary" id="glimmer-save-btn" onclick="saveGlimmer()">✨ Save Glimmer</button>
+</template>
+
+<template id="bs-tpl-luna-step">
+  <div class="row">
+    <input type="text" id="ls-icon" maxlength="4" aria-label="Emoji" style="flex:0 0 64px;text-align:center;font-size:20px">
+    <input type="text" id="ls-title" placeholder="Step (e.g. Evening walk)">
+  </div>
+  <input type="time" id="ls-time" aria-label="Time">
+  <input type="text" id="ls-sub" placeholder="Note (optional)">
+  <button class="btn-primary" onclick="lunaSaveStep()">Save</button>
+  <button class="aq-btn-ghost" id="ls-delete" onclick="lunaDeleteStep()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Remove step</button>
 </template>
 
 <template id="bs-tpl-luna">

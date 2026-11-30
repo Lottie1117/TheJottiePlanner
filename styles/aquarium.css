@@ -91,6 +91,22 @@
 .aq-param-val { font-size: 16px; font-weight: 800; color: var(--aq-blue); }
 .aq-param-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
 .aq-param-lbl span { font-weight: 500; }
+.aq-param-val.aq-param-bad { color: #D32F2F; }
+
+/* Readings chart */
+.aq-chart-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.aq-chart-pill {
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
+  border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.aq-chart-pill.active { background: var(--aq-blue); border-color: var(--aq-blue); color: white; }
+.aq-chart { width: 100%; height: auto; display: block; }
+.aq-band { fill: #4CAF50; opacity: 0.14; }
+.aq-axis { stroke: var(--border); stroke-width: 1; }
+.aq-tick { font-size: 10px; fill: var(--muted); font-family: inherit; }
+.aq-line { fill: none; stroke: var(--aq-blue); stroke-width: 2; stroke-linejoin: round; }
+.aq-dot { fill: var(--aq-blue); stroke: var(--card); stroke-width: 1.5; }
+.aq-dot-bad { fill: #E53935; stroke: var(--card); stroke-width: 1.5; }
 
 /* ── Bottom sheet forms ────────────────────────────── */
 #bs-body input[type=number] {

@@ -24,15 +24,24 @@ const AQ_DEFAULT_TASKS = [
 ];
 
 // Freshwater parameters logged per reading. Order = display order.
+// `safe` = a typical range for a tropical freshwater community tank (a general
+// guide for the chart and tiles — some fish want different values).
 const AQ_PARAMS = [
-  { id: 'ammonia', label: 'Ammonia', unit: 'ppm', step: '0.01' },
-  { id: 'nitrite', label: 'Nitrite', unit: 'ppm', step: '0.01' },
-  { id: 'nitrate', label: 'Nitrate', unit: 'ppm', step: '1' },
-  { id: 'ph',      label: 'pH',      unit: '',    step: '0.1' },
-  { id: 'gh',      label: 'GH',      unit: '°dH', step: '1' },
-  { id: 'kh',      label: 'KH',      unit: '°dH', step: '1' },
-  { id: 'temp',    label: 'Temp',    unit: '°C',  step: '0.5' },
+  { id: 'ammonia', label: 'Ammonia', unit: 'ppm', step: '0.01', safe: [0, 0.25] },
+  { id: 'nitrite', label: 'Nitrite', unit: 'ppm', step: '0.01', safe: [0, 0.25] },
+  { id: 'nitrate', label: 'Nitrate', unit: 'ppm', step: '1',    safe: [0, 40] },
+  { id: 'ph',      label: 'pH',      unit: '',    step: '0.1',  safe: [6.5, 7.8] },
+  { id: 'gh',      label: 'GH',      unit: '°dH', step: '1',    safe: [4, 12] },
+  { id: 'kh',      label: 'KH',      unit: '°dH', step: '1',    safe: [3, 8] },
+  { id: 'temp',    label: 'Temp',    unit: '°C',  step: '0.5',  safe: [23, 27] },
 ];
+
+/** True if a reading is outside the parameter's typical safe range. */
+function aqOutOfRange(param, v) {
+  const n = Number(v);
+  if (v == null || v === '' || isNaN(n) || !param.safe) return false;
+  return n < param.safe[0] || n > param.safe[1];
+}
 
 const AQ_DEFAULT_WC_PERCENT = 25;
 
@@ -54,5 +63,6 @@ function aqDefaultTasksMap() {
 
 window.AQ_DEFAULT_TASKS = AQ_DEFAULT_TASKS;
 window.AQ_PARAMS = AQ_PARAMS;
+window.aqOutOfRange = aqOutOfRange;
 window.aqVolumeLitres = aqVolumeLitres;
 window.aqDefaultTasksMap = aqDefaultTasksMap;
