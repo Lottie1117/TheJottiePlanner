@@ -141,6 +141,8 @@ function aqRenderTank() {
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) { aqCloseTank(); return; } // deleted elsewhere
   document.getElementById('aq-tank-title').textContent = tank.name || 'Tank';
+  const vol = aqVolumeLitres(tank);
+  document.getElementById('aq-tank-volume').textContent = vol ? `${vol} L` : '';
   document.querySelectorAll('.aq-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === _aqTab));
 
   const body = document.getElementById('aq-tank-body');
@@ -163,11 +165,6 @@ function _aqOverviewHtml(tank) {
     ? `Fed ${feeds.count}× today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
     : 'Not fed yet today';
   return `
-    <div class="add-card aq-volume-card">
-      <div class="aq-volume">${aqVolumeLitres(tank)}<span> litres</span></div>
-      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm (L × W × H)</div>
-    </div>
-
     <div class="add-card">
       <div class="add-card-title">🍤 Feeding</div>
       <div class="aq-feed-line${feeds.count ? ' fed' : ''}">${fedLine}</div>
@@ -184,6 +181,11 @@ function _aqOverviewHtml(tank) {
       <div class="add-card-title">📝 Notes</div>
       <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
         onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
+    </div>
+
+    <div class="add-card">
+      <div class="add-card-title">📐 Dimensions</div>
+      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
     </div>`;
 }
 

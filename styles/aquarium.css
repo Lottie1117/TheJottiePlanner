@@ -41,14 +41,13 @@
 .aq-link { font-size: 13px; font-weight: 700; color: var(--primary); cursor: pointer; }
 .aq-hint { font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
 
-.aq-volume-card {
-  text-align: center;
-  background: linear-gradient(135deg, var(--aq-blue) 0%, #5DADE2 55%, #76D7C4 100%);
-  color: white; border: none;
+.aq-title-volume {
+  flex-shrink: 0; font-size: 14px; font-weight: 800; color: var(--aq-blue);
+  background: var(--aq-blue-light); padding: 4px 10px; border-radius: 999px;
 }
-.aq-volume { font-size: 34px; font-weight: 800; letter-spacing: -0.5px; }
-.aq-volume span { font-size: 15px; font-weight: 600; opacity: 0.9; }
-.aq-dims { font-size: 13px; opacity: 0.9; margin-top: 2px; }
+.aq-title-volume:empty { display: none; }
+.aq-dims { font-size: 15px; font-weight: 600; }
+.aq-dims span { font-size: 12px; font-weight: 500; color: var(--muted); }
 
 .aq-feed-line { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
 .aq-feed-line.fed { color: #2E7D32; font-weight: 600; }
