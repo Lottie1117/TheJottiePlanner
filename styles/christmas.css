@@ -95,6 +95,7 @@
   border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
   font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center;
 }
+.xm-edit-btn { transform: scaleX(-1); } /* pencil points the other way */
 .xm-edit-btn:active { color: var(--primary); border-color: var(--primary); }
 .xm-wrap-chip {
   margin-top: 6px; border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
