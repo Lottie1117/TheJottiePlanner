@@ -2110,8 +2110,27 @@ function onNotifTimesChange() {
 
 let _notifSettingsFrom = 'today';
 
+// ── Appearance (theme) ─────────────────────────────────────────────
+function setThemePref(pref) {
+  try { localStorage.setItem('jottie-theme', pref); } catch (e) {}
+  if (window.jottieApplyTheme) window.jottieApplyTheme();
+  _renderThemePref();
+}
+
+function _renderThemePref() {
+  const pref = window.jottieThemePref ? window.jottieThemePref() : 'auto';
+  document.querySelectorAll('[data-theme-opt]').forEach(b => {
+    const on = b.dataset.themeOpt === pref;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  const hint = document.getElementById('pref-theme-hint');
+  if (hint) hint.textContent = pref === 'auto' ? "Follows your phone's light/dark setting." : '';
+}
+
 async function openNotificationSettings() {
   closeNotifPanel();
+  _renderThemePref();
   const activeSection = document.querySelector('.section.active');
   if (activeSection) _notifSettingsFrom = activeSection.id.replace('-section', '');
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));

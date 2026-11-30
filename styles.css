@@ -2463,3 +2463,11 @@
 .item-card.shop-drop-after {
   box-shadow: 0 3px 0 0 var(--primary);
 }
+
+/* ── Preferences: segmented control ─────────────────── */
+.pref-segment { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+.pref-segment button {
+  flex: 1; padding: 9px 4px; border: none; border-radius: 9px; background: none; cursor: pointer;
+  font-size: 13px; font-weight: 700; color: var(--muted); font-family: inherit;
+}
+.pref-segment button.active { background: var(--primary); color: #fff; }
