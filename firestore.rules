@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Only signed-in Google accounts listed in allowedUsers/{email} can use the app.
+// Add or remove people by creating/deleting those documents in the Firebase console;
+// the app itself can never change that list.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email));
+    }
+
+    // Each person may check their own entry (that's how the app knows to let them in).
+    match /allowedUsers/{email} {
+      allow get: if request.auth != null && request.auth.token.email == email;
+    }
+
+    // Everything else: members only.
+    match /{collection}/{document=**} {
+      allow read, write: if collection != 'allowedUsers' && isMember();
+    }
+  }
+}

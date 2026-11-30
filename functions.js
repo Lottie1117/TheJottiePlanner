@@ -4,8 +4,29 @@ const { onRequest, onCall } = require('firebase-functions/v2/https');
 const { initializeApp }     = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging }      = require('firebase-admin/messaging');
+const { getAuth }           = require('firebase-admin/auth');
 
 initializeApp();
+
+/**
+ * Returns true if the request carries an ID token for a Google account listed in
+ * allowedUsers/{email}. Otherwise sends 401/403 and returns false.
+ */
+async function requireMember(req, res) {
+  const idToken = (req.body && req.body.idToken) ||
+    (req.get('Authorization') || '').replace(/^Bearer /, '');
+  if (!idToken) { res.status(401).json({ error: 'Sign in required' }); return false; }
+  try {
+    const decoded = await getAuth().verifyIdToken(idToken);
+    const ok = decoded.email && decoded.email_verified &&
+      (await getFirestore().collection('allowedUsers').doc(decoded.email).get()).exists;
+    if (!ok) { res.status(403).json({ error: 'Not allowed' }); return false; }
+    return true;
+  } catch (e) {
+    res.status(401).json({ error: 'Invalid sign-in' });
+    return false;
+  }
+}
 
 async function sendPush(targetUser, title, body) {
   const deviceDoc = await getFirestore().collection('devices').doc(targetUser).get();
@@ -111,8 +132,9 @@ exports.sendTestRoundup = onRequest(
     res.set('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
     if (req.method !== 'POST') { res.status(405).send('Method Not Allowed'); return; }
+    if (!(await requireMember(req, res))) return;
     const { targetUser } = req.body;
-    if (!targetUser) { res.status(400).send('Missing targetUser'); return; }
+    if (!['Lottie', 'Jonny'].includes(targetUser)) { res.status(400).send('Bad targetUser'); return; }
     const title = '💜 Good evening!';
     const body  = [
       '✨ 2 new memories added',
@@ -141,8 +163,10 @@ exports.generateSubtasks = onRequest(
       try { body = JSON.parse(body); } catch(e) { body = {}; }
     }
     if (!body || typeof body !== 'object') body = {};
+    req.body = body;
+    if (!(await requireMember(req, res))) return;
 
-    const taskTitle = (body.taskTitle || '').trim();
+    const taskTitle = String(body.taskTitle || '').trim().slice(0, 200);
     if (!taskTitle) { res.status(400).json({ error: 'Missing taskTitle' }); return; }
 
     const apiKey = process.env.GEMINI_API_KEY;

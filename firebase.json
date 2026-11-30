@@ -1,1 +1,36 @@
-{ "functions": { "source": "." }, "hosting": { "public": ".", "ignore": ["firebase.json", "**/.*", "**/node_modules/**"] } }
+{
+  "functions": {
+    "source": "."
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "functions.js",
+      "package.json",
+      "package-lock.json",
+      "debug.html",
+      "*.rules",
+      "README*"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js|css|json)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

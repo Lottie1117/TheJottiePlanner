@@ -35,10 +35,11 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 // ── Install: cache all app files ──────────────────────────────────
+// cache: 'reload' skips the browser's HTTP cache so we never precache stale copies.
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(PRECACHE_URLS))
+      .then(cache => cache.addAll(PRECACHE_URLS.map(u => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting()) // take over immediately, don't wait for old SW to die
   );
 });
@@ -56,36 +57,32 @@ self.addEventListener('activate', event => {
   );
 });
 
-// ── Fetch: cache-first for app files, network-first for Firebase/CDN ─
+// ── Fetch: network-first for app files, straight to network for Firebase/CDN ─
 self.addEventListener('fetch', event => {
-  const url = new URL(event.request.url);
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
 
-  // Let Firebase API calls, Firestore, FCM, and external CDNs go straight to network
-  if (
-    url.hostname.includes('firebaseio.com') ||
-    url.hostname.includes('firestore.googleapis.com') ||
-    url.hostname.includes('fcm.googleapis.com') ||
-    url.hostname.includes('gstatic.com') ||
-    url.hostname.includes('googleapis.com')
-  ) {
-    event.respondWith(fetch(event.request));
-    return;
-  }
+  // Firebase, Google APIs and other external hosts: let the browser handle them normally
+  if (url.origin !== self.location.origin) return;
 
-  // Cache-first for everything else (your app files)
+  // App files: always try the network first so a new deploy shows up on the next open.
+  // 'no-cache' revalidates with the server (cheap if unchanged) instead of trusting
+  // a possibly stale HTTP-cached copy. Falls back to the cache when offline.
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) return cached;
-      // Not in cache — fetch from network and cache it for next time
-      return fetch(event.request).then(response => {
-        if (!response || response.status !== 200 || response.type === 'opaque') {
-          return response;
+    fetch(req, { cache: 'no-cache' })
+      .then(response => {
+        if (response && response.ok && response.type === 'basic') {
+          const toCache = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, toCache));
         }
-        const toCache = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, toCache));
         return response;
-      });
-    })
+      })
+      .catch(() =>
+        caches.match(req).then(cached =>
+          cached || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())
+        )
+      )
   );
 });
 

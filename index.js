@@ -89,7 +89,7 @@ async function devSendTestRoundup() {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUser: me })
+        body: JSON.stringify({ targetUser: me, idToken: await authIdToken() })
       }
     );
     if (res.ok) {
@@ -1466,7 +1466,7 @@ async function suggestSubtasks(taskId) {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskTitle })
+        body: JSON.stringify({ taskTitle, idToken: await authIdToken() })
       }
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1856,7 +1856,10 @@ async function requestNotifPermission() {
 async function _saveFCMToken() {
   if (!messaging || !db || !me) return;
   try {
-    const swRegistration = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+    // Use the app's own service worker (sw.js already handles background pushes).
+    // Registering firebase-messaging-sw.js here would replace sw.js at the same scope,
+    // making the two workers swap places on every launch.
+    const swRegistration = await navigator.serviceWorker.ready;
     const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swRegistration });
     if (token) {
       await db.collection('devices').doc(me).set({
