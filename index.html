@@ -21,6 +21,7 @@
   <script src="settings.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles/homeSweetHome.css">
+  <link rel="stylesheet" href="styles/aquarium.css">
 
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
   
@@ -228,6 +229,10 @@
       <span class="tile-icon">🏡</span>
       <span class="tile-label">Home Sweet Home</span>
     </div>
+    <div class="drawer-tile" data-section="aquarium" onclick="navTo('aquarium'); closeDrawer()">
+      <span class="tile-icon">🐠</span>
+      <span class="tile-label">Aquarium</span>
+    </div>
     <div class="drawer-tile" id="dev-settings-tile" style="display:none" onclick="navTo('dev-settings'); closeDrawer()">
       <span class="tile-icon">🧪</span>
       <span class="tile-label">Dev Settings</span>
@@ -317,6 +322,15 @@
   </template>
 
 
+  <template id="widget-tpl-aquarium">
+    <div class="dash-card-sm">
+      <div class="dash-hdr">
+        <div class="dash-hdr-title">🐠 Aquarium</div>
+        <span class="dash-count dash-count-link" id="dash-aq-count" onclick="navTo('aquarium'); event.stopPropagation()">-</span>
+      </div>
+      <div id="dash-aq-body"><div class="dash-empty">Loading…</div></div>
+    </div>
+  </template>
   <template id="widget-tpl-mood">
     <div class="dash-card-sm" id="dash-mood-widget" onclick="navTo('mood')" style="cursor:pointer">
       <div class="dash-hdr"><div class="dash-hdr-title" id="dash-mood-widget-title">Mood</div></div>
@@ -477,6 +491,40 @@
 <!-- ── Mood Tracker ───────────────────────────────────────────────── -->
 <div id="mood-section" class="section">
   <div id="mood-calendar" class="mood-calendar"></div>
+</div>
+
+<!-- ── Aquarium ─────────────────────────────────────────────────────
+     Tank list → Tank detail (Overview · Maintenance · Water). See /js/aquarium/ -->
+<div id="aquarium-section" class="section">
+  <div id="aq-list-view"></div>
+  <div id="aq-tank-view" style="display:none">
+    <div class="note-detail-header">
+      <button class="note-back-btn" onclick="aqCloseTank()" aria-label="Back to tanks">‹ Tanks</button>
+      <div class="note-detail-title" id="aq-tank-title"></div>
+      <button class="note-menu-btn" onclick="aqOpenTankMenu()" aria-label="Tank options">⋮</button>
+    </div>
+    <div class="aq-tabs">
+      <button class="aq-tab active" data-tab="overview" onclick="aqSetTab('overview')">Overview</button>
+      <button class="aq-tab" data-tab="care" onclick="aqSetTab('care')">Maintenance</button>
+      <button class="aq-tab" data-tab="water" onclick="aqSetTab('water')">Water</button>
+    </div>
+    <div id="aq-tank-body"></div>
+  </div>
+</div>
+
+<!-- Aquarium tank options menu -->
+<div class="note-menu-overlay" id="aq-tank-menu-overlay" onclick="aqCloseTankMenu()"></div>
+<div class="note-menu" id="aq-tank-menu">
+  <button onclick="aqTankMenuEdit()">✏️ Edit Tank</button>
+  <button onclick="aqTankMenuDelete()" class="note-menu-danger">🗑️ Delete Tank</button>
+</div>
+
+<!-- Aquarium maintenance task menu -->
+<div class="note-menu-overlay" id="aq-task-menu-overlay" onclick="aqCloseTaskMenu()"></div>
+<div class="note-menu" id="aq-task-menu">
+  <button onclick="aqTaskMenuFrequency()">⏰ Set Frequency</button>
+  <button onclick="aqTaskMenuRename()">✏️ Rename Task</button>
+  <button onclick="aqTaskMenuDelete()" class="note-menu-danger">🗑️ Delete Task</button>
 </div>
 
 <!-- ── Home Sweet Home ──────────────────────────────────────────────
@@ -814,6 +862,43 @@
   <button class="btn-primary" onclick="addBirthday();closeBottomSheet()">Save Birthday</button>
 </template>
 
+<!-- Aquarium sheets (see js/aquarium/aquariumPage.js) -->
+<template id="bs-tpl-aquarium">
+  <input type="text" id="aq-f-name" placeholder="Tank name (e.g. Living room tank)">
+  <div class="aq-form-label">Measurements (cm)</div>
+  <div class="row">
+    <input type="number" inputmode="decimal" min="0" id="aq-f-length" placeholder="Length" oninput="aqPreviewVolume()">
+    <input type="number" inputmode="decimal" min="0" id="aq-f-width" placeholder="Width" oninput="aqPreviewVolume()">
+    <input type="number" inputmode="decimal" min="0" id="aq-f-height" placeholder="Height" oninput="aqPreviewVolume()">
+  </div>
+  <div class="aq-form-preview" id="aq-f-volume">Enter measurements to calculate volume</div>
+  <button class="btn-primary" id="aq-f-save" onclick="aqSubmitTankForm()">Save Tank</button>
+</template>
+
+<template id="bs-tpl-aquarium-stock">
+  <div class="row">
+    <input type="text" id="aq-s-name" placeholder="Name" style="flex:3">
+    <input type="number" inputmode="numeric" min="1" id="aq-s-qty" value="1" style="flex:1">
+  </div>
+  <button class="btn-primary" onclick="aqSubmitStockForm()">Add</button>
+</template>
+
+<template id="bs-tpl-aquarium-wc">
+  <input type="date" id="aq-wc-date">
+  <div class="aq-form-label">How much did you change? (%)</div>
+  <input type="number" inputmode="numeric" min="1" max="100" id="aq-wc-percent" oninput="aqPreviewWaterChange()">
+  <div class="aq-form-preview" id="aq-wc-litres"></div>
+  <textarea id="aq-wc-notes" placeholder="Notes (optional)"></textarea>
+  <button class="btn-primary" onclick="aqSubmitWaterChange()">Save Water Change</button>
+</template>
+
+<template id="bs-tpl-aquarium-params">
+  <input type="date" id="aq-p-date">
+  <div class="aq-p-grid" id="aq-p-fields"></div>
+  <textarea id="aq-p-notes" placeholder="Notes (optional)"></textarea>
+  <button class="btn-primary" onclick="aqSubmitParams()">Save Results</button>
+</template>
+
 <template id="bs-tpl-glimmers">
   <textarea id="glimmer-text" placeholder="What made you smile today?" rows="3"></textarea>
   <div class="photo-upload-area" id="glimmer-upload-area"
@@ -894,6 +979,13 @@
 <script src="js/homeSweetHome/mailbox.js"></script>
 <script src="js/homeSweetHome/overlays.js"></script>
 <script src="js/homeSweetHome/homeSweetHome.js"></script>
+
+<!-- Aquarium module (config → state → reminders → page → widget) -->
+<script src="js/aquarium/aquariumConfig.js"></script>
+<script src="js/aquarium/aquariumState.js"></script>
+<script src="js/aquarium/aquariumReminders.js"></script>
+<script src="js/aquarium/aquariumPage.js"></script>
+<script src="js/aquarium/aquariumWidget.js"></script>
 
 <!-- Image Lightbox -->
 <div id="glimmer-lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">

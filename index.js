@@ -130,7 +130,7 @@ function openBottomSheet(section) {
   const overlay = document.getElementById('bs-overlay');
   if (!tpl || !body || !sheet) return;
   const _pet = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
-  const sectionNames = { todos: 'Add Task', shopping: 'Add Item', calendar: 'Add Plan', birthdays: 'Add Birthday', glimmers: 'Add Glimmer', luna: `${_pet} Note`, lists: 'Add Item', 'new-note': 'New Note' };
+  const sectionNames = { todos: 'Add Task', shopping: 'Add Item', calendar: 'Add Plan', birthdays: 'Add Birthday', glimmers: 'Add Glimmer', luna: `${_pet} Note`, lists: 'Add Item', 'new-note': 'New Note', aquarium: 'Add Tank' };
   if (title) title.textContent = sectionNames[section] || '';
   body.innerHTML = '';
   body.appendChild(document.importNode(tpl.content, true));
@@ -324,7 +324,7 @@ function navTo(sec, navItemEl) {
 
   // update header section title
   const _petName = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
-  const sectionNames = {"today":"Today","calendar":"Plans","shopping":"Shopping","todos":"To-Do","lists":"Notes","birthdays":"Birthdays","mood":"Mood","glimmers":"Glimmers","luna":`${_petName} 🐾`,"home":"🏡 Home Sweet Home","dev-settings":"🧪 Dev Settings"};
+  const sectionNames = {"today":"Today","calendar":"Plans","shopping":"Shopping","todos":"To-Do","lists":"Notes","birthdays":"Birthdays","mood":"Mood","glimmers":"Glimmers","luna":`${_petName} 🐾`,"home":"🏡 Home Sweet Home","aquarium":"🐠 Aquarium","dev-settings":"🧪 Dev Settings"};
   const titleEl = document.getElementById('section-title');
   if (titleEl) titleEl.textContent = sectionNames[sec] || '';
   // Toggle greeting (today) vs section title (all others)
@@ -353,6 +353,7 @@ function navTo(sec, navItemEl) {
   if (sec === 'home') {
     if (typeof initHomeSweetHome === 'function') initHomeSweetHome();
   }
+  if (sec === 'aquarium' && typeof aqInit === 'function') aqInit();
   if (sec === 'glimmers') {
     if (typeof initGlimmerSection === 'function') initGlimmerSection();
     if (typeof loadGlimmersList === 'function') loadGlimmersList();
@@ -2139,6 +2140,7 @@ function openNotif(id) {
       navTo(dl.section);
       if (dl.taskId)    setTimeout(() => openTaskDetail(dl.taskId), 100);
       if (dl.glimmerId) setTimeout(() => openGlimmerDetail(dl.glimmerId), 100);
+      if (dl.tankId)    setTimeout(() => aqOpenTank(dl.tankId), 100);
     }
   }
 }
@@ -4773,6 +4775,11 @@ function appPrompt(message, opts) {
   });
 }
 
+// These live inside the glimmer IIFE, so expose them for callers outside it
+// (Plans, Tasks, Notes, Birthdays, Aquarium…) — see learnings: IIFE scope trap.
+window.appConfirm = appConfirm;
+window.appPrompt = appPrompt;
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -4838,6 +4845,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     calendar:       '📅',
     luna:           '🦴',
     lists:          '📝',
+    aquarium:       '🐠',
     'note-detail':  '+',
     'glimmer-detail': ''
   };
@@ -4879,7 +4887,7 @@ document.querySelectorAll('.tab').forEach(tab => {
       navBtn.innerHTML = '<span id="nav-fab-icon"></span>+';
     } else if (sec === 'glimmer-detail') {
       navBtn.style.display = 'none';
-    } else if (sec === 'task-detail' || sec === 'event-detail' || sec === 'birthday-detail' || sec === 'note-item-detail') {
+    } else if (sec === 'task-detail' || sec === 'event-detail' || sec === 'birthday-detail' || sec === 'note-item-detail' || sec === 'aquarium-detail') {
       navBtn.style.display = 'none';
     } else {
       navBtn.setAttribute('aria-label', sec === 'lists' ? 'New note' : 'Add to ' + sec);
@@ -4970,7 +4978,7 @@ const DASH_WIDGET_SIZE_KEY  = 'jottie-dash-widget-size';
 
 // All possible widget IDs in default order
 const DASH_DEFAULT_WIDGETS = [
-  'luna', 'thinking', 'events', 'tasks', 'shopping', 'mood',
+  'luna', 'thinking', 'events', 'tasks', 'shopping', 'mood', 'aquarium',
   'pinned-notes', 'pinned-plans', 'pinned-glimmer-1', 'pinned-glimmer-2',
   'pinned-glimmer-3', 'pinned-glimmer-4'
 ];

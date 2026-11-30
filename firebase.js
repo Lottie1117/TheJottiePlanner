@@ -151,6 +151,9 @@ function renderToday() {
 
   // ── Recent Glimmers ───────────────────────────────────────────────
   if (typeof renderDashGlimmers === 'function') renderDashGlimmers();
+
+  // ── Aquarium (last water change + feeding) ────────────────────────
+  if (typeof aqRenderDashWidget === 'function') aqRenderDashWidget();
 }
 // ── Firebase init ───────────────────────────────────────────────
 function initFirebase() {
@@ -174,6 +177,7 @@ function initFirebase() {
   listenLunaNotes();
   initNotes();
   listenBirthdays();
+  if (typeof aqListenTanks === 'function') { aqListenTanks(); aqStartReminders(); }
   if (typeof listenMood === 'function') listenMood();
   // Start glimmer/streak now that db is ready
   if (typeof updateDashboardStreak === 'function') updateDashboardStreak();
