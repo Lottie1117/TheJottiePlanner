@@ -2,8 +2,25 @@
 <html lang="en">
 <head>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#7C5CBF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#2A1F40" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="theme-color-meta" content="#7C5CBF">
+<script>
+  // Theme: 'auto' (follow the phone), 'light' or 'dark' — saved per device.
+  // Runs before the page paints so there's no flash of the wrong theme.
+  (function () {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    function pref() { try { return localStorage.getItem('jottie-theme') || 'auto'; } catch (e) { return 'auto'; } }
+    function apply() {
+      var p = pref(), dark = p === 'dark' || (p === 'auto' && mq.matches);
+      document.documentElement.classList.toggle('dark', dark);
+      var meta = document.getElementById('theme-color-meta');
+      if (meta) meta.setAttribute('content', dark ? '#2A1F40' : '#7C5CBF');
+    }
+    window.jottieApplyTheme = apply;
+    window.jottieThemePref = pref;
+    if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+    apply();
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Jottie">
@@ -94,17 +111,30 @@
   </div>
   <div class="notif-panel-footer">
     <button class="notif-mark-all-btn" onclick="markAllNotifsRead()">✓ Mark all as read</button>
-    <span class="notif-settings-link" onclick="openNotificationSettings()">Notification Settings</span>
+    <span class="notif-settings-link" onclick="openNotificationSettings()">Preferences</span>
   </div>
 </div>
 
-<!-- ── Notification Settings ───────────────────────────────────── -->
+<!-- ── Preferences (appearance + notification settings) ───────────── -->
 <div id="notification-settings-section" class="section">
   <div class="note-detail-header">
     <button class="note-back-btn" onclick="closeNotificationSettings()" aria-label="Back">‹ Back</button>
+    <div class="note-detail-title">Preferences</div>
   </div>
+
   <div class="add-card">
-    <div class="add-card-title" style="font-size:16px;text-transform:none;letter-spacing:normal;color:var(--text);margin-bottom:4px">🔔 Notification Settings</div>
+    <div class="add-card-title" style="font-size:16px;text-transform:none;letter-spacing:normal;color:var(--text);margin-bottom:4px">🎨 Appearance</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Saved on this device.</p>
+    <div class="pref-segment" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme-opt="auto"  onclick="setThemePref('auto')">📱 Automatic</button>
+      <button role="radio" data-theme-opt="light" onclick="setThemePref('light')">☀️ Light</button>
+      <button role="radio" data-theme-opt="dark"  onclick="setThemePref('dark')">🌙 Dark</button>
+    </div>
+    <div id="pref-theme-hint" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+  </div>
+
+  <div class="add-card">
+    <div class="add-card-title" style="font-size:16px;text-transform:none;letter-spacing:normal;color:var(--text);margin-bottom:4px">🔔 Notifications</div>
     <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Choose how you'd like Jottie to keep in touch.</p>
 
     <div class="add-card-title" style="margin-top:4px">Notification Style</div>
