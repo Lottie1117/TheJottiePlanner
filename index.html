@@ -1012,6 +1012,15 @@
   <button class="btn-primary" onclick="aqSubmitStockForm()">Add</button>
 </template>
 
+<template id="bs-tpl-aquarium-guide">
+  <div class="aq-guide-bar">
+    <input type="text" id="aq-guide-q" placeholder="Search fish, shrimp, snails…" oninput="aqRenderGuide()" autocomplete="off">
+    <button type="button" class="aq-chart-pill" id="aq-guide-fits" onclick="aqToggleGuideFits()">Fits this tank</button>
+  </div>
+  <div class="aq-guide-note">Preferred pH · GH · KH (°dH) · temperature. A general guide — tap one to add it to this tank.</div>
+  <div id="aq-guide-list" class="aq-guide-list"></div>
+</template>
+
 <template id="bs-tpl-aquarium-wc">
   <input type="date" id="aq-wc-date">
   <div class="aq-form-label">How much did you change? (%)</div>
@@ -1122,6 +1131,7 @@
 
 <!-- Aquarium module (config → state → reminders → page → widget) -->
 <script src="js/aquarium/aquariumConfig.js"></script>
+<script src="js/aquarium/aquariumSpecies.js"></script>
 <script src="js/aquarium/aquariumState.js"></script>
 <script src="js/aquarium/aquariumReminders.js"></script>
 <script src="js/aquarium/aquariumPage.js"></script>

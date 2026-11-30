@@ -71,6 +71,8 @@ function aqOpenTank(id) {
   _aqPendingOpenId = null;
   _aqOpenTankId = id;
   _aqTab = 'overview';
+  _aqStockEdit.fish = false; _aqStockEdit.plants = false;
+  _aqStockRemoved.fish = []; _aqStockRemoved.plants = [];
   document.getElementById('aq-list-view').style.display = 'none';
   document.getElementById('aq-tank-view').style.display = '';
   if (typeof updateFabForSection === 'function') updateFabForSection('aquarium-detail');
@@ -196,23 +198,56 @@ function _aqOverviewHtml(tank) {
     </div>`;
 }
 
+// Fish / plant cards: a tidy list with count badges; ✎ switches to edit mode (− / +).
+// Taking a count below 1 removes the entry; removed entries stay listed with
+// Undo until Done is tapped.
+const _aqStockEdit = { fish: false, plants: false };
+const _aqStockRemoved = { fish: [], plants: [] };   // [{ item, index }] while editing
+
+function aqToggleStockEdit(kind) {
+  _aqStockEdit[kind] = !_aqStockEdit[kind];
+  _aqStockRemoved[kind] = [];
+  aqRenderTank();
+}
+
 function _aqStockCardHtml(tank, kind, title, emptyText) {
   const list = tank[kind] || [];
-  const rows = list.map((s, i) => `
-    <div class="aq-stock-row">
-      <div class="aq-stock-name">${aqEsc(s.name)}</div>
-      <div class="aq-stepper">
-        <button onclick="aqStockQty('${kind}', ${i}, -1)" aria-label="Less">−</button>
-        <span>${aqEsc(s.qty)}</span>
-        <button onclick="aqStockQty('${kind}', ${i}, 1)" aria-label="More">+</button>
-      </div>
-      <button class="aq-remove" onclick="aqStockRemove('${kind}', ${i})" aria-label="Remove">✕</button>
-    </div>`).join('');
+  const removed = _aqStockRemoved[kind];
+  const editing = _aqStockEdit[kind] && (list.length || removed.length);
+  const rows = list.map((s, i) => {
+    const qty = Number(s.qty) || 1;
+    if (editing) {
+      return `
+      <div class="aq-stock-row">
+        <div class="aq-stock-name">${aqEsc(s.name)}</div>
+        <div class="aq-stepper">
+          <button onclick="aqStockQty('${kind}', ${i}, -1)" aria-label="Less">−</button>
+          <span>${qty}</span>
+          <button onclick="aqStockQty('${kind}', ${i}, 1)" aria-label="More">+</button>
+        </div>
+      </div>`;
+    }
+    // Fish always show a count; plants only when there's more than one
+    const badge = kind === 'fish' || qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : '';
+    return `
+      <div class="aq-stock-row">
+        <div class="aq-stock-name">${aqEsc(s.name)}</div>
+        ${badge}
+      </div>`;
+  }).join('') + (editing ? removed.map((r, n) => `
+      <div class="aq-stock-row aq-stock-removed">
+        <div class="aq-stock-name">${aqEsc(r.item.name)}</div>
+        <button class="aq-undo-btn" onclick="aqStockUndoRemove('${kind}', ${n})">Undo</button>
+      </div>`).join('') : '');
   return `
     <div class="add-card">
       <div class="aq-card-hdr">
         <div class="add-card-title">${title}</div>
-        <span class="aq-link" onclick="aqOpenStockSheet('${kind}')">+ Add</span>
+        <div class="aq-card-actions">
+          ${kind === 'fish' ? `<button class="aq-icon-btn" onclick="aqOpenGuide()" aria-label="Fish guide">📖</button>` : ''}
+          <button class="aq-icon-btn" onclick="aqOpenStockSheet('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
+          ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
+        </div>
       </div>
       ${rows || `<div class="dash-empty">${emptyText}</div>`}
     </div>`;
@@ -383,8 +418,50 @@ function _aqIdealCardHtml(tank) {
     <div class="add-card">
       <div class="add-card-title">🎯 Ideal ranges</div>
       <div class="aq-hint" style="margin-top:0">Drag to set the healthy range for this tank. These drive the 💧 health drop, the test results and the chart.</div>
+      ${_aqSuggestHtml(tank)}
       ${rows}
     </div>`;
+}
+
+/** "Suggested for your fish" — from the species guide (aquariumSpecies.js). */
+function _aqSuggestHtml(tank) {
+  if (!(tank.fish || []).length) return '';
+  const s = aqSuggestRanges(tank);
+  const fmt = (p, r) => `${p.label} ${r[0]}–${r[1]}${p.unit ? ' ' + p.unit.replace('°dH', '°dH') : ''}`;
+  const suggested = AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]);
+  const applied = suggested.length && suggested.every(p => {
+    const cur = aqIdeal(tank, p.id); return cur && cur[0] === s.ranges[p.id][0] && cur[1] === s.ranges[p.id][1];
+  });
+  const who = s.matched.map(m => `${aqEsc(m.sp[0])}${Number(m.qty) > 1 ? ' ×' + aqEsc(m.qty) : ''}`).join(', ');
+  return `
+    <div class="aq-suggest">
+      <div class="aq-suggest-title">💡 Suggested for your fish</div>
+      ${s.matched.length ? `<div class="aq-suggest-who">${who}</div>` : ''}
+      ${suggested.length ? `<div class="aq-suggest-vals">${suggested.map(p => fmt(p, s.ranges[p.id])).join(' · ')}</div>` : ''}
+      ${s.conflicts.map(c => `<div class="aq-suggest-warn">⚠️ No shared ${c.param.label} range: ${aqEsc(c.low.sp[0])} (up to ${c.low.sp[c.param.idx][1]}${c.param.unit ? ' ' + c.param.unit : ''}) vs ${aqEsc(c.high.sp[0])} (from ${c.high.sp[c.param.idx][0]}${c.param.unit ? ' ' + c.param.unit : ''})</div>`).join('')}
+      ${s.unknown.length ? `<div class="aq-suggest-unknown">Not in the guide: ${s.unknown.map(aqEsc).join(', ')}</div>` : ''}
+      ${!s.matched.length ? '<div class="aq-suggest-unknown">None of these fish are in the guide yet — pick names from the suggestions when adding fish.</div>' : ''}
+      ${suggested.length ? (applied
+        ? '<div class="aq-suggest-done">✓ Applied</div>'
+        : `<button class="aq-suggest-btn" onclick="aqApplySuggested('${tank.id}')">Apply</button>`) : ''}
+      <div class="aq-suggest-note">A general guide — check your own fish's needs.</div>
+    </div>`;
+}
+
+async function aqApplySuggested(tankId) {
+  const tank = aqTankById(tankId); if (!tank) return;
+  const s = aqSuggestRanges(tank);
+  const prev = {}, upd = {};
+  AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]).forEach(p => {
+    const param = AQ_PARAMS.find(x => x.id === p.id);
+    const [lo, hi] = s.ranges[p.id];
+    prev[`ideal.${p.id}`] = aqIdeal(tank, p.id) || firebase.firestore.FieldValue.delete();
+    // Keep within the slider's scale (e.g. goldfish down to 10°C → 15°C)
+    upd[`ideal.${p.id}`] = [Math.max(param.scale[0], Math.min(lo, param.scale[1])), Math.min(param.scale[1], Math.max(hi, param.scale[0]))];
+  });
+  if (!Object.keys(upd).length) return;
+  await aqUpdateTank(tankId, upd);
+  showToast('🎯 Suggested ranges applied', { label: 'Undo', onClick: () => aqUpdateTank(tankId, prev) });
 }
 
 /** Live update while dragging (keeps min ≤ max, updates the label and track fill). */
@@ -467,7 +544,19 @@ function aqSubmitTankForm() {
 function aqOpenStockSheet(kind) {
   _aqStockKind = kind;
   _aqOpenSheet('aquarium-stock', kind === 'fish' ? 'Add Fish' : 'Add Plant');
-  document.getElementById('aq-s-name').placeholder = kind === 'fish' ? 'Species (e.g. Neon tetra)' : 'Plant (e.g. Java fern)';
+  const input = document.getElementById('aq-s-name');
+  input.placeholder = kind === 'fish' ? 'Species (e.g. Neon tetra)' : 'Plant (e.g. Java fern)';
+  // Fish: suggest species from the guide as you type (keeps names matchable)
+  if (kind === 'fish') {
+    let dl = document.getElementById('aq-species-list');
+    if (!dl) {
+      dl = document.createElement('datalist'); dl.id = 'aq-species-list';
+      dl.innerHTML = AQ_SPECIES.map(sp => `<option value="${aqEsc(sp[0])}">`).join('');
+      document.body.appendChild(dl);
+    }
+    input.setAttribute('list', 'aq-species-list');
+  } else input.removeAttribute('list');
+  setTimeout(() => input.focus(), 250);
 }
 
 function aqSubmitStockForm() {
@@ -476,23 +565,108 @@ function aqSubmitStockForm() {
   const qty = Math.max(1, parseInt(document.getElementById('aq-s-qty').value, 10) || 1);
   if (!tank || !name) { showToast('Add a name first'); return; }
   closeBottomSheet();
-  aqSetLivestock(tank.id, _aqStockKind, [...(tank[_aqStockKind] || []), { name, qty }]);
+  // Adding something that's already listed just adds to its count
+  const list = [...(tank[_aqStockKind] || [])];
+  const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase());
+  if (i >= 0) list[i] = { ...list[i], qty: (Number(list[i].qty) || 1) + qty };
+  else list.push({ name, qty });
+  aqSetLivestock(tank.id, _aqStockKind, list);
+  if (i >= 0) showToast(`${list[i].name}: now ${list[i].qty}`);
 }
 
 function aqStockQty(kind, idx, delta) {
   const tank = aqTankById(_aqOpenTankId);
   const list = [...(tank[kind] || [])];
   if (!list[idx]) return;
-  list[idx] = { ...list[idx], qty: Math.max(1, (Number(list[idx].qty) || 1) + delta) };
+  const qty = (Number(list[idx].qty) || 1) + delta;
+  if (qty < 1) {
+    // Down past 1 removes it — kept in the card with Undo until Done
+    _aqStockRemoved[kind].push({ item: { ...list[idx], qty: 1 }, index: idx });
+    list.splice(idx, 1);
+  } else {
+    list[idx] = { ...list[idx], qty };
+  }
   aqSetLivestock(tank.id, kind, list);
 }
 
-function aqStockRemove(kind, idx) {
+function aqStockUndoRemove(kind, n) {
   const tank = aqTankById(_aqOpenTankId);
-  const prev = tank[kind] || [];
-  if (!prev[idx]) return;
-  aqSetLivestock(tank.id, kind, prev.filter((_, i) => i !== idx))
-    .then(() => showToast(`${prev[idx].name} removed`, { label: 'Undo', onClick: () => aqSetLivestock(tank.id, kind, prev) }));
+  const r = _aqStockRemoved[kind][n];
+  if (!tank || !r) return;
+  _aqStockRemoved[kind].splice(n, 1);
+  const list = [...(tank[kind] || [])];
+  const same = list.findIndex(s => String(s.name).trim().toLowerCase() === String(r.item.name).trim().toLowerCase());
+  if (same >= 0) list[same] = { ...list[same], qty: (Number(list[same].qty) || 1) + r.item.qty };
+  else list.splice(Math.min(r.index, list.length), 0, r.item);
+  aqSetLivestock(tank.id, kind, list);
+}
+
+// ── Fish guide (browse the species guide, tap to add) ────────────
+let _aqGuideFits = false;
+
+function aqOpenGuide() {
+  _aqGuideFits = false;
+  _aqOpenSheet('aquarium-guide', '📖 Fish guide');
+  aqRenderGuide();
+}
+
+/** Does a species' preferred water overlap the tank's ideal ranges (where set)? */
+function _aqSpeciesFits(tank, sp) {
+  return AQ_SUGGEST_PARAMS.every(p => {
+    const r = aqIdeal(tank, p.id);
+    return !r || (sp[p.idx][0] <= r[1] && sp[p.idx][1] >= r[0]);
+  });
+}
+
+function aqToggleGuideFits() { _aqGuideFits = !_aqGuideFits; aqRenderGuide(); }
+
+function aqRenderGuide() {
+  const el = document.getElementById('aq-guide-list');
+  if (!el) return;
+  const tank = aqTankById(_aqOpenTankId);
+  const q = (document.getElementById('aq-guide-q').value || '').trim().toLowerCase();
+  const hasRanges = tank && AQ_SUGGEST_PARAMS.some(p => aqIdeal(tank, p.id));
+  const chip = document.getElementById('aq-guide-fits');
+  chip.classList.toggle('active', _aqGuideFits && hasRanges);
+  chip.disabled = !hasRanges;
+  chip.title = hasRanges ? '' : 'Set ideal ranges on the Water tab first';
+  const inTank = {};
+  ((tank && tank.fish) || []).forEach(f => { const sp = aqMatchSpecies(f.name); if (sp) inTank[sp[0]] = (inTank[sp[0]] || 0) + (Number(f.qty) || 0); });
+
+  const list = AQ_SPECIES.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(sp =>
+    (!q || [sp[0], ...sp[1]].some(n => n.toLowerCase().includes(q))) &&
+    (!_aqGuideFits || !hasRanges || _aqSpeciesFits(tank, sp)));
+  const u = (p) => p.unit === '°C' ? '°C' : '';
+  el.innerHTML = list.length ? list.map(sp => {
+    const i = AQ_SPECIES.indexOf(sp);
+    return `
+      <div class="aq-guide-row" onclick="aqGuideAdd(${i})">
+        <div class="aq-guide-main">
+          <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]} in tank</span>` : ''}</div>
+          <div class="aq-guide-vals">${AQ_SUGGEST_PARAMS.map(p => `${p.id === 'temp' ? '' : p.label + ' '}${sp[p.idx][0]}–${sp[p.idx][1]}${u(p)}`).join(' · ')}</div>
+        </div>
+        <span class="aq-guide-add" aria-hidden="true">＋</span>
+      </div>`;
+  }).join('') : `<div class="dash-empty" style="padding:14px 2px">${_aqGuideFits ? 'Nothing in the guide fits this tank\'s ranges' : 'No matches'}</div>`;
+}
+
+async function aqGuideAdd(i) {
+  const sp = AQ_SPECIES[i];
+  const tank = aqTankById(_aqOpenTankId);
+  if (!sp || !tank) return;
+  const input = document.getElementById('app-dialog-input');
+  if (input) input.inputMode = 'numeric';
+  const val = await appPrompt(`How many ${sp[0]}?`, { title: `Add ${sp[0]}`, defaultValue: '1', confirmLabel: 'Add' });
+  if (input) input.inputMode = '';
+  if (val === null) return;
+  const qty = Math.max(1, parseInt(val, 10) || 1);
+  const list = [...(tank.fish || [])];
+  const j = list.findIndex(f => aqMatchSpecies(f.name) === sp || String(f.name).trim().toLowerCase() === sp[0].toLowerCase());
+  if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
+  else list.push({ name: sp[0], qty });
+  await aqSetLivestock(tank.id, 'fish', list);
+  showToast(`🐟 ${qty} ${sp[0]} added`);
+  aqRenderGuide();
 }
 
 function aqOpenWaterChangeSheet() {
@@ -654,7 +828,9 @@ aqOnUpdate(() => {
 Object.assign(window, {
   aqInit, aqOpenTank, aqCloseTank, aqSetTab,
   aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
-  aqOpenStockSheet, aqSubmitStockForm, aqStockQty, aqStockRemove,
+  aqToggleStockEdit, aqApplySuggested, aqStockUndoRemove,
+  aqOpenGuide, aqToggleGuideFits, aqRenderGuide, aqGuideAdd,
+  aqOpenStockSheet, aqSubmitStockForm, aqStockQty,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
