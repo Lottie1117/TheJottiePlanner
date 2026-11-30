@@ -70,7 +70,7 @@
 
 /* Gift rows */
 .xm-gift {
-  display: flex; align-items: center; gap: 11px; cursor: pointer;
+  display: flex; align-items: center; gap: 11px;
   padding: 10px 0; border-bottom: 1px solid var(--border);
 }
 .xm-gift:last-child { border-bottom: none; }
@@ -87,10 +87,16 @@
 }
 .xm-gift.bought .xm-gift-title { color: var(--muted); }
 .xm-gift-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
-.xm-open {
-  display: inline-block; margin-left: 2px; padding: 0 6px; border-radius: 6px;
-  background: var(--primary-light); color: var(--primary); font-weight: 800; text-decoration: none;
+.xm-link { color: inherit; text-decoration: none; cursor: pointer; display: block; flex-shrink: 0; }
+.xm-gift-title .xm-link { display: inline; }
+.xm-ext { color: var(--primary); font-weight: 800; font-size: 12px; }
+.xm-edit-btn {
+  width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
+  font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center;
 }
+.xm-edit-btn { transform: scaleX(-1); } /* pencil points the other way */
+.xm-edit-btn:active { color: var(--primary); border-color: var(--primary); }
 .xm-wrap-chip {
   margin-top: 6px; border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
   border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
@@ -115,6 +121,7 @@
 
 /* Dark mode tweaks */
 html.dark .xm-thumb { background: #fff; }
+html.dark .xm-thumb-empty { background: var(--primary-light); }
 html.dark .xm-wrap-chip.on { background: #3A1E26; border-color: #6B2E3C; color: #FF9EB0; }
 html.dark .xm-person-meta .near { color: #FFB74D; }
 html.dark .xm-person-meta .over { color: #FF8A80; }
