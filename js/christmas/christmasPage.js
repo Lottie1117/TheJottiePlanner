@@ -9,7 +9,6 @@
  */
 
 const XM_LINK_PREVIEW_URL = 'https://europe-west2-jottieplans.cloudfunctions.net/linkPreview';
-const XM_BUYERS = ['Lottie', 'Jonny', 'Both'];
 
 let _xmYear = null;
 let _xmFilter = 'all';            // 'all' | 'todo' | 'sorted'
@@ -216,7 +215,6 @@ function _xmGiftRow(r, g) {
   if (g.site) meta.push(xmEsc(g.site));
   if (isBought) meta.push(`Paid ${xmMoney(xmGiftCost(g))}`);
   else if (g.price != null) meta.push(xmMoney(g.price));
-  if (g.buyer) meta.push(`👤 ${xmEsc(g.buyer)}`);
   const link = g.url ? `<a class="xm-open" href="${xmEsc(g.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="Open link">↗</a>` : '';
   const wrap = isBought
     ? `<button class="xm-wrap-chip${g.status === 'wrapped' ? ' on' : ''}" onclick="event.stopPropagation(); xmToggleWrapped('${r.id}','${g.id}')">🎀 ${g.status === 'wrapped' ? 'Wrapped' : 'Wrap'}</button>`
@@ -249,7 +247,7 @@ async function xmToggleBought(rid, gid) {
   if (input) input.inputMode = '';
   if (val === null) return;
   const paid = xmParseMoney(val);
-  await xmUpdateGift(rid, gid, { status: 'bought', paid: paid ?? 0, buyer: g.buyer || me || '' });
+  await xmUpdateGift(rid, gid, { status: 'bought', paid: paid ?? 0 });
   showToast('🛍 Marked as bought');
 }
 
@@ -342,7 +340,6 @@ function xmOpenGiftSheet(recipientId, giftId, prefill) {
   document.getElementById('xm-g-price').value = src.price != null ? src.price : '';
   _xmFormPreview = { image: src.image || '', site: src.site || (src.url ? xmSiteFromUrl(src.url) : '') };
   _xmRenderFormPreview();
-  _xmSetBuyer(g ? g.buyer || '' : '');
 
   const bought = g && xmIsBought(g);
   document.getElementById('xm-g-paid-row').style.display = bought ? '' : 'none';
@@ -352,15 +349,6 @@ function xmOpenGiftSheet(recipientId, giftId, prefill) {
 
   if (!g && src.url) xmFetchPreview(true);
   else if (!g && !src.url) setTimeout(() => document.getElementById('xm-g-url').focus(), 250);
-}
-
-function _xmSetBuyer(b) {
-  document.querySelectorAll('#xm-g-buyer [data-buyer]').forEach(el => el.classList.toggle('active', el.dataset.buyer === b));
-  document.getElementById('xm-g-buyer').dataset.value = b;
-}
-function xmPickBuyer(b) {
-  const cur = document.getElementById('xm-g-buyer').dataset.value;
-  _xmSetBuyer(cur === b ? '' : b);
 }
 
 function _xmRenderFormPreview() {
@@ -415,12 +403,11 @@ async function xmSubmitGiftForm() {
   const url = document.getElementById('xm-g-url').value.trim();
   const title = document.getElementById('xm-g-title').value.trim();
   const price = xmParseMoney(document.getElementById('xm-g-price').value);
-  const buyer = document.getElementById('xm-g-buyer').dataset.value || '';
   if (!title && !url) { showToast('Add a link or a title'); return; }
   const p = _xmFormPreview || {};
   const data = {
     title: title || xmTitleFromUrl(url) || xmSiteFromUrl(url), url: /^https?:\/\//i.test(url) ? url : '',
-    image: p.image || '', site: url ? (p.site || xmSiteFromUrl(url)) : '', price, buyer,
+    image: p.image || '', site: url ? (p.site || xmSiteFromUrl(url)) : '', price,
   };
   closeBottomSheet();
   try {
@@ -478,6 +465,6 @@ Object.assign(window, {
   xmToggleBought, xmToggleWrapped,
   xmOpenPersonMenu, xmClosePersonMenu, xmMenuEdit, xmMenuToggleDone, xmMenuDelete,
   xmOpenPersonSheet, xmSubmitPersonForm,
-  xmOpenGiftSheet, xmPickBuyer, xmFetchPreview, xmOnUrlInput, xmSubmitGiftForm, xmDeleteGiftFromSheet,
+  xmOpenGiftSheet, xmFetchPreview, xmOnUrlInput, xmSubmitGiftForm, xmDeleteGiftFromSheet,
   xmFabAction, xmHandleShareTarget, xmDaysToChristmas,
 });

@@ -11,7 +11,7 @@
  *     done (true|false|null),                 ← manual override of "sorted"
  *     createdAt,
  *     gifts: { [giftId]: { title, url, image, site, price, status: 'idea'|'bought'|'wrapped',
- *                          paid, buyer: ''|'Lottie'|'Jonny'|'Both', createdBy, createdAt } }
+ *                          paid, createdBy, createdAt } }
  *   }
  *
  * Two listeners: everything shared (private == false) + my own private people.
@@ -120,7 +120,7 @@ function xmAddGift(recipientId, gift) {
   return _xmRef(recipientId).update({
     [`gifts.${id}`]: {
       title: gift.title || '', url: gift.url || '', image: gift.image || '', site: gift.site || '',
-      price: gift.price ?? null, status: 'idea', paid: null, buyer: gift.buyer || '',
+      price: gift.price ?? null, status: 'idea', paid: null,
       createdBy: me || null, createdAt: Date.now(),
     },
   }).then(() => id);

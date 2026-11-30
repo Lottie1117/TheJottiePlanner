@@ -103,12 +103,6 @@
 #xm-g-preview .xm-thumb { width: 46px; height: 46px; }
 .xm-g-status { font-size: 12px; color: var(--muted); margin: -4px 0 8px; min-height: 0; }
 .xm-g-status:empty { display: none; }
-.xm-buyer-row { display: flex; gap: 6px; margin-bottom: 12px; }
-.xm-buyer-row button {
-  flex: 1; padding: 9px 4px; border-radius: 10px; border: 1.5px solid var(--border);
-  background: var(--bg); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
-}
-.xm-buyer-row button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 .xm-check-row { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 14px; cursor: pointer; font-size: 14px; }
 .xm-check-row input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex-shrink: 0; }
 .xm-check-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
