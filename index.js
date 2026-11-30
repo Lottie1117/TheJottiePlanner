@@ -1554,7 +1554,9 @@ async function taskMenuDelete() {
 // One Firestore doc holds the whole day's state. Whoever's app first
 // notices the date has rolled over overwrites it with a fresh default —
 // none of this needs to be kept long-term.
-const LUNA_ROUTINE_DEFS = [
+// Starting routine — used until you edit it in the app (then it's stored in
+// Firestore at luna-routine/config and shared between both phones).
+const LUNA_ROUTINE_DEFAULTS = [
   { id: 'walk1',  icon: '🦮', title: 'Morning walk',              time: '08:00', sub: 'Quick one round the block' },
   { id: 'bfast',  icon: '🍳', title: 'Breakfast + YuMove vitamin', time: '08:30', sub: 'Joint vitamin tucked in her bowl' },
   { id: 'chew1',  icon: '🥨', title: 'Twisty chew',                time: '13:00', sub: 'Lunchtime treat' },
@@ -1563,6 +1565,7 @@ const LUNA_ROUTINE_DEFS = [
   { id: 'chew2',  icon: '🦷', title: 'Chompy chew',                time: '19:00', sub: 'Evening dental chew' },
   { id: 'wee',    icon: '🌙', title: 'Night-time wee',              time: '22:30', sub: 'Last garden trip before bed' },
 ];
+let LUNA_ROUTINE_DEFS = LUNA_ROUTINE_DEFAULTS.slice();
 const LUNA_MAX_TREATS = 14;
 
 let _lunaRoutine = null; // { dateKey, items: { [id]: {done, by, at} }, treats }
@@ -1598,8 +1601,18 @@ function lunaFmtLoggedTime(ts) {
   return h + ':' + String(m).padStart(2, '0') + ap;
 }
 
+function _lunaSortDefs(list) {
+  return list.slice().sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+}
+
 function listenLunaRoutine() {
   if (!db) return;
+  // Editable routine steps (falls back to the built-in defaults)
+  db.collection('luna-routine').doc('config').onSnapshot(snap => {
+    const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : null;
+    LUNA_ROUTINE_DEFS = _lunaSortDefs(items || LUNA_ROUTINE_DEFAULTS);
+    if (_lunaRoutine) { renderLunaRoutine(); renderToday(); }
+  });
   db.collection('luna-routine').doc('current').onSnapshot(snap => {
     const today = lunaDateKey();
     if (!snap.exists || snap.data().dateKey !== today) {
@@ -1717,8 +1730,11 @@ function renderLunaRoutine() {
   document.getElementById('luna-hero-headline').textContent = headline;
   document.getElementById('luna-hero-sub').textContent = sub;
 
+  const editBtn = document.getElementById('luna-routine-edit');
+  if (editBtn) editBtn.textContent = _lunaEditing ? 'Done' : 'Edit';
+  timelineEl.classList.toggle('editing', _lunaEditing);
   timelineEl.innerHTML = items.map((it, idx) => `
-    <div class="luna-tl-row" onclick="lunaToggleItem('${it.id}')">
+    <div class="luna-tl-row" onclick="${_lunaEditing ? `lunaOpenStepEditor('${it.id}')` : `lunaToggleItem('${it.id}')`}">
       <div class="luna-tl-time">${lunaFmtSchedTime(it.time)}</div>
       <div class="luna-tl-icon-col">
         <div class="luna-tl-line" style="top:${idx === 0 ? '25px' : '0'};bottom:${idx === total - 1 ? 'calc(100% - 25px)' : '0'}"></div>
@@ -1732,14 +1748,69 @@ function renderLunaRoutine() {
           <div class="luna-tl-title${it.done ? ' done' : ''}">${esc(it.title)}</div>
           ${it.sub ? `<div class="luna-tl-sub">${esc(it.sub)}</div>` : ''}
         </div>
-        <div class="luna-tl-check${it.done ? ' done' : ''}">✓</div>
+        ${_lunaEditing ? '<div class="luna-tl-edit">✎</div>' : `<div class="luna-tl-check${it.done ? ' done' : ''}">✓</div>`}
       </div>
-    </div>`).join('');
+    </div>`).join('') + (_lunaEditing
+      ? '<button class="luna-add-step" onclick="lunaOpenStepEditor()">+ Add a step</button>'
+      : (total ? '' : '<div class="dash-empty">No routine steps yet — tap Edit to add some</div>'));
 
   const treats = _lunaRoutine.treats || 0;
   document.getElementById('luna-biscuits-count').textContent = treats;
   document.getElementById('luna-biscuits-dots').innerHTML =
     Array.from({ length: treats }).map(() => '<span class="luna-biscuit-dot">🦴</span>').join('');
+}
+
+// ── Editing the routine ─────────────────────────────────────────────
+let _lunaEditing = false;
+let _lunaEditingId = null;
+
+function lunaToggleEditRoutine() {
+  _lunaEditing = !_lunaEditing;
+  renderLunaRoutine();
+}
+
+function lunaOpenStepEditor(id) {
+  _lunaEditingId = id || null;
+  openBottomSheet('luna-step');
+  const step = id && LUNA_ROUTINE_DEFS.find(d => d.id === id);
+  document.getElementById('bs-title').textContent = step ? 'Edit step' : 'Add a step';
+  document.getElementById('ls-icon').value  = step ? step.icon : '🐾';
+  document.getElementById('ls-title').value = step ? step.title : '';
+  document.getElementById('ls-time').value  = step ? step.time : '';
+  document.getElementById('ls-sub').value   = step ? (step.sub || '') : '';
+  document.getElementById('ls-delete').style.display = step ? '' : 'none';
+  if (!step) setTimeout(() => document.getElementById('ls-title').focus(), 250);
+}
+
+function _lunaSaveDefs(list) {
+  return db.collection('luna-routine').doc('config').set({
+    items: _lunaSortDefs(list).map(({ id, icon, title, time, sub }) => ({ id, icon, title, time, sub: sub || '' })),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    updatedBy: me || null,
+  });
+}
+
+async function lunaSaveStep() {
+  const icon  = document.getElementById('ls-icon').value.trim() || '🐾';
+  const title = document.getElementById('ls-title').value.trim();
+  const time  = document.getElementById('ls-time').value;
+  const sub   = document.getElementById('ls-sub').value.trim();
+  if (!title || !time) { showToast('Add a name and a time'); return; }
+  const list = LUNA_ROUTINE_DEFS.slice();
+  const i = list.findIndex(d => d.id === _lunaEditingId);
+  const step = { id: i >= 0 ? list[i].id : 's' + Date.now().toString(36), icon, title, time, sub };
+  if (i >= 0) list[i] = step; else list.push(step);
+  closeBottomSheet();
+  try { await _lunaSaveDefs(list); } catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
+}
+
+async function lunaDeleteStep() {
+  const step = LUNA_ROUTINE_DEFS.find(d => d.id === _lunaEditingId);
+  if (!step) return;
+  if (!(await appConfirm(`Remove "${step.title}" from the routine?`))) return;
+  closeBottomSheet();
+  try { await _lunaSaveDefs(LUNA_ROUTINE_DEFS.filter(d => d.id !== step.id)); }
+  catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
 }
 
 // ── Luna memories (glimmers tagged #Luna) ──────────────────────────

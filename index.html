@@ -675,7 +675,10 @@
   <!-- Routine label -->
   <div class="luna-section-row">
     <span class="luna-section-eyebrow">Luna's routine</span>
-    <span class="luna-section-chip" id="luna-routine-chip">0/0 done</span>
+    <span class="luna-section-tools">
+      <span class="luna-section-chip" id="luna-routine-chip">0/0 done</span>
+      <span class="aq-link" id="luna-routine-edit" onclick="lunaToggleEditRoutine()">Edit</span>
+    </span>
   </div>
 
   <!-- Timeline -->
@@ -938,6 +941,17 @@
   <input type="text" id="glimmer-tag-input" placeholder="Add custom tag and press Enter" onkeydown="handleTagInputKeydown(event,'glimmer')">
   <div class="tag-chip-list" id="glimmer-tag-chips"></div>
   <button class="btn-primary" id="glimmer-save-btn" onclick="saveGlimmer()">✨ Save Glimmer</button>
+</template>
+
+<template id="bs-tpl-luna-step">
+  <div class="row">
+    <input type="text" id="ls-icon" maxlength="4" aria-label="Emoji" style="flex:0 0 64px;text-align:center;font-size:20px">
+    <input type="text" id="ls-title" placeholder="Step (e.g. Evening walk)">
+  </div>
+  <input type="time" id="ls-time" aria-label="Time">
+  <input type="text" id="ls-sub" placeholder="Note (optional)">
+  <button class="btn-primary" onclick="lunaSaveStep()">Save</button>
+  <button class="aq-btn-ghost" id="ls-delete" onclick="lunaDeleteStep()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Remove step</button>
 </template>
 
 <template id="bs-tpl-luna">
