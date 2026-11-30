@@ -31,6 +31,8 @@ function aqListenTanks() {
     AQ_STATE.tanks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     AQ_STATE.loaded = true;
     _aqNotify();
+    // Tanks from before lastParams existed: fill it in once from their log
+    AQ_STATE.tanks.filter(t => t.lastParams === undefined).forEach(t => _aqRecalcLastParams(t.id));
   }, e => console.warn('aqListenTanks:', e));
 }
 
@@ -137,6 +139,9 @@ function _aqCompleteLinked(tankId, link, at) {
 }
 
 // ── Feeding (resets daily via dateKey) ───────────────────────────
+/** Feeds per day from the tank's schedule (1 or 2; once a day if not set). */
+function aqFeedTarget(tank) { return tank && tank.feedPerDay === 2 ? 2 : 1; }
+
 function aqFeedsToday(tank) {
   const f = tank && tank.feeds;
   return f && f.dateKey === lunaDateKey() ? f : { dateKey: lunaDateKey(), count: 0, lastAt: null, lastBy: null };
@@ -161,18 +166,108 @@ function aqListenLog(tankId, kind, onData) {
 }
 
 async function aqAddWaterChange(tankId, { at, percent, litres, notes }) {
-  await _aqRef(tankId).collection('waterChanges').add({ at, percent, litres, notes: notes || '', by: me || null });
+  const ref = await _aqRef(tankId).collection('waterChanges').add({ at, percent, litres, notes: notes || '', by: me || null });
   const tank = aqTankById(tankId);
   const last = tank && tank.lastWaterChange;
   if (!last || !last.at || last.at.toMillis() <= at.toMillis()) {
     await aqUpdateTank(tankId, { lastWaterChange: { at, percent, litres, by: me || null } });
   }
   _aqCompleteLinked(tankId, 'waterChange', at);
+  return ref.id;
+}
+
+/** One-tap water change from the dashboard; resolves with an undo(). */
+async function aqQuickWaterChange(tankId, percent) {
+  const tank = aqTankById(tankId);
+  const litres = Math.round(aqVolumeLitres(tank) * percent / 10) / 10;
+  const linked = aqTaskList(tank).filter(t => t.link === 'waterChange').map(t => ({ id: t.id, lastDone: t.lastDone || null, lastDoneBy: t.lastDoneBy || null }));
+  const id = await aqAddWaterChange(tankId, { at: _aqNow(), percent, litres, notes: '' });
+  return async () => {
+    await aqDeleteLogEntry(tankId, 'waterChanges', id);
+    await Promise.all(linked.map(t => aqSetTaskField(tankId, t.id, { lastDone: t.lastDone, lastDoneBy: t.lastDoneBy })));
+  };
 }
 
 async function aqAddParams(tankId, reading) {
   await _aqRef(tankId).collection('params').add({ ...reading, by: me || null });
+  const tank = aqTankById(tankId);
+  const last = tank && tank.lastParams;
+  if (!last || !last.at || last.at.toMillis() <= reading.at.toMillis()) {
+    await aqUpdateTank(tankId, { lastParams: _aqParamsSummary(reading) });
+  }
   _aqCompleteLinked(tankId, 'params', reading.at);
+}
+
+function _aqParamsSummary(r) {
+  const out = { at: r.at };
+  AQ_PARAMS.forEach(p => { if (r[p.id] != null && r[p.id] !== '') out[p.id] = r[p.id]; });
+  return out;
+}
+
+/** Keeps the denormalised tank.lastParams (used by the dashboard health drop) in sync. */
+async function _aqRecalcLastParams(tankId) {
+  try {
+    const snap = await _aqRef(tankId).collection('params').orderBy('at', 'desc').limit(1).get();
+    await aqUpdateTank(tankId, { lastParams: snap.empty ? null : _aqParamsSummary(snap.docs[0].data()) });
+  } catch (e) { console.warn('lastParams:', e); }
+}
+
+// ── Cleaning (every scheduled task that isn't the water change or test) ──
+function aqIsCleaningTask(t) { return t.link !== 'waterChange' && t.link !== 'params'; }
+
+function aqDueCleaningTasks(tank) {
+  return aqTaskList(tank).filter(t => aqIsCleaningTask(t) && aqTaskStatus(t).state === 'due');
+}
+
+/** Ticks off every due cleaning task; resolves with an undo(). */
+async function aqCompleteCleaning(tankId) {
+  const due = aqDueCleaningTasks(aqTankById(tankId));
+  const before = due.map(t => ({ id: t.id, lastDone: t.lastDone || null, lastDoneBy: t.lastDoneBy || null }));
+  const update = {};
+  due.forEach(t => { update[`tasks.${t.id}.lastDone`] = _aqNow(); update[`tasks.${t.id}.lastDoneBy`] = me || null; });
+  if (due.length) await aqUpdateTank(tankId, update);
+  return {
+    labels: due.map(t => t.label),
+    undo: () => {
+      const back = {};
+      before.forEach(t => { back[`tasks.${t.id}.lastDone`] = t.lastDone; back[`tasks.${t.id}.lastDoneBy`] = t.lastDoneBy; });
+      return before.length ? aqUpdateTank(tankId, back) : Promise.resolve();
+    },
+  };
+}
+
+// ── Water test + health ──────────────────────────────────────────
+/** When the water was last tested (latest reading or the linked task), or null. */
+function aqLastTestAt(tank) {
+  const a = tank && tank.lastParams && tank.lastParams.at ? tank.lastParams.at.toMillis() : 0;
+  const t = aqTaskList(tank).find(x => x.link === 'params');
+  const b = t && t.lastDone ? t.lastDone.toMillis() : 0;
+  return Math.max(a, b) || null;
+}
+
+function aqTestDue(tank) {
+  const last = aqLastTestAt(tank);
+  return !last || Date.now() - last >= AQ_TEST_EVERY_DAYS * 86400000;
+}
+
+/**
+ * Overall water health from the latest test vs the tank's ideal ranges:
+ *   { state: 'ok'|'warn'|'bad'|'unknown', label, out: [param labels] }
+ */
+function aqWaterHealth(tank) {
+  const lp = tank && tank.lastParams;
+  const hasRanges = tank && tank.ideal && Object.keys(tank.ideal).length;
+  if (!lp) return { state: 'unknown', label: 'No tests yet', out: [] };
+  if (aqTestDue(tank)) return { state: 'unknown', label: 'Test due', out: [] };
+  if (!hasRanges) return { state: 'unknown', label: 'Set ideal ranges', out: [] };
+  let worst = null; const out = [];
+  AQ_PARAMS.forEach(p => {
+    const s = aqParamStatus(tank, p, lp[p.id]);
+    if (s === 'warn' || s === 'bad') out.push(p.label);
+    if (s === 'bad' || (s === 'warn' && worst !== 'bad') || (s === 'ok' && !worst)) worst = s;
+  });
+  if (!worst) return { state: 'unknown', label: 'Nothing tracked yet', out };
+  return { state: worst, label: worst === 'ok' ? 'All in range' : out.join(', ') + ' out of range', out };
 }
 
 /** Deletes a log entry; resolves with a restore() for the undo toast. */
@@ -180,8 +275,9 @@ async function aqDeleteLogEntry(tankId, kind, entryId) {
   const ref = _aqRef(tankId).collection(kind).doc(entryId);
   const data = (await ref.get()).data();
   await ref.delete();
-  if (kind === 'waterChanges') await _aqRecalcLastWaterChange(tankId);
-  return () => ref.set(data).then(() => kind === 'waterChanges' && _aqRecalcLastWaterChange(tankId));
+  const recalc = () => kind === 'waterChanges' ? _aqRecalcLastWaterChange(tankId) : _aqRecalcLastParams(tankId);
+  await recalc();
+  return () => ref.set(data).then(recalc);
 }
 
 /** Keeps the denormalised tank.lastWaterChange (used by the widget) in sync. */
@@ -207,6 +303,14 @@ window.aqDeleteTask = aqDeleteTask;
 window.aqTaskList = aqTaskList;
 window.aqTaskStatus = aqTaskStatus;
 window.aqFeedsToday = aqFeedsToday;
+window.aqFeedTarget = aqFeedTarget;
+window.aqQuickWaterChange = aqQuickWaterChange;
+window.aqIsCleaningTask = aqIsCleaningTask;
+window.aqDueCleaningTasks = aqDueCleaningTasks;
+window.aqCompleteCleaning = aqCompleteCleaning;
+window.aqLastTestAt = aqLastTestAt;
+window.aqTestDue = aqTestDue;
+window.aqWaterHealth = aqWaterHealth;
 window.aqLogFeed = aqLogFeed;
 window.aqUndoFeed = aqUndoFeed;
 window.aqListenLog = aqListenLog;

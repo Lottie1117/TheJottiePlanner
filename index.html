@@ -377,14 +377,9 @@
   </template>
 
 
-  <template id="widget-tpl-aquarium">
-    <div class="dash-card-sm">
-      <div class="dash-hdr">
-        <div class="dash-hdr-title">🐠 Aquarium</div>
-        <span class="dash-count dash-count-link" id="dash-aq-count" onclick="navTo('aquarium'); event.stopPropagation()">-</span>
-      </div>
-      <div id="dash-aq-body"><div class="dash-empty">Loading…</div></div>
-    </div>
+  <!-- One per tank (widget id aq-tank-<tankId>), filled by js/aquarium/aquariumWidget.js -->
+  <template id="widget-tpl-aq-tank">
+    <div class="aq-dash-holder"><div class="dash-card-sm"><div class="dash-empty">Loading…</div></div></div>
   </template>
   <template id="widget-tpl-christmas">
     <div class="dash-card-sm">

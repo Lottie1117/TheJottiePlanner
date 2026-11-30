@@ -91,7 +91,46 @@
 .aq-param-val { font-size: 16px; font-weight: 800; color: var(--aq-blue); }
 .aq-param-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
 .aq-param-lbl span { font-weight: 500; }
+.aq-param-val.aq-param-ok { color: #2E7D32; }
+.aq-param-val.aq-param-warn { color: #EF6C00; }
 .aq-param-val.aq-param-bad { color: #D32F2F; }
+
+/* Feeding schedule toggle */
+.aq-feed-sched { display: flex; gap: 4px; }
+.aq-feed-sched button {
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
+  border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.aq-feed-sched button.active { background: var(--aq-blue); border-color: var(--aq-blue); color: #fff; }
+
+/* Ideal ranges */
+.aq-ideal-row { padding: 10px 0 4px; border-bottom: 1px solid var(--border); }
+.aq-ideal-row:last-child { border-bottom: none; }
+.aq-ideal-row.off { padding-bottom: 10px; }
+.aq-ideal-head { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.aq-ideal-head span { color: var(--muted); font-size: 12px; }
+.aq-ideal-head .aq-ideal-val { margin-left: auto; color: var(--aq-blue); font-weight: 800; font-size: 13px; }
+.aq-ideal-row.off .aq-link-btn { margin-left: auto; }
+.aq-link-btn { border: none; background: none; color: var(--primary); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; padding: 4px 0; }
+.aq-dual { position: relative; height: 32px; margin: 2px 4px 0; }
+.aq-dual-track {
+  position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 99px;
+  background: linear-gradient(to right, var(--border) var(--lo), #4CAF50 var(--lo), #4CAF50 var(--hi), var(--border) var(--hi));
+}
+.aq-dual input[type=range] {
+  position: absolute; left: 0; width: 100%; top: 0; height: 32px; margin: 0;
+  background: none; pointer-events: none; -webkit-appearance: none; appearance: none; z-index: 2;
+}
+.aq-dual input[type=range]::-webkit-slider-runnable-track { background: none; height: 32px; }
+.aq-dual input[type=range]::-moz-range-track { background: none; }
+.aq-dual input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; pointer-events: auto; width: 24px; height: 24px; margin-top: 4px; border-radius: 50%;
+  background: #fff; border: 2px solid #4CAF50; box-shadow: 0 1px 4px rgba(0,0,0,0.25); cursor: grab;
+}
+.aq-dual input[type=range]::-moz-range-thumb {
+  pointer-events: auto; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; border: 2px solid #4CAF50; box-shadow: 0 1px 4px rgba(0,0,0,0.25); cursor: grab;
+}
 
 /* Readings chart */
 .aq-chart-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
@@ -122,9 +161,34 @@
 .aq-p-field span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 .aq-p-field em { font-style: normal; font-weight: 500; }
 
-/* ── Dashboard widget ──────────────────────────────── */
-.aq-dash-row { cursor: pointer; align-items: center; }
-.aq-dash-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-.aq-dash-row .dash-chip { cursor: pointer; }
-/* Half-width card: stack the feed chip under the tank name */
-.dash-widget-slot:not(.dash-slot-full) .aq-dash-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+/* ── Dashboard cards (one per tank) ───────────────── */
+.aq-dash-holder { height: 100%; }
+.aq-dash-holder > .dash-card-sm { height: 100%; }
+.aq-dash-card { cursor: pointer; }
+.aq-dash-card .dash-hdr { align-items: center; }
+.aq-dash-card .dash-hdr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-dash-card .luna-dash-step-circle { position: relative; background: var(--aq-blue-light); }
+.aq-dash-badge {
+  position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 99px; background: var(--aq-blue); color: #fff; font-size: 11px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; border: 2px solid var(--card);
+}
+.aq-dash-ask { font-size: 12px; font-weight: 700; color: var(--muted); margin: 2px 2px 4px; }
+.aq-wc-pct { font-size: 15px !important; font-weight: 800; color: var(--aq-blue); }
+.aq-wc-cancel { font-size: 16px !important; color: var(--muted); background: var(--bg) !important; }
+.aq-dash-done { color: var(--aq-blue); padding-top: 10px; }
+.aq-dash-next { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 3px; }
+
+/* Water health drop */
+.aq-health {
+  width: 34px; height: 34px; flex-shrink: 0; border: none; background: none; padding: 0; cursor: pointer;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+}
+.aq-health svg { width: 30px; height: 30px; }
+.aq-health .aq-drop { fill: var(--aq-health, #B0BEC5); transition: fill .3s; }
+.aq-health .aq-plus { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+.aq-health-ok      { --aq-health: #43A047; }
+.aq-health-warn    { --aq-health: #FB8C00; }
+.aq-health-bad     { --aq-health: #E53935; }
+.aq-health-unknown { --aq-health: #B0BEC5; }
+html.dark .aq-health-unknown { --aq-health: #5F6B78; }

@@ -5176,20 +5176,37 @@ let _dashWidgetSizes = null; // { widgetId: 'full' | 'half' }
 let _dashEditMode = false;
 let _dashDragSrc = null;
 
+// 'aquarium' in the defaults stands for one card per tank (aq-tank-<id>), which
+// come and go with the tanks themselves.
+function _dashExpand(list) {
+  const tanks = typeof aqDashWidgetIds === 'function' ? aqDashWidgetIds() : [];
+  return list.flatMap(id => id === 'aquarium' ? tanks.filter(t => !list.includes(t)) : [id]);
+}
+
 function dashGetOrder() {
   if (_dashWidgetOrder) return _dashWidgetOrder;
+  let base = [...DASH_DEFAULT_WIDGETS];
   try {
     const saved = localStorage.getItem(DASH_WIDGET_ORDER_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      const merged = [...parsed, ...DASH_DEFAULT_WIDGETS.filter(id => !parsed.includes(id))];
-      _dashWidgetOrder = merged;
-      return _dashWidgetOrder;
+      base = [...parsed, ...DASH_DEFAULT_WIDGETS.filter(id => !parsed.includes(id))];
     }
   } catch(e) {}
-  _dashWidgetOrder = [...DASH_DEFAULT_WIDGETS];
+  _dashWidgetOrder = _dashExpand(base);
   return _dashWidgetOrder;
 }
+
+/** Re-read the order (e.g. a tank was added) and rebuild — skipped while rearranging. */
+function dashRebuildGrid() {
+  if (_dashEditMode) return;
+  _dashWidgetOrder = null;
+  dashBuildGrid();
+  if (typeof renderToday === 'function') renderToday();
+}
+function dashIsEditing() { return _dashEditMode; }
+window.dashRebuildGrid = dashRebuildGrid;
+window.dashIsEditing = dashIsEditing;
 
 function dashSaveOrder() {
   localStorage.setItem(DASH_WIDGET_ORDER_KEY, JSON.stringify(_dashWidgetOrder));
@@ -5211,7 +5228,7 @@ function dashSaveSizes() {
 
 function dashGetWidgetSize(id) {
   if (DASH_ALWAYS_FULL.has(id)) return 'full';
-  return (dashGetSizes()[id] || 'half');
+  return (dashGetSizes()[id] || (id.startsWith('aq-tank-') ? 'full' : 'half'));
 }
 
 function dashSetWidgetSize(id, size) {
@@ -5239,7 +5256,9 @@ function dashBuildGrid() {
   grid.innerHTML = '';
   const order = dashGetOrder();
   order.forEach(id => {
-    const tpl = document.getElementById('widget-tpl-' + id);
+    const isTank = id.startsWith('aq-tank-');
+    if (isTank && typeof aqTankById === 'function' && !aqTankById(id.slice(8))) return; // tank deleted
+    const tpl = document.getElementById(isTank ? 'widget-tpl-aq-tank' : 'widget-tpl-' + id);
     if (!tpl) return;
     const slot = document.createElement('div');
     slot.className = 'dash-widget-slot';
