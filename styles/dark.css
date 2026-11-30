@@ -1,0 +1,48 @@
+/* ══════════════════════════════════════════════════════════════════
+   Dark mode — follows the phone's light/dark setting.
+   Most of the app is built on the colour tokens in styles.css (:root),
+   so redefining those does the bulk of the work; the rules below cover
+   the few places that hard-code white.
+   ══════════════════════════════════════════════════════════════════ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --primary: #A68BE0;
+    --primary-light: #2E2546;
+    --text: #ECE8F5;
+    --muted: #A39DB3;
+    --bg: #15121D;
+    --card: #211C2C;
+    --border: #352D47;
+    --shadow: 0 2px 14px rgba(0,0,0,0.35);
+    --aq-blue: #6FB6E8;
+    --aq-blue-light: #1C2E3D;
+  }
+
+  /* Surfaces that hard-code white */
+  .bottom-nav, .name-box, .name-btn, .gift-inline-edit, .dash-edit-done,
+  .fab-item, .hsh-note-check {
+    background: var(--card);
+    color: var(--text);
+  }
+  input, textarea, select { color: var(--text); }
+  input:focus, textarea:focus, select:focus,
+  #bs-body input[type=number]:focus { background: var(--card); }
+  .name-btn.primary-btn { background: var(--primary); color: #fff; }
+
+  .fab-wrap.open .fab-items { background: rgba(33,28,44,0.8); }
+  .mood-radial-btn { background: rgba(33,28,44,0.94); color: var(--text); }
+  .mood-radial-btn--selected { background: var(--primary-light); }
+  .hsh-caption-box { background: rgba(33,28,44,0.8); }
+
+  /* Neutral chip */
+  .chip-either { background: #2B2638; color: #C9C3D6; }
+
+  /* Pastel status chips/backgrounds: keep their colour but darken them */
+  .aq-chip-due { background: #3A1E22; color: #FF9A9A; }
+  .aq-feed-line.fed { color: #7FD48A; }
+  .aq-param-val { color: var(--aq-blue); }
+
+  /* Header gradient stays — just a touch deeper so it isn't glaring at night */
+  header { filter: brightness(0.88); }
+}
