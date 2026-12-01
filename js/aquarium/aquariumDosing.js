@@ -44,7 +44,15 @@ function aqListenProducts() {
 }
 
 function aqProductById(id) { return AQ_STATE.products.find(p => p.id === id) || null; }
-function aqConditioner() { return AQ_STATE.products.find(p => p.conditioner) || null; }
+/**
+ * A tank's water conditioner (tank.conditionerId; null = none chosen). Tanks that
+ * have never chosen fall back to a product marked as the conditioner before
+ * this became per tank.
+ */
+function aqConditioner(tank) {
+  if (tank && tank.conditionerId !== undefined) return tank.conditionerId ? aqProductById(tank.conditionerId) : null;
+  return AQ_STATE.products.find(p => p.conditioner) || null;
+}
 function aqProductType(p) { return AQ_PRODUCT_TYPES.find(t => t.id === (p && p.type)) || AQ_PRODUCT_TYPES[AQ_PRODUCT_TYPES.length - 1]; }
 function _aqUnit(id) { return AQ_DOSE_UNITS.find(u => u.id === id) || AQ_DOSE_UNITS[1]; }
 
@@ -82,13 +90,9 @@ function _aqLitresTxt(l) { return String(Math.round(l * 10) / 10); }
 async function aqSaveProduct(id, data) {
   const d = AQ_HOST.db();
   const col = d.collection('aquariumProducts');
-  const batch = d.batch();
   const ref = id ? col.doc(id) : col.doc();
-  if (id) batch.update(ref, data);
-  else batch.set(ref, { ...data, createdAt: AQ_HOST.now(), createdBy: AQ_HOST.me() });
-  // Only one conditioner at a time (it's the one suggested after water changes)
-  if (data.conditioner) AQ_STATE.products.filter(p => p.conditioner && p.id !== ref.id).forEach(p => batch.update(col.doc(p.id), { conditioner: false }));
-  await batch.commit();
+  if (id) await ref.update(data);
+  else await ref.set({ ...data, createdAt: AQ_HOST.now(), createdBy: AQ_HOST.me() });
   return ref.id;
 }
 
@@ -114,23 +118,25 @@ let _aqProductEditId = null;
 function aqOpenProductSheet(editId) {
   _aqProductEditId = editId || null;
   const p = editId && aqProductById(editId);
+  const tank = aqTankById(_aqOpenTankId), cond = aqConditioner(tank);
   _aqOpenSheet('aquarium-product', p ? 'Edit Product' : 'Add Product');
+  document.getElementById('aq-pr-cond-label').textContent = `💧 Water conditioner for ${tank ? tank.name : 'this tank'}`;
   document.getElementById('aq-pr-type').innerHTML = AQ_PRODUCT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
   document.getElementById('aq-pr-unit').innerHTML = AQ_DOSE_UNITS.map(u => `<option value="${u.id}">${u.many}</option>`).join('');
   document.getElementById('aq-pr-name').value = p ? p.name : '';
-  document.getElementById('aq-pr-type').value = p ? p.type : (aqConditioner() ? 'fertiliser' : 'conditioner');
+  document.getElementById('aq-pr-type').value = p ? p.type : (cond ? 'fertiliser' : 'conditioner');
   document.getElementById('aq-pr-amount').value = p ? p.amount : '';
   document.getElementById('aq-pr-unit').value = p ? p.unit : 'ml';
   document.getElementById('aq-pr-litres').value = p ? p.perLitres : '';
   document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
-  document.getElementById('aq-pr-cond').checked = p ? !!p.conditioner : !aqConditioner();
+  document.getElementById('aq-pr-cond').checked = p ? !!(cond && cond.id === p.id) : !cond;
   document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
 }
 
 /** Picking "Water conditioner" as the type ticks the conditioner box (if there isn't one yet). */
 function aqProductTypeChanged() {
   const type = document.getElementById('aq-pr-type').value;
-  const other = aqConditioner();
+  const other = aqConditioner(aqTankById(_aqOpenTankId));
   if (type === 'conditioner' && (!other || other.id === _aqProductEditId)) document.getElementById('aq-pr-cond').checked = true;
   if (type !== 'conditioner') document.getElementById('aq-pr-cond').checked = false;
 }
@@ -143,13 +149,21 @@ function aqSubmitProduct() {
     unit: document.getElementById('aq-pr-unit').value,
     perLitres: Number(document.getElementById('aq-pr-litres').value),
     note: document.getElementById('aq-pr-note').value.trim(),
-    conditioner: document.getElementById('aq-pr-cond').checked,
   };
+  const isCond = document.getElementById('aq-pr-cond').checked;
+  const tank = aqTankById(_aqOpenTankId);
   if (!data.name) { AQ_HOST.toast('Give the product a name'); return; }
   if (!(data.amount > 0) || !(data.perLitres > 0)) { AQ_HOST.toast('Add the dose from the label, e.g. 2 drops per 1 L'); return; }
   AQ_HOST.closeSheet();
-  aqSaveProduct(_aqProductEditId, data)
-    .then(() => AQ_HOST.toast(_aqProductEditId ? 'Product updated' : `🧴 ${data.name} added`))
+  const editId = _aqProductEditId;
+  aqSaveProduct(editId, data)
+    .then(async id => {
+      // The conditioner is chosen per tank (suggested after this tank's water changes)
+      const cur = aqConditioner(tank);
+      if (tank && isCond && (!cur || cur.id !== id || tank.conditionerId === undefined)) await aqUpdateTank(tank.id, { conditionerId: id });
+      if (tank && !isCond && cur && cur.id === id) await aqUpdateTank(tank.id, { conditionerId: null });
+      AQ_HOST.toast(editId ? 'Product updated' : `🧴 ${data.name} added`);
+    })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
@@ -239,12 +253,13 @@ function aqSubmitDose() {
 function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
   if (!AQ_HOST.has('dosing')) return '';
   const lastFor = id => (doses || []).find(d => d.productId === id);
+  const cond = aqConditioner(tank);
   const products = AQ_STATE.products.map(p => {
     const last = lastFor(p.id);
     return `
       <div class="aq-prod-row">
         <div class="aq-prod-body" onclick="aqOpenDoseSheet('${p.id}')">
-          <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${p.conditioner ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
+          <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${cond && cond.id === p.id ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
           <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}</div>
         </div>
         <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
