@@ -9,7 +9,7 @@
  * Rules for new aquarium code:
  *   - keep it inside js/aquarium/ and styles/aquarium.css
  *   - reach the outside world only through AQ_HOST (add a hook here if needed)
- *   - store data only under aquariumTanks/ (never in Jottie's shared lists)
+ *   - store data only in aquarium* collections (never in Jottie's shared lists)
  *   - gate paid features with AQ_HOST.has('<aquarium feature>'), never the
  *     Jottie plan directly, so they can map to the aquarium app's own plan
  */

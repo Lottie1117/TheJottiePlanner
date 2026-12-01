@@ -1,0 +1,270 @@
+/**
+ * Aquarium — Dosing
+ * ──────────────────
+ * "My products": water conditioners, fertilisers, medication… each with the
+ * dose from its own label (e.g. 2 drops per 1 L). Shared by every tank.
+ * The calculator scales that dose to however much water you're treating
+ * (10% / 25% / 50% of the tank, the whole tank, or any number of litres),
+ * and doses can be logged per tank (tanks/{id}/doses) to see when you last did.
+ *
+ *   aquariumProducts/{id} — { name, type, amount, unit, perLitres, note, conditioner }
+ *
+ * No preset products on purpose: labels differ by product and region, so the
+ * user's own label is the source of truth.
+ */
+
+const AQ_PRODUCT_TYPES = [
+  { id: 'conditioner', label: 'Water conditioner', icon: '💧' },
+  { id: 'fertiliser',  label: 'Fertiliser',        icon: '🌿' },
+  { id: 'bacteria',    label: 'Bacteria starter',  icon: '🦠' },
+  { id: 'medication',  label: 'Medication',        icon: '💊' },
+  { id: 'other',       label: 'Other',             icon: '🧴' },
+];
+
+// round: 1 = whole numbers, 0.25 = quarters, 0.1 = one decimal place
+const AQ_DOSE_UNITS = [
+  { id: 'drops',   one: 'drop',   many: 'drops',   round: 1 },
+  { id: 'ml',      one: 'ml',     many: 'ml',      round: 0.1 },
+  { id: 'pumps',   one: 'pump',   many: 'pumps',   round: 1 },
+  { id: 'capfuls', one: 'capful', many: 'capfuls', round: 0.25 },
+  { id: 'tsp',     one: 'tsp',    many: 'tsp',     round: 0.25 },
+  { id: 'g',       one: 'g',      many: 'g',       round: 0.1 },
+];
+
+AQ_STATE.products = [];
+let _aqProductsUnsub = null;
+
+function aqListenProducts() {
+  const d = AQ_HOST.db();
+  if (!d || _aqProductsUnsub) return;
+  _aqProductsUnsub = d.collection('aquariumProducts').orderBy('createdAt', 'asc').onSnapshot(snap => {
+    AQ_STATE.products = snap.docs.map(x => ({ id: x.id, ...x.data() }));
+    _aqNotify();
+  }, e => console.warn('aqListenProducts:', e));
+}
+
+function aqProductById(id) { return AQ_STATE.products.find(p => p.id === id) || null; }
+function aqConditioner() { return AQ_STATE.products.find(p => p.conditioner) || null; }
+function aqProductType(p) { return AQ_PRODUCT_TYPES.find(t => t.id === (p && p.type)) || AQ_PRODUCT_TYPES[AQ_PRODUCT_TYPES.length - 1]; }
+function _aqUnit(id) { return AQ_DOSE_UNITS.find(u => u.id === id) || AQ_DOSE_UNITS[1]; }
+
+// ── Maths ────────────────────────────────────────────────────────
+/** Raw dose of a product for this many litres (in the product's unit). */
+function aqDoseFor(product, litres) {
+  const amount = Number(product.amount), per = Number(product.perLitres);
+  if (!(amount > 0) || !(per > 0) || !(litres > 0)) return 0;
+  return amount * litres / per;
+}
+
+const _AQ_QUARTERS = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+/** "8 drops", "4.5 ml", "1½ capfuls", "less than 1 drop" — rounded to something you can measure. */
+function aqFmtDose(v, unitId) {
+  const u = _aqUnit(unitId);
+  if (!(v > 0)) return `0 ${u.many}`;
+  const r = Math.round(v / u.round) * u.round;
+  if (r <= 0) return `less than ${u.round === 1 ? '1' : u.round === 0.25 ? '¼' : '0.1'} ${u.one}`;
+  if (u.round === 0.25) {
+    const whole = Math.floor(r), frac = Math.round((r - whole) * 4) / 4;
+    const txt = `${whole || ''}${_AQ_QUARTERS[frac] || ''}`;
+    return `${txt} ${r > 1 ? u.many : u.one}`;
+  }
+  const n = u.round === 1 ? r : Math.round(r * 10) / 10;
+  return `${n} ${n === 1 ? u.one : u.many}`;
+}
+
+function aqFmtLabel(p) {
+  return `${_aqNumTxt(p.amount)} ${Number(p.amount) === 1 ? _aqUnit(p.unit).one : _aqUnit(p.unit).many} per ${_aqNumTxt(p.perLitres)} L`;
+}
+function _aqNumTxt(v) { return String(Math.round(Number(v) * 100) / 100); }
+function _aqLitresTxt(l) { return String(Math.round(l * 10) / 10); }
+
+// ── Products ─────────────────────────────────────────────────────
+async function aqSaveProduct(id, data) {
+  const d = AQ_HOST.db();
+  const col = d.collection('aquariumProducts');
+  const batch = d.batch();
+  const ref = id ? col.doc(id) : col.doc();
+  if (id) batch.update(ref, data);
+  else batch.set(ref, { ...data, createdAt: AQ_HOST.now(), createdBy: AQ_HOST.me() });
+  // Only one conditioner at a time (it's the one suggested after water changes)
+  if (data.conditioner) AQ_STATE.products.filter(p => p.conditioner && p.id !== ref.id).forEach(p => batch.update(col.doc(p.id), { conditioner: false }));
+  await batch.commit();
+  return ref.id;
+}
+
+async function aqDeleteProduct(id) {
+  const ref = AQ_HOST.db().collection('aquariumProducts').doc(id);
+  const data = (await ref.get()).data();
+  await ref.delete();
+  return () => ref.set(data);
+}
+
+// ── Dose log (per tank) ──────────────────────────────────────────
+function aqLogDose(tankId, product, litres) {
+  return _aqRef(tankId).collection('doses').add({
+    productId: product.id, name: product.name, unit: product.unit,
+    amount: Math.round(aqDoseFor(product, litres) * 100) / 100, litres: Math.round(litres * 10) / 10,
+    at: AQ_HOST.now(), by: AQ_HOST.me(),
+  });
+}
+
+// ── Sheets (tank page) ───────────────────────────────────────────
+let _aqProductEditId = null;
+
+function aqOpenProductSheet(editId) {
+  _aqProductEditId = editId || null;
+  const p = editId && aqProductById(editId);
+  _aqOpenSheet('aquarium-product', p ? 'Edit Product' : 'Add Product');
+  document.getElementById('aq-pr-type').innerHTML = AQ_PRODUCT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
+  document.getElementById('aq-pr-unit').innerHTML = AQ_DOSE_UNITS.map(u => `<option value="${u.id}">${u.many}</option>`).join('');
+  document.getElementById('aq-pr-name').value = p ? p.name : '';
+  document.getElementById('aq-pr-type').value = p ? p.type : (aqConditioner() ? 'fertiliser' : 'conditioner');
+  document.getElementById('aq-pr-amount').value = p ? p.amount : '';
+  document.getElementById('aq-pr-unit').value = p ? p.unit : 'ml';
+  document.getElementById('aq-pr-litres').value = p ? p.perLitres : '';
+  document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
+  document.getElementById('aq-pr-cond').checked = p ? !!p.conditioner : !aqConditioner();
+  document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
+}
+
+/** Picking "Water conditioner" as the type ticks the conditioner box (if there isn't one yet). */
+function aqProductTypeChanged() {
+  const type = document.getElementById('aq-pr-type').value;
+  const other = aqConditioner();
+  if (type === 'conditioner' && (!other || other.id === _aqProductEditId)) document.getElementById('aq-pr-cond').checked = true;
+  if (type !== 'conditioner') document.getElementById('aq-pr-cond').checked = false;
+}
+
+function aqSubmitProduct() {
+  const data = {
+    name: document.getElementById('aq-pr-name').value.trim(),
+    type: document.getElementById('aq-pr-type').value,
+    amount: Number(document.getElementById('aq-pr-amount').value),
+    unit: document.getElementById('aq-pr-unit').value,
+    perLitres: Number(document.getElementById('aq-pr-litres').value),
+    note: document.getElementById('aq-pr-note').value.trim(),
+    conditioner: document.getElementById('aq-pr-cond').checked,
+  };
+  if (!data.name) { AQ_HOST.toast('Give the product a name'); return; }
+  if (!(data.amount > 0) || !(data.perLitres > 0)) { AQ_HOST.toast('Add the dose from the label, e.g. 2 drops per 1 L'); return; }
+  AQ_HOST.closeSheet();
+  aqSaveProduct(_aqProductEditId, data)
+    .then(() => AQ_HOST.toast(_aqProductEditId ? 'Product updated' : `🧴 ${data.name} added`))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
+}
+
+async function aqDeleteProductFromSheet() {
+  const p = aqProductById(_aqProductEditId);
+  if (!p) return;
+  AQ_HOST.closeSheet();
+  const restore = await aqDeleteProduct(p.id);
+  AQ_HOST.toast(`${p.name} deleted`, { label: 'Undo', onClick: () => restore() });
+}
+
+// The calculator: product + how much water → the amount to add
+const _aqDose = { productId: null, choice: 25, litres: 0, wcLitres: 0 };
+
+/** Opens the calculator. `wcLitres` = straight after a water change of that many litres. */
+function aqOpenDoseSheet(productId, wcLitres) {
+  const p = aqProductById(productId);
+  if (!p) return;
+  Object.assign(_aqDose, { productId, wcLitres: wcLitres || 0, choice: wcLitres ? 'wc' : 25 });
+  _aqOpenSheet('aquarium-dose', `${aqProductType(p).icon} ${p.name}`);
+  aqRenderDose();
+}
+
+function _aqDoseLitres(tank) {
+  const vol = aqVolumeLitres(tank);
+  if (_aqDose.choice === 'wc') return _aqDose.wcLitres;
+  if (_aqDose.choice === 'whole') return vol;
+  if (_aqDose.choice === 'other') return Number((document.getElementById('aq-dose-other') || {}).value) || 0;
+  return vol * _aqDose.choice / 100;
+}
+
+function aqDoseChoose(choice) {
+  _aqDose.choice = choice;
+  aqRenderDose();
+  if (choice === 'other') setTimeout(() => { const i = document.getElementById('aq-dose-other'); if (i) i.focus(); }, 50);
+}
+
+function aqRenderDose() {
+  const el = document.getElementById('aq-dose-body');
+  const p = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
+  if (!el || !p || !tank) return;
+  const vol = aqVolumeLitres(tank);
+  const otherVal = (document.getElementById('aq-dose-other') || {}).value || '';
+  const choices = [
+    ...(_aqDose.wcLitres ? [['wc', 'This water change', _aqDose.wcLitres]] : []),
+    [10, '10%', vol * 0.1], [25, '25%', vol * 0.25], [50, '50%', vol * 0.5], ['whole', 'Whole tank', vol], ['other', 'Other', null],
+  ];
+  const litres = _aqDoseLitres(tank);
+  el.innerHTML = `
+    <div class="aq-dose-label">Label: ${aqEsc(aqFmtLabel(p))}</div>
+    <div class="aq-form-label">How much water are you treating?</div>
+    <div class="aq-dose-choices">
+      ${choices.map(([c, l, L]) => `
+        <button class="aq-dose-choice${_aqDose.choice === c ? ' active' : ''}" onclick="aqDoseChoose(${typeof c === 'number' ? c : `'${c}'`})">
+          <b>${l}</b>${L != null ? `<span>${_aqLitresTxt(L)} L</span>` : '<span>litres</span>'}</button>`).join('')}
+    </div>
+    ${_aqDose.choice === 'other' ? `<input type="number" inputmode="decimal" min="0" step="0.5" id="aq-dose-other" placeholder="Litres" value="${aqEsc(otherVal)}" oninput="aqRenderDoseResult()">` : ''}
+    <div class="aq-dose-result" id="aq-dose-result"></div>
+    ${p.note ? `<div class="aq-dose-note">📝 ${aqEsc(p.note)}</div>` : ''}
+    <div class="aq-hint">Always double-check against the product label.</div>
+    <button class="btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>`;
+  aqRenderDoseResult();
+}
+
+function aqRenderDoseResult() {
+  const p = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
+  const out = document.getElementById('aq-dose-result');
+  if (!p || !tank || !out) return;
+  const litres = _aqDoseLitres(tank);
+  out.innerHTML = litres > 0
+    ? `<div class="aq-dose-amount">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))}</div><div class="aq-dose-for">for ${_aqLitresTxt(litres)} L of water</div>`
+    : '<div class="aq-dose-for">Enter how many litres</div>';
+  document.getElementById('aq-dose-log').disabled = !(litres > 0);
+}
+
+function aqSubmitDose() {
+  const p = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
+  const litres = tank ? _aqDoseLitres(tank) : 0;
+  if (!p || !(litres > 0)) return;
+  AQ_HOST.closeSheet();
+  aqLogDose(tank.id, p, litres)
+    .then(ref => AQ_HOST.toast(`🧴 ${p.name} dosed`, { label: 'Undo', onClick: () => ref.delete() }))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
+}
+
+// ── Dosing card (Water tab) ──────────────────────────────────────
+function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
+  if (!AQ_HOST.has('dosing')) return '';
+  const lastFor = id => (doses || []).find(d => d.productId === id);
+  const products = AQ_STATE.products.map(p => {
+    const last = lastFor(p.id);
+    return `
+      <div class="aq-prod-row">
+        <div class="aq-prod-body" onclick="aqOpenDoseSheet('${p.id}')">
+          <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${p.conditioner ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
+          <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}</div>
+        </div>
+        <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
+        <button class="aq-dose-go" onclick="aqOpenDoseSheet('${p.id}')">Dose</button>
+      </div>`;
+  }).join('');
+  return `
+    <div class="add-card">
+      <div class="aq-card-hdr">
+        <div class="add-card-title">🧴 Dosing</div>
+        <span class="aq-link" onclick="aqOpenProductSheet()">+ Add product</span>
+      </div>
+      ${products || '<div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label — the app works out how much to add for any amount of water.</div>'}
+      ${rowsHtml ? `<div class="aq-form-label" style="margin-top:12px">Recent doses</div><div class="aq-log-list">${rowsHtml}</div>${moreHtml}` : ''}
+    </div>`;
+}
+
+Object.assign(window, {
+  AQ_PRODUCT_TYPES, AQ_DOSE_UNITS, aqListenProducts, aqProductById, aqConditioner, aqDoseFor, aqFmtDose, aqFmtLabel,
+  aqSaveProduct, aqDeleteProduct, aqLogDose,
+  aqOpenProductSheet, aqProductTypeChanged, aqSubmitProduct, aqDeleteProductFromSheet,
+  aqOpenDoseSheet, aqDoseChoose, aqRenderDose, aqRenderDoseResult, aqSubmitDose, aqDosingCardHtml,
+});

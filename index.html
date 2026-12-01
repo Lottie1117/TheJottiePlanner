@@ -1018,6 +1018,30 @@
   <button class="btn-primary" onclick="aqSubmitWaterChange()">Save Water Change</button>
 </template>
 
+<template id="bs-tpl-aquarium-product">
+  <input type="text" id="aq-pr-name" placeholder="Product (e.g. Seachem Prime)">
+  <select id="aq-pr-type" aria-label="Type" onchange="aqProductTypeChanged()"></select>
+  <div class="aq-form-label">Dose from the label</div>
+  <div class="aq-pr-dose">
+    <input type="number" inputmode="decimal" min="0" step="any" id="aq-pr-amount" placeholder="2" aria-label="Amount">
+    <select id="aq-pr-unit" aria-label="Unit"></select>
+    <span>per</span>
+    <input type="number" inputmode="decimal" min="0" step="any" id="aq-pr-litres" placeholder="1" aria-label="Litres">
+    <span>L</span>
+  </div>
+  <textarea id="aq-pr-note" placeholder="Notes (optional) — e.g. double dose for new tanks"></textarea>
+  <label class="aq-check-row">
+    <input type="checkbox" id="aq-pr-cond">
+    <span>💧 This is my water conditioner<small>Suggested after every water change, worked out for the water you changed.</small></span>
+  </label>
+  <button class="btn-primary" onclick="aqSubmitProduct()">Save</button>
+  <button class="aq-btn-ghost" id="aq-pr-delete" onclick="aqDeleteProductFromSheet()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Delete product</button>
+</template>
+
+<template id="bs-tpl-aquarium-dose">
+  <div id="aq-dose-body"></div>
+</template>
+
 <template id="bs-tpl-aquarium-params">
   <input type="date" id="aq-p-date">
   <div class="aq-p-grid" id="aq-p-fields"></div>
@@ -1141,6 +1165,7 @@
 <script src="js/aquarium/aquariumState.js"></script>
 <script src="js/aquarium/aquariumReminders.js"></script>
 <script src="js/aquarium/aquariumCycle.js"></script>
+<script src="js/aquarium/aquariumDosing.js"></script>
 <script src="js/aquarium/aquariumPage.js"></script>
 <script src="js/aquarium/aquariumWidget.js"></script>
 

@@ -34,6 +34,7 @@ function aqListenTanks() {
     // Tanks from before lastParams existed: fill it in once from their log
     AQ_STATE.tanks.filter(t => t.lastParams === undefined).forEach(t => _aqRecalcLastParams(t.id));
   }, e => console.warn('aqListenTanks:', e));
+  if (typeof aqListenProducts === 'function') aqListenProducts();
 }
 
 // ── Tanks ────────────────────────────────────────────────────────
@@ -54,17 +55,19 @@ function aqUpdateTank(id, data) { return _aqRef(id).update(data); }
 /** Deletes a tank and its logs; resolves with a restore() for the undo toast. */
 async function aqDeleteTank(id) {
   const ref = _aqRef(id);
-  const [tankSnap, wcSnap, pSnap] = await Promise.all([
-    ref.get(), ref.collection('waterChanges').get(), ref.collection('params').get(),
+  const [tankSnap, wcSnap, pSnap, dSnap] = await Promise.all([
+    ref.get(), ref.collection('waterChanges').get(), ref.collection('params').get(), ref.collection('doses').get(),
   ]);
   const saved = {
     tank: tankSnap.data(),
     waterChanges: wcSnap.docs.map(d => ({ id: d.id, data: d.data() })),
     params: pSnap.docs.map(d => ({ id: d.id, data: d.data() })),
+    doses: dSnap.docs.map(d => ({ id: d.id, data: d.data() })),
   };
   const batch = AQ_HOST.db().batch();
   wcSnap.docs.forEach(d => batch.delete(d.ref));
   pSnap.docs.forEach(d => batch.delete(d.ref));
+  dSnap.docs.forEach(d => batch.delete(d.ref));
   batch.delete(ref);
   await batch.commit();
   return function restore() {
@@ -72,6 +75,7 @@ async function aqDeleteTank(id) {
     b.set(ref, saved.tank);
     saved.waterChanges.forEach(e => b.set(ref.collection('waterChanges').doc(e.id), e.data));
     saved.params.forEach(e => b.set(ref.collection('params').doc(e.id), e.data));
+    saved.doses.forEach(e => b.set(ref.collection('doses').doc(e.id), e.data));
     return b.commit();
   };
 }
@@ -277,12 +281,51 @@ function aqWaterHealth(tank) {
   return { state: worst, label: worst === 'ok' ? 'All in range' : out.join(', ') + ' out of range', out };
 }
 
+// ── Water change advice (from the latest test) ───────────────────
+const AQ_WC_MAX_PERCENT = 50;   // bigger changes at once can stress fish: do 50%, retest, repeat
+const AQ_WC_ADVICE_PARAMS = ['ammonia', 'nitrite', 'nitrate'];
+
+/**
+ * If the latest test has ammonia / nitrite / nitrate above the tank's ideal max,
+ * how big a water change brings it back in range (assuming fresh water has none):
+ *   { percent, litres, repeat, reasons: [{ param, value, max }] }  or null.
+ * Ammonia and nitrite count as "above" anything over 0 when no range is set.
+ * Gone once a water change is logged after that test. Not shown while a
+ * fishless cycle is running (the ammonia is on purpose then).
+ */
+function aqWaterChangeAdvice(tank) {
+  const lp = tank && tank.lastParams;
+  if (!lp || !lp.at) return null;
+  if (typeof aqIsCycling === 'function' && aqIsCycling(tank) && tank.cycle.method !== 'fish-in') return null;
+  const wc = tank.lastWaterChange;
+  if (wc && wc.at && wc.at.toMillis() >= lp.at.toMillis()) return null;
+  let need = 0;
+  const reasons = [];
+  AQ_WC_ADVICE_PARAMS.forEach(id => {
+    const param = AQ_PARAMS.find(p => p.id === id);
+    const v = Number(lp[id]);
+    if (lp[id] == null || lp[id] === '' || isNaN(v)) return;
+    const ideal = aqIdeal(tank, id);
+    const max = ideal ? ideal[1] : (param.toxic ? 0 : null);
+    if (max == null || v <= max) return;
+    const target = max > 0 ? max * 0.9 : v / 2;      // land just inside the range (or halve a toxic reading)
+    const pct = Math.max(10, Math.ceil((1 - target / v) * 100 / 5) * 5);
+    need = Math.max(need, pct);
+    reasons.push({ param, value: v, max });
+  });
+  if (!reasons.length) return null;
+  const percent = Math.min(need, AQ_WC_MAX_PERCENT);
+  return { percent, repeat: need > AQ_WC_MAX_PERCENT, reasons,
+           litres: Math.round(aqVolumeLitres(tank) * percent / 10) / 10 };
+}
+
 /** Deletes a log entry; resolves with a restore() for the undo toast. */
 async function aqDeleteLogEntry(tankId, kind, entryId) {
   const ref = _aqRef(tankId).collection(kind).doc(entryId);
   const data = (await ref.get()).data();
   await ref.delete();
-  const recalc = () => kind === 'waterChanges' ? _aqRecalcLastWaterChange(tankId) : _aqRecalcLastParams(tankId);
+  const recalc = () => kind === 'waterChanges' ? _aqRecalcLastWaterChange(tankId)
+                     : kind === 'params' ? _aqRecalcLastParams(tankId) : Promise.resolve();
   await recalc();
   return () => ref.set(data).then(recalc);
 }
@@ -317,6 +360,7 @@ window.aqDueCleaningTasks = aqDueCleaningTasks;
 window.aqCompleteCleaning = aqCompleteCleaning;
 window.aqLastTestAt = aqLastTestAt;
 window.aqTestDue = aqTestDue;
+window.aqWaterChangeAdvice = aqWaterChangeAdvice;
 window.aqTestEveryDays = aqTestEveryDays;
 window.aqWaterHealth = aqWaterHealth;
 window.aqLogFeed = aqLogFeed;
