@@ -429,3 +429,38 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 @media (prefers-reduced-motion: reduce) {
   .aq-swimmer, .aq-swimmer-bob, .aq-swimmer-img, .aq-scene-bubbles i { animation: none !important; }
 }
+
+/* Fish names, the About-your-fish sheet, hall of fame */
+.aq-fish-tile-species { font-size: 10.5px; color: var(--muted); text-align: center; margin-top: -2px; }
+.aq-fs-head { display: flex; align-items: center; gap: 12px; margin: -4px 0 14px; }
+.aq-fs-head img { width: 84px; height: 56px; object-fit: contain; }
+.aq-fs-head .aq-fish-tile-none { width: 84px; text-align: center; font-size: 36px; }
+.aq-fs-title { font-size: 18px; font-weight: 800; }
+.aq-fs-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.aq-opt { font-weight: 500; text-transform: none; letter-spacing: 0; }
+.aq-fs-name-row { display: flex; align-items: center; gap: 8px; }
+.aq-fs-name-row input { flex: 1; }
+.aq-fs-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.aq-fs-actions .aq-btn-ghost { width: 100%; height: 44px; }
+.aq-fs-step { margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); }
+.aq-fs-step-title { font-weight: 800; margin-bottom: 10px; }
+.aq-fs-pick .aq-check-row { margin: 2px 0 8px; }
+.aq-fs-reasons { display: flex; gap: 8px; }
+.aq-fs-reasons .btn-primary { flex: 1; }
+.aq-btn-alt { background: var(--aq-blue) !important; }
+.aq-name-bubble {
+  position: absolute; z-index: 6; transform: translate(-50%, -115%); pointer-events: none;
+  background: #fff; color: #5B3A29; border: 2px solid #8A4B32; border-radius: 12px; padding: 3px 10px;
+  font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  animation: aq-pop .25s ease-out;
+}
+@keyframes aq-pop { from { transform: translate(-50%, -90%) scale(0.6); opacity: 0; } to { transform: translate(-50%, -115%) scale(1); opacity: 1; } }
+.aq-fame { margin-top: 4px; text-align: center; }
+.aq-fame-toggle { border: none; background: none; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; padding: 8px; }
+.aq-fame-card { text-align: left; }
+.aq-fame-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.aq-fame-row:last-child { border-bottom: none; }
+.aq-fame-art { width: 54px; height: 34px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; opacity: 0.9; }
+.aq-fame-art img { max-width: 100%; max-height: 100%; object-fit: contain; filter: saturate(0.75); }
+.aq-fame-name { font-size: 14px; font-weight: 700; }
+.aq-fame-meta { font-size: 12px; color: var(--muted); margin-top: 1px; }

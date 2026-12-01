@@ -238,10 +238,11 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
       // Tiles: the fish's picture, its name, and the count in the corner. Tap → guide card.
       const sp = aqMatchSpecies(s.name), art = sp && aqSpeciesArt(sp);
       return `
-      <div class="aq-fish-tile"${sp ? ` onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})" role="button" tabindex="0"` : ''}>
+      <div class="aq-fish-tile" onclick="aqOpenFishSheet(${i})" role="button" tabindex="0">
         <span class="aq-fish-tile-count">${qty}</span>
         <div class="aq-fish-tile-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🐟</span>'}</div>
-        <div class="aq-fish-tile-name">${aqEsc(s.name)}</div>
+        <div class="aq-fish-tile-name">${aqEsc(s.nick || s.name)}</div>
+        ${s.nick ? `<div class="aq-fish-tile-species">${aqEsc(s.name)}</div>` : ''}
       </div>`;
     }
     // Plants only show a count when there's more than one
@@ -574,7 +575,8 @@ function _aqDetailsHtml(tank) {
       ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
     </div>
     ${_aqIdealSummaryHtml(tank)}
-    ${aqTapCardHtml(tank)}`;
+    ${aqTapCardHtml(tank)}
+    ${aqFameCardHtml(tank)}`;
 }
 
 /** "Suggested for your fish" — from the species guide (aquariumSpecies.js). */
@@ -728,7 +730,7 @@ function aqSubmitStockForm() {
   const list = [...(tank[_aqStockKind] || [])];
   const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase());
   if (i >= 0) list[i] = { ...list[i], qty: (Number(list[i].qty) || 1) + qty };
-  else list.push({ name, qty });
+  else list.push(_aqStockKind === 'fish' ? { name, qty, since: AQ_HOST.now() } : { name, qty });
   aqSetLivestock(tank.id, _aqStockKind, list);
   if (i >= 0) AQ_HOST.toast(`${list[i].name}: now ${list[i].qty}`);
 }
@@ -887,7 +889,7 @@ async function aqGuideAdd(i) {
   const list = [...(tank.fish || [])];
   const j = list.findIndex(f => aqMatchSpecies(f.name) === sp || String(f.name).trim().toLowerCase() === sp[0].toLowerCase());
   if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
-  else list.push({ name: sp[0], qty });
+  else list.push({ name: sp[0], qty, since: AQ_HOST.now() });
   await aqSetLivestock(tank.id, 'fish', list);
   AQ_HOST.toast(`🐟 ${qty} ${sp[0]} added`);
   aqRenderGuide();

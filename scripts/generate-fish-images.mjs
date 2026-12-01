@@ -7,6 +7,7 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
@@ -30,6 +31,7 @@ const PROJECT = arg('project', 'jottieplans');
 const LOCATION = arg('location', 'global');
 const MODEL = arg('model', 'gemini-2.5-flash-image');
 const ONLY = arg('only', null);
+const BATCH = arg('batch', null);   // --batch 2 = only that batch
 const FORCE = process.argv.includes('--force');
 
 // ── The house style ─────────────────────────────────────────────────
@@ -43,8 +45,8 @@ ART STYLE (copy the reference):
   visible fine pencil-grain texture across all the colour. Not a photo, not realistic, not flat vector.
 - BOLD, smooth, even outline in warm reddish-brown (not black) around the body and around every fin, like the
   reference — clearly visible at small sizes.
-- Simplified, slightly rounded, chubby-but-accurate body shape. Strict side profile facing RIGHT, whole animal
-  visible, level, centred, filling about 80% of the image width.
+- Simplified, slightly rounded, chubby-but-accurate body shape. Strict side profile facing RIGHT (unless the
+  subject notes give a different VIEW), whole animal visible, level, centred, filling about 80% of the image width.
 - RICH, saturated, warm colours with soft gradients (like the reference's deep indigo and glowing orange), lighter
   towards the belly; markings painted as clean, simple shapes.
 - Fins: opaque-to-semi-translucent with clear, evenly spaced fin-ray lines drawn in a slightly darker tone of the
@@ -82,8 +84,47 @@ const FISH = [
   ['black-phantom-tetra', 'Black phantom tetra (Hyphessobrycon megalopterus), male',
     'Deep-bodied, diamond-shaped tetra with a smoky silvery-grey body that has a soft lavender-violet sheen. Just behind the gill cover there is ONE bold black SHOULDER PATCH shaped like an upright tear-drop or dash — taller than it is wide, roughly as tall as the eye is wide, clearly visible (not a tiny dot, not a big blotch, not a full stripe). The patch is surrounded by a glowing IRIDESCENT ELECTRIC-BLUE halo / shimmer, brightest on either side of it, fading softly into the grey body. Very tall, sail-like jet-black dorsal fin with fine rays; a large black anal fin; black pelvic fins; small adipose fin; the forked tail is smoky dark grey to black.'],
   ['bristlenose-pleco', 'Bristlenose pleco (Ancistrus sp.)',
-    'Armoured suckermouth catfish with a broad, flattened head and a flat belly; dark olive-brown body covered in small pale cream spots. Soft, fleshy branching BRISTLES grow from the TOP of the snout and around the upper lip, at the front of the face above and beside the smiling mouth — NOT under the chin or throat. The round sucker mouth sits low at the front of the snout, with two short barbels at its corners. Large spiny sail-like dorsal fin; wide spiny pectoral fins; small adipose fin; tail fin with a pale edge.'],
+    'Armoured suckermouth catfish with a broad, flattened head and a flat belly; a very dark, near-black charcoal body covered in small crisp WHITE spots (not olive, not gold). Soft, fleshy branching BRISTLES grow from the TOP of the snout and around the upper lip, at the front of the face above and beside the smiling mouth — NOT under the chin or throat. The round sucker mouth sits low at the front of the snout, with two short barbels at its corners. Large spiny sail-like dorsal fin; wide spiny pectoral fins; small adipose fin; tail fin with a pale edge.'],
 ];
+
+// Seen from the front of the tank, clinging to the glass (for the living tank)
+const GLASS_VIEW = 'VIEW: NOT a side view. Show the animal from the front of the aquarium, looking straight through the glass at its UNDERSIDE while it clings flat against the glass: head pointing UP at the top of the image, tail hanging DOWN, fins spread out flat and symmetrical left and right. From underneath, the eyes are hidden: draw NO EYES at all (this overrides the big-eye face rule). Keep it cute with a soft rose-pink blush on either side of the mouth.';
+
+// Batch 2: suckers on glass + Amano shrimp. Run: --batch 2
+FISH.push(
+  ['hillstream-loach', 'Spotted hillstream loach',
+    'A flat, low-profile loach built to cling to rocks: broad rounded head, flat belly, body widest at the front and tapering to the tail. Colour is BLACK AND WHITE ONLY — no orange, gold or yellow: a deep charcoal-black body covered all over in small round white / pale cream dots, smaller dots on the head. Broad, flat pectoral and pelvic fins spread sideways at belly level, dark with fine pale dots and thin pale edges. Small mouth on the underside. Tail dark with a few pale bands. Seen from the side, lying flat as if resting on a rock.', { batch: 2 }],
+  ['hillstream-loach-glass', 'Spotted hillstream loach, clinging to the aquarium glass',
+    GLASS_VIEW + ' Colour is BLACK AND WHITE ONLY — no orange, gold or yellow. The loach is a flat, rounded shape like a small dark pebble with wings: a rounded head at the top with a small, pale, round sucker mouth on its underside; the broad pectoral fins spread out wide to each side and the pelvic fins below them, all flat against the glass, charcoal-black with fine pale fin rays and thin pale edges; a deep charcoal-black belly and body dotted all over with small white dots; a slender dark tail with a few pale bands hanging straight down.', { batch: 2 }],
+  ['bristlenose-pleco-glass', 'Bristlenose pleco (Ancistrus sp.), clinging to the aquarium glass',
+    GLASS_VIEW + ' DARK colouring: a near-black, very dark charcoal-brown body covered in small crisp WHITE spots (not gold, not orange). Seen from below: a broad, flat head at the top with a big round, pale cream sucker-disc mouth (a cute open "O" shape) and short fleshy bristles around the snout; large spiny pectoral fins spread out left and right, dark with white spots; smaller pelvic fins below them; a slender dark spotted tail hanging straight down.', { batch: 2 }],
+  ['amano-shrimp', 'Amano shrimp (Caridina multidentata)',
+    'A freshwater SHRIMP, not a fish (give it the same big friendly eye and smile style, adapted to a shrimp). Bigger and sturdier than a cherry shrimp. Mostly clear, slightly grey-green see-through body with rows of small reddish-brown dots and short dashes along each side, and a pale cream stripe along the top of the back. Curved segmented abdomen with a fan tail, long thin antennae swept back, small feeding fans at the front, walking legs and swimmerets underneath, small dark eyes on short stalks.', { batch: 2 }],
+);
+
+// Batch 3: simple species — side-on, no unusual features. Run: --batch 3
+FISH.push(
+  ['cardinal-tetra', 'Cardinal tetra (Paracheirodon axelrodi)',
+    'Small slim tetra like a neon tetra, but the bright red covers the WHOLE lower half of the body from just behind the gill all the way to the tail; above it a vivid iridescent electric-blue stripe from the eye to the tail base. Silvery-white belly line. Clear fins.', { batch: 3 }],
+  ['ember-tetra', 'Ember tetra (Hyphessobrycon amandae)',
+    'Tiny, slightly deep-bodied tetra, glowing translucent orange-red all over like an ember, a little brighter towards the back. Fins orange with clear edges; small adipose fin.', { batch: 3 }],
+  ['harlequin-rasbora', 'Harlequin rasbora (Trigonostigma heteromorpha)',
+    'Deep-bodied, flat-sided little fish with a peachy copper-orange body and pink-orange fins. On the rear half of the body a bold black TRIANGLE patch (wide under the dorsal fin, narrowing to a point at the tail base). Reddish forked tail.', { batch: 3 }],
+  ['rummy-nose-tetra', 'Rummy nose tetra (Hemigrammus rhodostomus)',
+    'Slim, silvery tetra with a bright cherry-red head and nose. Its tail fin has bold HORIZONTAL stripes: three black bars with white between them. Other fins clear.', { batch: 3 }],
+  ['cherry-barb', 'Cherry barb, male (Puntius titteya)',
+    'Small torpedo-shaped barb, deep cherry-red all over, darker along the back, with a faint darker line along the side. Red fins. A tiny pair of barbels at the corners of the mouth.', { batch: 3 }],
+  ['white-cloud-minnow', 'White cloud mountain minnow (Tanichthys albonubes)',
+    'Slim little fish with an olive-bronze back, a shiny gold-and-turquoise stripe along the side, and a pale belly. Bright red fins: the dorsal and tail fins red with white edges, a red patch at the tail base.', { batch: 3 }],
+  ['platy', 'Red platy (Xiphophorus maculatus)',
+    'Short, chunky livebearer with a rounded belly, solid bright red-orange all over, a small rounded dorsal fin and a round fan-shaped tail.', { batch: 3 }],
+  ['molly', 'Black molly (Poecilia sphenops)',
+    'Livebearer with a sturdy body, solid velvety black all over with a soft blue-grey sheen, a medium dorsal fin, a rounded tail fin and a small upturned mouth.', { batch: 3 }],
+  ['swordtail', 'Red swordtail, male (Xiphophorus hellerii)',
+    'Slim livebearer, bright red-orange body. The bottom edge of the tail fin grows into a long, straight, pointed "sword" extension edged in black, about half the body length.', { batch: 3 }],
+  ['glowlight-tetra', 'Glowlight tetra (Hemigrammus erythrozonus)',
+    'Slim, translucent silvery-peach tetra with one glowing orange-red line running along the side from the snout, through the eye, to the tail base. A red spot at the front of the dorsal fin; fins clear with white tips.', { batch: 3 }],
+);
 
 // ── Run ─────────────────────────────────────────────────────────────
 const token = execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim();
@@ -96,7 +137,7 @@ const outDir = path.join(ROOT, 'images/fish');
 fs.mkdirSync(outDir, { recursive: true });
 
 const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
-const list = FISH.filter(([file]) => !only || only.includes(file));
+const list = FISH.filter(([file, , , opts]) => (!only || only.includes(file)) && (!BATCH || String((opts || {}).batch || 1) === BATCH));
 if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map(f => f[0]).join(', ')}`); process.exit(1); }
 
 for (const [file, species, look] of list) {
