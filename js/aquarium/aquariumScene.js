@@ -50,6 +50,8 @@ function aqSceneFish(tank) {
     const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp), life = sp && AQ_FISH_LIFE[sp[0]];
     if (!art || !life) return;
     const n = Math.min(AQ_SCENE_MAX_EACH, Math.max(1, Number(f.qty) || 1));
+    // Named fish swim first, so a tap shows their name
+    const names = (Number(f.qty) || 1) === 1 && f.nick ? [f.nick] : (f.names || []);
     for (let i = 0; i < n; i++) {
       const r = _aqSeeded(`${tank.id}|${sp[0]}|${i}`);
       const w = life.w * scale * (0.9 + r() * 0.2);
@@ -58,7 +60,7 @@ function aqSceneFish(tank) {
       const pos = life.zone === 'bottom' ? `bottom:${(7 + r() * 6).toFixed(1)}%`
         : `top:${(life.zone === 'top' ? 6 + r() * 16 : 24 + r() * 28).toFixed(1)}%`;
       const dur = life.crawl ? 26 + r() * 14 : life.still ? 30 + r() * 20 : life.zone === 'bottom' ? 18 + r() * 10 : 11 + r() * 12;
-      out.push({ sp, art, life, style:
+      out.push({ sp, art, life, name: names[i] || null, style:
         `left:${left.toFixed(1)}%;${pos};width:${w.toFixed(1)}%;--dx:${(range / w * 100).toFixed(0)}%;` +
         `--dur:${dur.toFixed(1)}s;--delay:-${(r() * dur).toFixed(1)}s;--bob:${(life.zone === 'bottom' ? 0 : 3 + r() * 5).toFixed(1)}%;--bobdur:${(2.5 + r() * 2).toFixed(1)}s;z-index:${life.zone === 'bottom' ? 3 : 2}` });
     }
@@ -73,11 +75,11 @@ function aqSceneHtml(tank) {
   const hidden = (tank.fish || []).filter(f => { const sp = aqMatchSpecies(f.name); return !(sp && aqSpeciesArt(sp)); }).length;
   const swimmers = fish.map(f => `
       <div class="aq-swimmer${f.life.zone === 'bottom' ? ' aq-swimmer-bottom' : ''}" style="${f.style}"
-           onclick="aqShowSpecies(${AQ_SPECIES.indexOf(f.sp)})" role="button" aria-label="${aqEsc(f.sp[0])}">
+           onclick="aqSceneTap(this, ${AQ_SPECIES.indexOf(f.sp)})" data-name="${aqEsc(f.name || '')}" role="button" aria-label="${aqEsc(f.name ? f.name + ', ' + f.sp[0] : f.sp[0])}">
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style).join('|') + murky + _aqSceneAspect(tank))().toString(36))}" style="aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '')).join('|') + murky + _aqSceneAspect(tank))().toString(36))}" style="aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
       ${swimmers}
@@ -91,5 +93,21 @@ function aqSceneHtml(tank) {
     ${fish.length && hidden ? `<div class="aq-scene-note">${hidden === 1 ? '1 species without a picture yet isn\'t' : `${hidden} species without pictures yet aren't`} shown</div>` : ''}`;
 }
 
+/** Tap a swimmer: a named fish shows its name in a bubble first, then the guide card opens. */
+function aqSceneTap(el, spIdx) {
+  const name = el.dataset.name;
+  if (!name) { aqShowSpecies(spIdx); return; }
+  const scene = el.closest('.aq-scene');
+  const old = scene.querySelector('.aq-name-bubble'); if (old) old.remove();
+  const r = el.getBoundingClientRect(), s = scene.getBoundingClientRect();
+  const b = document.createElement('div');
+  b.className = 'aq-name-bubble'; b.textContent = name;
+  b.style.left = `${((r.left + r.width / 2 - s.left) / s.width * 100).toFixed(1)}%`;
+  b.style.top = `${((r.top - s.top) / s.height * 100).toFixed(1)}%`;
+  scene.appendChild(b);
+  setTimeout(() => { b.remove(); aqShowSpecies(spIdx); }, 1100);
+}
+
 window.aqSceneHtml = aqSceneHtml;
+window.aqSceneTap = aqSceneTap;
 window.aqSceneFish = aqSceneFish;
