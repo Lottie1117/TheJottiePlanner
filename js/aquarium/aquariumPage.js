@@ -571,6 +571,7 @@ function _aqDetailsHtml(tank) {
       <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
       ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
     </div>
+    ${aqLookCardHtml(tank)}
     ${_aqIdealSummaryHtml(tank)}
     ${aqTapCardHtml(tank)}
     ${aqFameCardHtml(tank)}`;
@@ -836,7 +837,8 @@ function aqRenderGuide() {
 }
 
 /** Popup with a species' pH / GH / KH (and temp), whether it fits, and Add to tank. */
-function aqShowSpecies(i) {
+function aqShowSpecies(i, opts) {
+  const fromTank = !!(opts && opts.fromTank);   // opened from a fish already in the tank: no "Add to tank"
   const sp = AQ_SPECIES[i];
   if (!sp) return;
   const tank = aqTankById(_aqOpenTankId);
@@ -873,7 +875,7 @@ function aqShowSpecies(i) {
       ${have ? `<div class="aq-sp-have">🐟 ${have} in this tank</div>` : ''}
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
-        <button class="btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to tank</button>
+        ${fromTank ? '' : `<button class="btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to tank</button>`}
       </div>
     </div>`;
   pop.classList.add('open');

@@ -34,6 +34,54 @@ const AQ_SCENE_MAX_EACH = 3;
 // Which ones are on the glass changes day to day.
 const AQ_FISH_GLASS = { 'Bristlenose pleco': 'bristlenose-pleco-glass' };
 
+// Tank look (tank.look = { water, sand }): gradient stops for light and dark mode.
+const AQ_SCENE_WATERS = [
+  { id: 'clear',       label: 'Clear blue',    light: ['#CFEFF6', '#9ED8E8', '#6DBCD6'], dark: ['#2B5C70', '#1F4A5E', '#163847'] },
+  { id: 'tropical',    label: 'Tropical teal', light: ['#C9F2EC', '#8EDDD0', '#4FBFB0'], dark: ['#24635C', '#1B4E48', '#123A35'] },
+  { id: 'deep',        label: 'Deep blue',     light: ['#B9D7F5', '#6FA3E0', '#3D6FB8'], dark: ['#23406B', '#1A3157', '#122342'] },
+  { id: 'blackwater',  label: 'Blackwater',    light: ['#F3E2C0', '#D9B57E', '#A9804A'], dark: ['#5A4527', '#47361E', '#332614'] },
+  { id: 'planted',     label: 'Planted green', light: ['#DDF2D3', '#A9D99A', '#6FB46A'], dark: ['#33553A', '#27452E', '#1C3321'] },
+  { id: 'crystal',     label: 'Crystal',       light: ['#F4FBFD', '#E1F3F8', '#C8E7F0'], dark: ['#3A4F57', '#2E4148', '#233238'] },
+];
+const AQ_SCENE_SANDS = [
+  { id: 'sand',   label: 'Golden sand',  light: ['#E6C48A', '#F1D9A8'], dark: ['#9C7F55', '#B8986A'] },
+  { id: 'white',  label: 'White sand',   light: ['#DDD9CE', '#F6F4EE'], dark: ['#8E8B82', '#A9A69C'] },
+  { id: 'black',  label: 'Black gravel', light: ['#2E2E33', '#4A4A52'], dark: ['#222226', '#3A3A40'] },
+  { id: 'brown',  label: 'Brown gravel', light: ['#8C6A4A', '#A9825C'], dark: ['#6B5038', '#806247'] },
+  { id: 'soil',   label: 'Aqua soil',    light: ['#3B2A20', '#5A4030'], dark: ['#2C1F18', '#443024'] },
+  { id: 'pink',   label: 'Pink sand',    light: ['#E9B8B5', '#F5D3CF'], dark: ['#9C7270', '#B08886'] },
+];
+
+/** CSS variables for a tank's chosen water and substrate. */
+function _aqLookVars(tank) {
+  const look = (tank && tank.look) || {};
+  const w = AQ_SCENE_WATERS.find(x => x.id === look.water) || AQ_SCENE_WATERS[0];
+  const s = AQ_SCENE_SANDS.find(x => x.id === look.sand) || AQ_SCENE_SANDS[0];
+  return `--w1:${w.light[0]};--w2:${w.light[1]};--w3:${w.light[2]};--w1d:${w.dark[0]};--w2d:${w.dark[1]};--w3d:${w.dark[2]};` +
+         `--s1:${s.light[0]};--s2:${s.light[1]};--s1d:${s.dark[0]};--s2d:${s.dark[1]};`;
+}
+
+/** Details tab: pick the water colour and substrate, with a little live preview. */
+function aqLookCardHtml(tank) {
+  const look = tank.look || {};
+  const sw = (list, key, cur, grad) => list.map(o => `
+      <button class="aq-swatch${(cur || list[0].id) === o.id ? ' active' : ''}" onclick="aqSetLook('${tank.id}','${key}','${o.id}')" aria-label="${o.label}" title="${o.label}">
+        <span style="background:${grad(o)}"></span><em>${o.label}</em></button>`).join('');
+  return `
+    <div class="add-card">
+      <div class="add-card-title">🎨 Tank look</div>
+      <div class="aq-look-preview">${aqSceneHtml(tank, { compact: true })}</div>
+      <div class="aq-form-label">Water</div>
+      <div class="aq-swatches">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`)}</div>
+      <div class="aq-form-label">Substrate</div>
+      <div class="aq-swatches">${sw(AQ_SCENE_SANDS, 'sand', look.sand, o => `linear-gradient(180deg, ${o.light[1]} 0 45%, ${o.light[0]} 45%)`)}</div>
+    </div>`;
+}
+
+function aqSetLook(tankId, key, id) {
+  aqUpdateTank(tankId, { [`look.${key}`]: id });
+}
+
 /** Small seeded random (stable per tank + species + index). */
 function _aqSeeded(str) {
   let h = 2166136261;
@@ -98,7 +146,7 @@ function aqSceneHtml(tank, opts) {
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '')).join('|') + murky + _aqSceneAspect(tank))().toString(36))}" style="${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
       ${swimmers}
@@ -112,10 +160,10 @@ function aqSceneHtml(tank, opts) {
     ${!compact && fish.length && hidden ? `<div class="aq-scene-note">${hidden === 1 ? '1 species without a picture yet isn\'t' : `${hidden} species without pictures yet aren't`} shown</div>` : ''}`;
 }
 
-/** Tap a swimmer: a named fish shows its name in a bubble first, then the guide card opens. */
+/** Tap a swimmer: a named fish shows its name in a bubble; any other fish opens its guide card. */
 function aqSceneTap(el, spIdx) {
   const name = el.dataset.name;
-  if (!name) { aqShowSpecies(spIdx); return; }
+  if (!name) { aqShowSpecies(spIdx, { fromTank: true }); return; }
   const scene = el.closest('.aq-scene');
   const old = scene.querySelector('.aq-name-bubble'); if (old) old.remove();
   const r = el.getBoundingClientRect(), s = scene.getBoundingClientRect();
@@ -124,10 +172,12 @@ function aqSceneTap(el, spIdx) {
   b.style.left = `${((r.left + r.width / 2 - s.left) / s.width * 100).toFixed(1)}%`;
   b.style.top = `${((r.top - s.top) / s.height * 100).toFixed(1)}%`;
   scene.appendChild(b);
-  setTimeout(() => { b.remove(); aqShowSpecies(spIdx); }, 1100);
+  setTimeout(() => b.remove(), 1800);
 }
 
 window.aqSceneHtml = aqSceneHtml;
+window.aqLookCardHtml = aqLookCardHtml;
+window.aqSetLook = aqSetLook;
 window.aqSceneAspect = _aqSceneAspect;
 window.aqSceneTap = aqSceneTap;
 window.aqSceneFish = aqSceneFish;

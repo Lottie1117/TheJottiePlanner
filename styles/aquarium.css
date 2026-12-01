@@ -383,10 +383,10 @@ html.dark .aq-ideal-src.rec { color: #81C784; }
 .aq-scene {
   position: relative; width: 100%; overflow: hidden; margin-bottom: 14px;
   border: 3px solid #8A4B32; border-radius: 18px;
-  background: linear-gradient(180deg, #CFEFF6 0%, #9ED8E8 45%, #6DBCD6 100%);
+  background: linear-gradient(180deg, var(--w1, #CFEFF6) 0%, var(--w2, #9ED8E8) 45%, var(--w3, #6DBCD6) 100%);
   box-shadow: inset 0 0 0 4px rgba(255,255,255,0.35), var(--shadow);
 }
-html.dark .aq-scene { border-color: #B97A5B; background: linear-gradient(180deg, #2B5C70 0%, #1F4A5E 50%, #163847 100%); }
+html.dark .aq-scene { border-color: #B97A5B; background: linear-gradient(180deg, var(--w1d, #2B5C70) 0%, var(--w2d, #1F4A5E) 50%, var(--w3d, #163847) 100%); }
 .aq-scene::before { /* glass glare + water line */
   content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
   background: linear-gradient(180deg, rgba(255,255,255,0.55) 0, rgba(255,255,255,0.55) 3%, transparent 3.5%),
@@ -395,9 +395,9 @@ html.dark .aq-scene { border-color: #B97A5B; background: linear-gradient(180deg,
 .aq-scene-rays { position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(100deg, rgba(255,255,255,0) 0 9%, rgba(255,255,255,0.13) 10% 13%, rgba(255,255,255,0) 14% 22%); }
 .aq-scene-sand { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 20%; z-index: 2; pointer-events: none; }
-.aq-sand-back { fill: #E6C48A; }
-.aq-sand-front { fill: #F1D9A8; stroke: #8A4B32; stroke-width: 0.35; vector-effect: non-scaling-stroke; }
-html.dark .aq-sand-back { fill: #9C7F55; } html.dark .aq-sand-front { fill: #B8986A; }
+.aq-sand-back { fill: var(--s1, #E6C48A); }
+.aq-sand-front { fill: var(--s2, #F1D9A8); stroke: #8A4B32; stroke-width: 0.35; vector-effect: non-scaling-stroke; }
+html.dark .aq-sand-back { fill: var(--s1d, #9C7F55); } html.dark .aq-sand-front { fill: var(--s2d, #B8986A); }
 .aq-swimmer-bottom { z-index: 3; }
 
 /* Swimmers: drift right then back (flipping to face the way they swim), with a gentle bob */
@@ -513,3 +513,13 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .dash-widget-slot:not(.dash-slot-full) .aq-dash-side, .aq-list-card:not(.full) .aq-dash-side { flex-direction: row; }
 .dash-widget-slot:not(.dash-slot-full) .aq-dash-side-btn, .aq-list-card:not(.full) .aq-dash-side-btn { min-height: 54px; }
 .aq-list-card:not(.full) .dash-hdr { flex-wrap: wrap; gap: 4px; }
+
+/* Tank look picker (Details) */
+.aq-look-preview .aq-scene { height: 120px; margin: 0 0 12px; border-width: 2px; border-radius: 14px; }
+.aq-look-preview .aq-swimmer { pointer-events: none; }
+.aq-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.aq-swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1.5px solid var(--border); background: var(--bg);
+  border-radius: 12px; padding: 7px 4px; cursor: pointer; font-family: inherit; color: var(--text); }
+.aq-swatch span { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #8A4B32; }
+.aq-swatch em { font-style: normal; font-size: 11px; font-weight: 700; text-align: center; line-height: 1.15; }
+.aq-swatch.active { border-color: var(--aq-blue); background: var(--aq-blue-light); }
