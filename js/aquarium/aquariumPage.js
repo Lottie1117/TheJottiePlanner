@@ -157,11 +157,15 @@ function aqRenderTank() {
   const kept = {};
   body.querySelectorAll('textarea[id], input[id]').forEach(i => { kept[i.id] = i.value; });
 
+  const oldScene = body.querySelector('.aq-scene');
   body.innerHTML = _aqTab === 'care' ? _aqCareHtml(tank)
                  : _aqTab === 'water' ? _aqWaterHtml(tank)
                  : _aqTab === 'details' ? _aqDetailsHtml(tank)
                  : _aqOverviewHtml(tank);
 
+  // Keep the living tank's swimmers mid-swim when nothing in it changed
+  const newScene = body.querySelector('.aq-scene');
+  if (oldScene && newScene && oldScene.dataset.key === newScene.dataset.key) newScene.replaceWith(oldScene);
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
   if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
 }
@@ -173,6 +177,7 @@ function _aqOverviewHtml(tank) {
     ? `Fed ${feeds.count}/${target} today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
     : `Not fed yet today (0/${target})`;
   return `
+    ${aqSceneHtml(tank)}
     ${aqCycleCardHtml(tank, _aqLogs.params)}
     ${_aqAdviceHtml(tank)}
     <div class="add-card">
@@ -229,12 +234,20 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         </div>
       </div>`;
     }
-    // Fish always show a count; plants only when there's more than one
-    const badge = kind === 'fish' || qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : '';
-    const art = kind === 'fish' && aqSpeciesArt(s.name);
+    if (kind === 'fish') {
+      // Tiles: the fish's picture, its name, and the count in the corner. Tap → guide card.
+      const sp = aqMatchSpecies(s.name), art = sp && aqSpeciesArt(sp);
+      return `
+      <div class="aq-fish-tile"${sp ? ` onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})" role="button" tabindex="0"` : ''}>
+        <span class="aq-fish-tile-count">${qty}</span>
+        <div class="aq-fish-tile-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🐟</span>'}</div>
+        <div class="aq-fish-tile-name">${aqEsc(s.name)}</div>
+      </div>`;
+    }
+    // Plants only show a count when there's more than one
+    const badge = qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : '';
     return `
       <div class="aq-stock-row">
-        ${art ? `<img class="aq-stock-art" src="${art}" alt="" loading="lazy">` : kind === 'fish' ? '<span class="aq-stock-art"></span>' : ''}
         <div class="aq-stock-name">${aqEsc(s.name)}</div>
         ${badge}
       </div>`;
@@ -253,7 +266,8 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
           ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
       </div>
-      ${rows || `<div class="dash-empty">${emptyText}</div>`}
+      ${!rows ? `<div class="dash-empty">${emptyText}</div>`
+        : kind === 'fish' && !editing ? `<div class="aq-fish-tiles">${rows}</div>` : rows}
     </div>`;
 }
 
