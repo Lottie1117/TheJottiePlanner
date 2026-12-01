@@ -122,7 +122,6 @@ function aqDashToggleTasks(tankId) {
 function _aqDashCard(tank) {
   const h = aqWaterHealth(tank);
   const c = _aqDashTaskCounts(tank);
-  const open = _aqDashOpen.has(tank.id) || _aqDashWcOpen === tank.id;
   const pending = c.total - c.done;
   return `
     <div class="dash-card-sm aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
@@ -137,14 +136,13 @@ function _aqDashCard(tank) {
             <span class="aq-health aq-health-${h.state}">${AQ_HEALTH_SVG}</span>
             <span class="aq-dash-side-lbl">${aqEsc(_aqDashHealthShort(h))}</span>
           </button>
-          <button class="aq-dash-side-btn aq-dash-tasks${pending ? ' has-pending' : ''}${open ? ' open' : ''}" aria-expanded="${open}"
-            onclick="event.stopPropagation(); aqDashToggleTasks('${tank.id}')">
+          <button class="aq-dash-side-btn aq-dash-tasks${pending ? ' has-pending' : ''}" aria-label="Today's tasks: ${c.done} of ${c.total} done"
+            onclick="event.stopPropagation(); aqDashOpenTank('${tank.id}', 'care')">
             <span class="aq-dash-count">${c.total ? `${c.done}/${c.total}` : '✨'}</span>
-            <span class="aq-dash-side-lbl">${c.total ? (pending ? 'tasks today ▾' : 'all done ✨') : 'nothing due'}</span>
+            <span class="aq-dash-side-lbl">${c.total ? (pending ? 'tasks today' : 'all done ✨') : 'nothing due'}</span>
           </button>
         </div>
       </div>
-      ${open ? `<div class="aq-dash-body">${_aqDashCardBody(tank)}</div>` : ''}
     </div>`;
 }
 
