@@ -26,6 +26,7 @@ const AQ_FISH_LIFE = {
   'Corydoras':           { zone: 'bottom', w: 11 },
   'Bristlenose pleco':   { zone: 'bottom', w: 16, still: true },
   'Cherry shrimp':       { zone: 'bottom', w: 7,  crawl: true },
+  'Amano shrimp':        { zone: 'bottom', w: 11, crawl: true },
 };
 const AQ_SCENE_MAX_EACH = 3;
 
