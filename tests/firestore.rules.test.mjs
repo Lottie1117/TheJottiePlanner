@@ -136,6 +136,8 @@ await t('Free: aquarium reads still fine', getDocs(collection(fran, 'households/
 await t('Plus: aquarium writes allowed', setDoc(doc(pat, 'households/PLUS/aquariumTanks/t1'), { name: 'Tank' }), true);
 await t('Free: aquarium products blocked', setDoc(doc(fran, 'households/FREE/aquariumProducts/p1'), { name: 'Prime' }), false);
 await t('Plus: aquarium products allowed', setDoc(doc(pat, 'households/PLUS/aquariumProducts/p1'), { name: 'Prime' }), true);
+await t('Free: tap water tests blocked', setDoc(doc(fran, 'households/FREE/aquariumTapWater/w1'), { nitrate: 20 }), false);
+await t('Plus: tap water tests allowed', setDoc(doc(pat, 'households/PLUS/aquariumTapWater/w1'), { nitrate: 20 }), true);
 await t('Plus: products not visible to another household', getDocs(collection(fran, 'households/PLUS/aquariumProducts')), false);
 await t('Free: Home Sweet Home writes blocked', setDoc(doc(fran, 'households/FREE/homeRooms/r1'), { x: 1 }), false);
 {

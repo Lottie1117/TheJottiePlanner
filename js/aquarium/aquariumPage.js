@@ -295,14 +295,20 @@ function aqToggleLogAll(kind) { _aqLogsAll[kind] = !_aqLogsAll[kind]; aqRenderTa
 function _aqAdviceHtml(tank) {
   const a = aqWaterChangeAdvice(tank);
   if (!a) return '';
-  const why = a.reasons.map(r => `<b>${r.param.label} ${_aqFmtNum(r.value)}${r.param.unit ? ' ' + r.param.unit : ''}</b> (${r.max > 0 ? `ideal max ${_aqFmtNum(r.max)}` : 'should be 0'})`).join(' · ');
+  const u = r => r.param.unit ? ' ' + r.param.unit : '';
+  const why = a.reasons.filter(r => !r.stuck).map(r => `<b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> (${r.max > 0 ? `ideal max ${_aqFmtNum(r.max)}` : 'should be 0'})`).join(' · ');
+  const stuck = a.reasons.filter(r => r.stuck).map(r => `
+      <div class="aq-suggest-warn">⚠️ <b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> is above your ideal max (${_aqFmtNum(r.max)}), but your tap water is ${_aqFmtNum(r.tap)}${u(r)} — water changes alone can't bring it into range. More live plants, mixing in RO water, or a higher range (if your fish are happy) can help.</div>`).join('');
+  const tapNote = a.tap ? `Allows for your tap water (${a.reasons.filter(r => r.tap != null).map(r => `${r.param.label} ${_aqFmtNum(r.tap)}${u(r)}`).join(', ')}).`
+                        : 'Assumes your fresh water has none of these — log a tap test on the Details tab to include it.';
   return `
     <div class="add-card aq-advice">
-      <div class="aq-advice-title">💧 Water change recommended: ${a.percent}%</div>
-      <div class="aq-advice-why">${why}</div>
+      <div class="aq-advice-title">💧 ${a.percent ? `Water change recommended: ${a.percent}%` : `${a.reasons.map(r => r.param.label).join(' & ')} above range`}</div>
+      ${why ? `<div class="aq-advice-why">${why}</div>` : ''}
+      ${stuck}
       ${a.repeat ? `<div class="aq-advice-why">That's more than it's safe to change in one go — do ${a.percent}% now, then test again tomorrow.</div>` : ''}
-      <button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${a.litres} L</button>
-      <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. Assumes your fresh water has none of these.</div>
+      ${a.percent ? `<button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${a.litres} L</button>` : ''}
+      <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. ${tapNote}</div>
     </div>`;
 }
 
@@ -551,7 +557,8 @@ function _aqDetailsHtml(tank) {
       <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
       ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
     </div>
-    ${_aqIdealSummaryHtml(tank)}`;
+    ${_aqIdealSummaryHtml(tank)}
+    ${aqTapCardHtml(tank)}`;
 }
 
 /** "Suggested for your fish" — from the species guide (aquariumSpecies.js). */
@@ -899,10 +906,13 @@ function aqSubmitWaterChange() {
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
-function aqOpenParamsSheet() {
-  _aqOpenSheet('aquarium-params', 'Log Test Results');
+let _aqParamsForTap = false;
+/** Test results form; { tap: true } logs a tap water test instead of a tank test. */
+function aqOpenParamsSheet(opts) {
+  _aqParamsForTap = !!(opts && opts.tap);
+  _aqOpenSheet('aquarium-params', _aqParamsForTap ? '🚰 Log Tap Water Test' : 'Log Test Results');
   document.getElementById('aq-p-date').value = AQ_HOST.todayKey();
-  document.getElementById('aq-p-fields').innerHTML = AQ_PARAMS.map(p => `
+  document.getElementById('aq-p-fields').innerHTML = (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).map(p => `
     <label class="aq-p-field">
       <span>${p.label}${p.unit ? ' <em>' + p.unit + '</em>' : ''}</span>
       <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}">
@@ -913,20 +923,25 @@ function aqSubmitParams() {
   const reading = { at: aqTimestampFromInput(document.getElementById('aq-p-date').value),
                     notes: document.getElementById('aq-p-notes').value.trim() };
   let any = false;
-  AQ_PARAMS.forEach(p => {
+  (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).forEach(p => {
     const v = document.getElementById('aq-p-' + p.id).value;
     reading[p.id] = v === '' ? null : Number(v);
     if (v !== '') any = true;
   });
   if (!any) { AQ_HOST.toast('Enter at least one result'); return; }
   AQ_HOST.closeSheet();
+  if (_aqParamsForTap) {
+    aqAddTapTest(reading).then(() => AQ_HOST.toast('🚰 Tap water test logged')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+    return;
+  }
   const tankId = _aqOpenTankId;
   aqAddParams(tankId, reading)
     .then(() => {
       const t = aqTankById(tankId);
       const a = t && aqWaterChangeAdvice({ ...t, lastParams: reading, lastWaterChange: null });
-      if (a) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} high — ${a.percent}% water change recommended`,
+      if (a && a.percent) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} high — ${a.percent}% water change recommended`,
         { label: 'Log it', onClick: () => aqOpenWaterChangeSheet(a.percent) });
+      else if (a) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} above range — see the tank's Water tab`);
       else AQ_HOST.toast('Test results logged 🧪');
     })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));

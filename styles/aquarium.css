@@ -351,3 +351,7 @@ html.dark .aq-rec-note { color: #F0B65A; }
 .aq-ideal-src.rec { color: #2E7D32; }
 html.dark .aq-ideal-src.rec { color: #81C784; }
 .aq-tab { font-size: 12px; }
+
+/* My tap water */
+.aq-tap-shared { font-size: 11px; font-weight: 700; color: var(--muted); }
+.aq-advice .aq-suggest-warn { margin-bottom: 10px; }

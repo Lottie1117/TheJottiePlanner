@@ -41,7 +41,7 @@ function _aqDashSteps(tank) {
   if (cond) steps.push({ key: 'dose', icon: '🧴', label: aqFmtDose(aqDoseFor(cond, _aqDashDose[tank.id]), cond.unit) });
   const wc = aqTaskList(tank).find(t => t.link === 'waterChange');
   const advice = aqWaterChangeAdvice(tank);
-  if (advice) steps.push({ key: 'water', icon: '🪣', label: `Water ${advice.percent}%`, alert: true });
+  if (advice && advice.percent) steps.push({ key: 'water', icon: '🪣', label: `Water ${advice.percent}%`, alert: true });
   else if (wc && aqTaskStatus(wc).state === 'due') steps.push({ key: 'water', icon: '🪣', label: 'Water' });
   if (aqTestDue(tank)) steps.push({ key: 'test', icon: '🧪', label: 'Test' });
   return steps;
@@ -62,7 +62,7 @@ function _aqDashNext(tank) {
 
 function _aqDashCardBody(tank) {
   if (_aqDashWcOpen === tank.id) {
-    const advice = aqWaterChangeAdvice(tank), rec = advice ? advice.percent : 0;
+    const advice = aqWaterChangeAdvice(tank), rec = advice && advice.percent ? advice.percent : 0;
     return `
       <div class="aq-dash-ask">Water change — how much?${rec ? ` <span class="aq-rec-note">★ recommended</span>` : ''}</div>
       <div class="luna-dash-scroll aq-wc-pick">
