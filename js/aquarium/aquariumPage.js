@@ -231,8 +231,10 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
     }
     // Fish always show a count; plants only when there's more than one
     const badge = kind === 'fish' || qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : '';
+    const art = kind === 'fish' && aqSpeciesArt(s.name);
     return `
       <div class="aq-stock-row">
+        ${art ? `<img class="aq-stock-art" src="${art}" alt="" loading="lazy">` : kind === 'fish' ? '<span class="aq-stock-art"></span>' : ''}
         <div class="aq-stock-name">${aqEsc(s.name)}</div>
         ${badge}
       </div>`;
@@ -802,6 +804,7 @@ function aqRenderGuide() {
 
   el.innerHTML = list.length ? list.map(sp => `
       <div class="aq-guide-row" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
+        <div class="aq-guide-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}</div>
         <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</div>
         ${_aqTempPill(sp[5])}
       </div>`).join('')
@@ -835,6 +838,7 @@ function aqShowSpecies(i) {
   }
   pop.innerHTML = `
     <div class="aq-sp-card" role="dialog" aria-modal="true" aria-label="${aqEsc(sp[0])}">
+      ${aqSpeciesArt(sp) ? `<img class="aq-sp-art" src="${aqSpeciesArt(sp)}" alt="${aqEsc(sp[0])} illustration">` : ''}
       <div class="aq-sp-head">
         <div class="aq-sp-name">${aqEsc(sp[0])}</div>
         ${_aqTempPill(sp[5])}

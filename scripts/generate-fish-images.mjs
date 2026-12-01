@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+/**
+ * Generate fish-guide illustrations with Google's Gemini image model (Vertex AI),
+ * all in one house style, using the smiling celestial pearl danio in
+ * scripts/fish-style/reference.webp as the style reference.
+ *
+ * Run from Cloud Shell (already signed in as you — no API key needed):
+ *   gcloud services enable aiplatform.googleapis.com     (once)
+ *   node scripts/generate-fish-images.mjs                 (all fish below)
+ *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
+ *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
+ *   node scripts/generate-fish-images.mjs --model <id> --location <region>
+ *
+ * For a fish that keeps coming out wrong, put a real photo of it in
+ * scripts/fish-refs/<file>.jpg (e.g. corydoras.jpg). It's used for body shape
+ * and markings only, and that folder is never committed.
+ *
+ * Images are saved to images/fish/<file>.png. Review them, redo any that look
+ * wrong with --only <file> --force, then zip and download:
+ *   zip -r fish.zip images/fish && cloudshell download fish.zip
+ */
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > -1 ? process.argv[i + 1] : def; };
+const PROJECT = arg('project', 'jottieplans');
+const LOCATION = arg('location', 'global');
+const MODEL = arg('model', 'gemini-2.5-flash-image');
+const ONLY = arg('only', null);
+const FORCE = process.argv.includes('--force');
+
+// ── The house style ─────────────────────────────────────────────────
+const STYLE = `
+Create ONE illustration of a single aquarium animal in EXACTLY the same art style as the reference image
+(a smiling celestial pearl danio). Match its look as closely as possible — line weight, colouring, eye, smile,
+blush and texture — so that the whole set looks like one illustrator drew it.
+
+ART STYLE (copy the reference):
+- Cute, friendly storybook / sticker illustration drawn with soft coloured pencils and gouache on paper, with a
+  visible fine pencil-grain texture across all the colour. Not a photo, not realistic, not flat vector.
+- BOLD, smooth, even outline in warm reddish-brown (not black) around the body and around every fin, like the
+  reference — clearly visible at small sizes.
+- Simplified, slightly rounded, chubby-but-accurate body shape. Strict side profile facing RIGHT, whole animal
+  visible, level, centred, filling about 80% of the image width.
+- RICH, saturated, warm colours with soft gradients (like the reference's deep indigo and glowing orange), lighter
+  towards the belly; markings painted as clean, simple shapes.
+- Fins: opaque-to-semi-translucent with clear, evenly spaced fin-ray lines drawn in a slightly darker tone of the
+  fin colour, and the species' fin markings as simple bold shapes.
+- THE FACE (most important): a BIG, round, glossy cartoon eye — dark brown/black pupil filling most of the eye,
+  a thin warm amber ring, one large white catch-light top-right plus one tiny one below; a small gentle curved
+  SMILE (unless the subject notes below say otherwise); a soft round rose-pink cheek blush just behind the eye; the gill line as one soft curve.
+- Soft even lighting. No cast shadow, no drop shadow.
+
+BACKGROUND: plain solid pure WHITE (#FFFFFF) only — never black, never dark, never coloured. No checkerboard, no transparency grid, no water, no plants,
+no gravel, no bubbles, no border, no frame, no text, no labels, no watermark.
+
+ACCURACY: the species' real body shape, fin shapes, fin count, markings and colours must still be correct and
+instantly recognisable to an expert fishkeeper — cute, but true to life. Take ONLY the art style from the
+reference; never copy its species, spots or colours.`.trim();
+
+// ── The fish (file name, species, what it must look like) ──────────
+const FISH = [
+  ['neon-tetra', 'Neon tetra (Paracheirodon innesi)',
+    'Small slim torpedo-shaped tetra. A vivid iridescent electric-blue stripe runs from the eye to the adipose fin; below it, bright red covers ONLY the rear half of the lower body, from mid-body to the tail base; silvery-white belly at the front. Clear, nearly colourless fins.'],
+  ['betta', 'Betta / Siamese fighting fish (Betta splendens), male veiltail',
+    'Male veiltail betta: deep red body with a blue iridescent sheen on the scales, very long flowing drooping tail fin, tall flowing dorsal fin and long flowing anal fin all in rich red with blue edges and fine rays. Upturned mouth, slender body, long thin pelvic fins.'],
+  ['guppy', 'Male fancy guppy (Poecilia reticulata)',
+    'Small slender male guppy with a large fan/delta tail that is longer than the body, patterned in orange, blue and black; body pale silvery-olive with iridescent blue and orange spots; small colourful dorsal fin.'],
+  ['corydoras', 'Bronze corydoras catfish (Corydoras aeneus)',
+    'A small, sturdy armoured catfish with an arched back, a tall triangular dorsal fin with a stiff first spine, a flat underside, a rounded head, a small adipose fin and a forked tail. NO SMILE on this fish: instead draw a small, simple rounded mouth right at the tip of the snout (keep the big friendly eye and the cheek blush). BARBELS — draw them like a little MOUSTACHE: two pairs of short, fleshy whiskers that sprout from that MOUTH, at its upper lip and corners, poking FORWARDS out in front of the face (ahead of the snout) and curling gently downwards at their tips. They must visibly start AT THE MOUTH. The chin and throat are smooth and bare — NOTHING hangs down from under the chin or throat, and no whiskers point straight down. Metallic bronze-tan body with a broad iridescent green-teal sheen along the flank, the bony plates shown as neat vertical seams along the side, pinkish-cream belly.'],
+  ['cherry-shrimp', 'Red cherry shrimp (Neocaridina davidi)',
+    'A small freshwater SHRIMP, not a fish (give it the same big friendly eye and smile style, adapted to a shrimp): bright cherry-red body that is slightly see-through, with a few paler speckles, curved segmented abdomen and fan tail, long thin antennae swept back, small walking legs and swimmerets underneath, small dark eyes on short stalks. Keep the same painted style and outline.'],
+  ['zebra-danio', 'Zebra danio (Danio rerio)',
+    'Slim, long, torpedo-shaped little fish. Its pattern is ONLY HORIZONTAL stripes running lengthways from the gill to the tail — about five thin, even, parallel lines of deep blue alternating with pale silvery-gold, like a pin-striped zebra lying on its side. There are NO vertical bars or bands at all. The stripes continue straight along into the middle of the tail fin, and the anal fin is striped lengthways too. Small dorsal fin, forked tail.'],
+  ['goldfish', 'Fancy goldfish, fantail (Carassius auratus)',
+    'Fantail goldfish: short, round, egg-shaped body in rich glowing orange. Its tail is a DOUBLE tail — two separate tail fins side by side, so you clearly see a large split, fanned tail with four rounded flowing lobes spreading out behind it. Tall dorsal fin; paired pelvic fins and a DOUBLE anal fin; all fins orange fading to paler translucent edges.'],
+  ['opaline-gourami', 'Opaline gourami (three-spot gourami colour form, Trichogaster trichopterus)',
+    'Oval, laterally compressed gourami with a pointed snout. The body is mostly pale SILVERY-WHITE with a soft pearly, opalescent sheen and only a faint icy pale-blue tint — NOT deep or saturated blue. Over it, a few soft irregular slate-blue / charcoal-blue marbled bars and blotches across the flank (darker but small and scattered, more on the back half). The PELVIC FEELERS are TWO VERY THIN, thread-like, WHITE filaments — as thin as a fine thread — starting just behind the gill cover and trailing back and down, LONGER THAN HALF THE BODY. Small pointed dorsal fin; a very long anal fin running from the belly to the tail; dorsal, anal and tail fins translucent pale silver-blue covered in tiny glittering pale-turquoise dots.'],
+  ['black-phantom-tetra', 'Black phantom tetra (Hyphessobrycon megalopterus), male',
+    'Deep-bodied, diamond-shaped tetra with a smoky silvery-grey body that has a soft lavender-violet sheen. Just behind the gill cover there is ONE bold black SHOULDER PATCH shaped like an upright tear-drop or dash — taller than it is wide, roughly as tall as the eye is wide, clearly visible (not a tiny dot, not a big blotch, not a full stripe). The patch is surrounded by a glowing IRIDESCENT ELECTRIC-BLUE halo / shimmer, brightest on either side of it, fading softly into the grey body. Very tall, sail-like jet-black dorsal fin with fine rays; a large black anal fin; black pelvic fins; small adipose fin; the forked tail is smoky dark grey to black.'],
+  ['bristlenose-pleco', 'Bristlenose pleco (Ancistrus sp.)',
+    'Armoured suckermouth catfish with a broad, flattened head and a flat belly; dark olive-brown body covered in small pale cream spots. Soft, fleshy branching BRISTLES grow from the TOP of the snout and around the upper lip, at the front of the face above and beside the smiling mouth — NOT under the chin or throat. The round sucker mouth sits low at the front of the snout, with two short barbels at its corners. Large spiny sail-like dorsal fin; wide spiny pectoral fins; small adipose fin; tail fin with a pale edge.'],
+];
+
+// ── Run ─────────────────────────────────────────────────────────────
+const token = execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim();
+const host = LOCATION === 'global' ? 'aiplatform.googleapis.com' : `${LOCATION}-aiplatform.googleapis.com`;
+const url = `https://${host}/v1/projects/${PROJECT}/locations/${LOCATION}/publishers/google/models/${MODEL}:generateContent`;
+const refs = ['reference.webp'].map(f => ({
+  inlineData: { mimeType: 'image/webp', data: fs.readFileSync(path.join(ROOT, 'scripts/fish-style', f)).toString('base64') },
+}));
+const outDir = path.join(ROOT, 'images/fish');
+fs.mkdirSync(outDir, { recursive: true });
+
+const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
+const list = FISH.filter(([file]) => !only || only.includes(file));
+if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map(f => f[0]).join(', ')}`); process.exit(1); }
+
+for (const [file, species, look] of list) {
+  const out = path.join(outDir, file + '.png');
+  if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); continue; }
+  process.stdout.write(`🎨 ${file} … `);
+  // Optional real photo for anatomy: scripts/fish-refs/<file>.jpg|jpeg|png|webp (kept out of git)
+  const photoExt = ['jpg', 'jpeg', 'png', 'webp'].find(e => fs.existsSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${e}`)));
+  const photo = photoExt ? [
+    { text: 'ANATOMY REFERENCE PHOTO of the real species — copy its exact body shape and proportions, head shape, eye position, mouth and barbel position, fin shapes and markings from this photo. Do NOT copy the photo\'s realism, lighting or background: draw it in the style of the style reference above.' },
+    { inlineData: { mimeType: photoExt === 'jpg' ? 'image/jpeg' : `image/${photoExt}`, data: fs.readFileSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`)).toString('base64') } },
+  ] : [];
+  if (photo.length) process.stdout.write('(using your photo) ');
+  const body = {
+    contents: [{ role: 'user', parts: [
+      { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
+      { text: `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
+    ] }],
+    generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.6 },
+  };
+  try {
+    let res, json;
+    for (let attempt = 1; ; attempt++) {   // Google rate-limits bursts: wait and retry
+      res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      json = await res.json();
+      const gotImage = res.ok && (json.candidates?.[0]?.content?.parts || []).some(p => p.inlineData);
+      if (gotImage || attempt === 5 || (res.status !== 429 && !res.ok)) break;
+      if (res.ok) { process.stdout.write('no picture, asking again … '); continue; }   // replied with text only
+      process.stdout.write(`busy, waiting ${attempt * 20}s … `);
+      await new Promise(r => setTimeout(r, attempt * 20000));
+    }
+    if (!res.ok) throw new Error(json.error ? json.error.message : res.statusText);
+    const img = (json.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
+    if (!img) throw new Error('no image returned' + (json.candidates?.[0]?.finishReason ? ` (${json.candidates[0].finishReason})` : ''));
+    fs.writeFileSync(out, Buffer.from(img.inlineData.data, 'base64'));
+    console.log('✓ saved images/fish/' + file + '.png');
+  } catch (e) {
+    console.log('✗ ' + e.message);
+  }
+  await new Promise(r => setTimeout(r, 4000));   // gentle pace between fish
+}
+console.log('\nDone. Review them, redo any with --only <name> --force, then:\n  zip -r fish.zip images/fish && cloudshell download fish.zip');
