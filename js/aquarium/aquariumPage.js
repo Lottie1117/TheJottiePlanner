@@ -2,7 +2,7 @@
  * Aquarium — Page
  * ────────────────
  * Renders the Aquarium section: the tank list and a tank's detail view
- * (Overview · Maintenance · Water tabs). All writes go through
+ * (Overview · Maintenance · Water · Details tabs). All writes go through
  * aquariumState.js. Forms open in the shared bottom sheet using the
  * `bs-tpl-aquarium*` templates in index.html.
  *
@@ -159,6 +159,7 @@ function aqRenderTank() {
 
   body.innerHTML = _aqTab === 'care' ? _aqCareHtml(tank)
                  : _aqTab === 'water' ? _aqWaterHtml(tank)
+                 : _aqTab === 'details' ? _aqDetailsHtml(tank)
                  : _aqOverviewHtml(tank);
 
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
@@ -196,11 +197,6 @@ function _aqOverviewHtml(tank) {
       <div class="add-card-title">📝 Notes</div>
       <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
         onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
-    </div>
-
-    <div class="add-card">
-      <div class="add-card-title">📐 Dimensions</div>
-      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
     </div>`;
 }
 
@@ -360,8 +356,7 @@ function _aqWaterHtml(tank) {
       <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
       <div class="aq-log-list">${pRows}</div>${_aqLogMore('params')}
     </div>
-    ${_aqChartCardHtml(tank)}
-    ${_aqIdealCardHtml(tank)}`;
+    ${_aqChartCardHtml(tank)}`;
 }
 
 // ── Water readings chart ─────────────────────────────────────────
@@ -406,7 +401,7 @@ function _aqChartCardHtml(tank) {
       </div>
       <div class="aq-chart-pills">${pills}</div>
       ${chart}
-      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${ideal[0]}–${ideal[1]}${param.unit ? ' ' + param.unit : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} below to shade it here.`}</div>
+      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${ideal[0]}–${ideal[1]}${param.unit ? ' ' + param.unit : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} on the <span class="aq-link" onclick="aqSetTab('details')">Details</span> tab to shade it here.`}</div>
     </div>`;
 }
 
@@ -456,7 +451,50 @@ function aqLineChart({ series, band, unit, label }) {
 // ── Ideal ranges (per tank, set by hand) ─────────────────────────
 function _aqFmtNum(v) { return Math.round(v * 100) / 100; }
 
-function _aqIdealCardHtml(tank) {
+/** A suggested range kept within the slider's scale (e.g. goldfish down to 10°C → 15°C). */
+function _aqClampToScale(paramId, r) {
+  const param = AQ_PARAMS.find(x => x.id === paramId);
+  return [Math.max(param.scale[0], Math.min(r[0], param.scale[1])), Math.min(param.scale[1], Math.max(r[1], param.scale[0]))];
+}
+
+/** 'none' (nothing set) · 'recommended' (pH/GH/KH/temp match the fish guide) · 'custom' */
+function aqIdealSource(tank) {
+  if (!AQ_PARAMS.some(p => aqIdeal(tank, p.id))) return 'none';
+  if (!(tank.fish || []).length) return 'custom';
+  const s = aqSuggestRanges(tank);
+  const sugg = AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]);
+  return sugg.length && sugg.every(p => {
+    const cur = aqIdeal(tank, p.id), want = _aqClampToScale(p.id, s.ranges[p.id]);
+    return cur && cur[0] === want[0] && cur[1] === want[1];
+  }) ? 'recommended' : 'custom';
+}
+
+/** Details tab: the ranges as small tiles, where they came from, and a Change button. */
+function _aqIdealSummaryHtml(tank) {
+  const set = AQ_PARAMS.filter(p => aqIdeal(tank, p.id));
+  const src = aqIdealSource(tank);
+  const canRecommend = (tank.fish || []).some(f => aqMatchSpecies(f.name));
+  const tiles = set.map(p => { const r = aqIdeal(tank, p.id); return `
+    <div class="aq-param-tile">
+      <div class="aq-param-val aq-ideal-tile-val">${_aqFmtNum(r[0])}–${_aqFmtNum(r[1])}</div>
+      <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
+    </div>`; }).join('');
+  const status = src === 'none' ? 'No ranges set yet'
+    : src === 'recommended' ? '<span class="aq-ideal-src rec">✓ Recommended ranges applied</span>'
+    : '<span class="aq-ideal-src">✎ Custom ranges applied</span>';
+  return `
+    <div class="add-card">
+      <div class="add-card-title">🎯 Ideal ranges</div>
+      ${set.length ? `<div class="aq-param-grid">${tiles}</div>` : `<div class="aq-hint" style="margin-top:0">Ideal ranges drive the 💧 health drop, the test results, the chart and water change advice.${canRecommend ? ' Recommended ranges are ready for your fish.' : ''}</div>`}
+      <div class="aq-ideal-foot">
+        <div class="aq-ideal-status">${status}</div>
+        <button class="aq-dose-go" onclick="aqOpenIdealSheet()">${set.length ? 'Change ranges' : 'Set ranges'}</button>
+      </div>
+    </div>`;
+}
+
+/** The sliders (+ suggestions), shown in a bottom sheet from "Change ranges". */
+function _aqIdealRowsHtml(tank) {
   const rows = AQ_PARAMS.map(p => {
     const r = aqIdeal(tank, p.id);
     const [smin, smax] = p.scale;
@@ -483,12 +521,37 @@ function _aqIdealCardHtml(tank) {
       </div>`;
   }).join('');
   return `
+    <div class="aq-hint" style="margin-top:0">Drag to set the healthy range for this tank. These drive the 💧 health drop, the test results, the chart and water change advice.</div>
+    ${_aqSuggestHtml(tank)}
+    ${rows}
+    <button class="btn-primary" style="margin-top:14px" onclick="AQ_HOST.closeSheet()">Done</button>`;
+}
+
+let _aqIdealDragging = false;
+function aqOpenIdealSheet() {
+  _aqOpenSheet('aquarium-ideal', '🎯 Ideal ranges');
+  aqRenderIdealSheet();
+}
+function aqRenderIdealSheet() {
+  const el = document.getElementById('aq-ideal-sheet');
+  const tank = aqTankById(_aqOpenTankId);
+  if (!el || !tank || _aqIdealDragging) return;
+  el.innerHTML = _aqIdealRowsHtml(tank);
+}
+
+/** Details tab: tank size + ideal ranges (equipment will live here too). */
+function _aqDetailsHtml(tank) {
+  const vol = aqVolumeLitres(tank);
+  return `
     <div class="add-card">
-      <div class="add-card-title">🎯 Ideal ranges</div>
-      <div class="aq-hint" style="margin-top:0">Drag to set the healthy range for this tank. These drive the 💧 health drop, the test results and the chart.</div>
-      ${_aqSuggestHtml(tank)}
-      ${rows}
-    </div>`;
+      <div class="aq-card-hdr">
+        <div class="add-card-title">📐 Dimensions</div>
+        <span class="aq-link" onclick="aqOpenTankSheet('${tank.id}')">Edit</span>
+      </div>
+      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
+      ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
+    </div>
+    ${_aqIdealSummaryHtml(tank)}`;
 }
 
 /** "Suggested for your fish" — from the species guide (aquariumSpecies.js). */
@@ -498,7 +561,7 @@ function _aqSuggestHtml(tank) {
   const fmt = (p, r) => `${p.label} ${r[0]}–${r[1]}${p.unit ? ' ' + p.unit.replace('°dH', '°dH') : ''}`;
   const suggested = AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]);
   const applied = suggested.length && suggested.every(p => {
-    const cur = aqIdeal(tank, p.id); return cur && cur[0] === s.ranges[p.id][0] && cur[1] === s.ranges[p.id][1];
+    const cur = aqIdeal(tank, p.id), want = _aqClampToScale(p.id, s.ranges[p.id]); return cur && cur[0] === want[0] && cur[1] === want[1];
   });
   const who = s.matched.map(m => `${aqEsc(m.sp[0])}${Number(m.qty) > 1 ? ' ×' + aqEsc(m.qty) : ''}`).join(', ');
   return `
@@ -521,11 +584,8 @@ async function aqApplySuggested(tankId) {
   const s = aqSuggestRanges(tank);
   const prev = {}, upd = {};
   AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]).forEach(p => {
-    const param = AQ_PARAMS.find(x => x.id === p.id);
-    const [lo, hi] = s.ranges[p.id];
     prev[`ideal.${p.id}`] = aqIdeal(tank, p.id) || AQ_HOST.deleteField();
-    // Keep within the slider's scale (e.g. goldfish down to 10°C → 15°C)
-    upd[`ideal.${p.id}`] = [Math.max(param.scale[0], Math.min(lo, param.scale[1])), Math.min(param.scale[1], Math.max(hi, param.scale[0]))];
+    upd[`ideal.${p.id}`] = _aqClampToScale(p.id, s.ranges[p.id]);
   });
   if (!Object.keys(upd).length) return;
   await aqUpdateTank(tankId, upd);
@@ -534,6 +594,7 @@ async function aqApplySuggested(tankId) {
 
 /** Live update while dragging (keeps min ≤ max, updates the label and track fill). */
 function aqIdealInput(input, paramId, which) {
+  _aqIdealDragging = true;
   const row = input.closest('.aq-ideal-row');
   const [a, b] = row.querySelectorAll('input[type=range]');
   let lo = Number(a.value), hi = Number(b.value);
@@ -548,6 +609,7 @@ function aqIdealInput(input, paramId, which) {
 }
 
 function aqIdealCommit(tankId, paramId) {
+  _aqIdealDragging = false;
   const row = document.querySelector(`.aq-ideal-row[data-param="${paramId}"]`);
   if (!row) return;
   const [a, b] = row.querySelectorAll('input[type=range]');
@@ -728,7 +790,7 @@ function aqRenderGuide() {
   const chip = document.getElementById('aq-guide-fits');
   chip.classList.toggle('active', fitsOn);
   chip.disabled = !hasRanges;
-  chip.title = hasRanges ? '' : 'Set ideal ranges on the Water tab first';
+  chip.title = hasRanges ? '' : 'Set ideal ranges on the Details tab first';
   chip.textContent = fitsOn ? `Fits this tank · ${list.length}` : 'Fits this tank';
 
   el.innerHTML = list.length ? list.map(sp => `
@@ -831,7 +893,7 @@ function aqSubmitWaterChange() {
   aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
     .then(() => {
       AQ_HOST.toast('Water change logged 💧');
-      const cond = aqConditioner();
+      const cond = aqConditioner(aqTankById(_aqOpenTankId));
       if (cond && litres > 0) setTimeout(() => aqOpenDoseSheet(cond.id, litres), 350);
     })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
@@ -976,6 +1038,7 @@ async function aqTankMenuDelete() {
 }
 
 aqOnUpdate(() => {
+  aqRenderIdealSheet();
   const sec = document.getElementById('aquarium-section');
   if (!sec || !sec.classList.contains('active')) return;
   if (_aqPendingOpenId && aqTankById(_aqPendingOpenId)) aqOpenTank(_aqPendingOpenId);
@@ -993,6 +1056,6 @@ Object.assign(window, {
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
   aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle,
-  aqSetChartPeriod, aqToggleLogAll, aqLineChart,
+  aqSetChartPeriod, aqToggleLogAll, aqLineChart, aqOpenIdealSheet, aqRenderIdealSheet, aqIdealSource,
   aqDaysAgo, aqDueCount,
 });

@@ -342,3 +342,12 @@ html.dark .aq-rec-note { color: #F0B65A; }
 .aq-dose-amount { font-size: 26px; font-weight: 800; color: var(--aq-blue); }
 .aq-dose-for { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .aq-dose-note { font-size: 13px; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+
+/* Ideal ranges summary (Details tab) */
+.aq-ideal-tile-val { font-size: 13px; }
+.aq-ideal-foot { display: flex; align-items: center; gap: 10px; }
+.aq-ideal-status { flex: 1; font-size: 13px; color: var(--muted); }
+.aq-ideal-src { font-weight: 700; color: var(--muted); }
+.aq-ideal-src.rec { color: #2E7D32; }
+html.dark .aq-ideal-src.rec { color: #81C784; }
+.aq-tab { font-size: 12px; }
