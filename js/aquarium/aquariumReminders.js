@@ -1,7 +1,7 @@
 /**
  * Aquarium — Reminders
  * ─────────────────────
- * Whenever a scheduled task falls due, one reminder goes to BOTH of you:
+ * Whenever a scheduled task falls due, one reminder goes to everyone sharing the tank:
  * an in-app bell notification, plus a push via the existing
  * `notifications` → sendShoppingNotification Cloud Function.
  *
@@ -12,7 +12,6 @@
  * cycle in a transaction, so between them only one reminder is sent.
  */
 
-const AQ_USERS = { forEach: fn => [U1(), U2()].forEach(fn) };   // both people in the household
 let _aqReminderTimer = null;
 
 /** Unique key for a task's current due cycle (changes each time it's done). */
@@ -21,7 +20,7 @@ function _aqDueKey(task) {
 }
 
 function aqCheckReminders() {
-  if (typeof db === 'undefined' || !db || !me) return;
+  if (!AQ_HOST.db() || !AQ_HOST.me()) return;
   AQ_STATE.tanks.forEach(tank => {
     aqTaskList(tank).forEach(task => {
       if (aqTaskStatus(task).state !== 'due') return;
@@ -33,8 +32,8 @@ function aqCheckReminders() {
 }
 
 function _aqSendReminder(tank, task, dueKey) {
-  const ref = db.collection('aquariumTanks').doc(tank.id);
-  db.runTransaction(async tx => {
+  const ref = AQ_HOST.db().collection('aquariumTanks').doc(tank.id);
+  AQ_HOST.db().runTransaction(async tx => {
     const snap = await tx.get(ref);
     const cur = snap.exists && snap.data().tasks && snap.data().tasks[task.id];
     if (!cur || cur.remindedFor === dueKey) return false; // other phone got there first
@@ -44,14 +43,7 @@ function _aqSendReminder(tank, task, dueKey) {
     if (!claimed) return;
     const title = `${task.icon} ${tank.name}: ${task.label}`;
     const subtitle = task.lastDone ? `Due today · every ${task.freqDays} day${task.freqDays === 1 ? '' : 's'}` : 'Not logged yet';
-    AQ_USERS.forEach(targetUser => {
-      db.collection('notifications').add({
-        targetUser, type: 'aquarium', icon: '🐠', title, subtitle, body: subtitle,
-        deepLink: { section: 'aquarium', tankId: tank.id },
-        read: false,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      }).catch(e => console.warn('aq reminder:', e));
-    });
+    AQ_HOST.notifyAll({ icon: '🐠', title, subtitle, deepLink: { section: 'aquarium', tankId: tank.id } });
   }).catch(e => console.warn('aq reminder tx:', e));
 }
 

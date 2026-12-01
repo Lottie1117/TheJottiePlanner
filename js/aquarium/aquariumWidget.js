@@ -30,7 +30,8 @@ function aqDashWidgetIds() {
 function _aqDashSteps(tank) {
   const steps = [];
   const feeds = aqFeedsToday(tank), target = aqFeedTarget(tank);
-  if (feeds.count < target) {
+  const fishless = aqIsCycling(tank) && tank.cycle.method !== 'fish-in';   // nothing to feed yet
+  if (feeds.count < target && !fishless) {
     steps.push({ key: 'feed', icon: '🍤', label: target > 1 ? `Feed ${feeds.count + 1}/${target}` : 'Feed' });
   }
   const cleaning = aqDueCleaningTasks(tank);
@@ -47,7 +48,7 @@ function _aqDashNext(tank) {
     .map(t => ({ t, s: aqTaskStatus(t) })).filter(x => x.s.dueAt)
     .map(x => ({ label: aqIsCleaningTask(x.t) ? 'Clean' : x.t.label, at: x.s.dueAt.getTime() }));
   const lastTest = aqLastTestAt(tank);
-  if (lastTest) ups.push({ label: 'Water test', at: lastTest + AQ_TEST_EVERY_DAYS * 86400000 });
+  if (lastTest) ups.push({ label: 'Water test', at: lastTest + aqTestEveryDays(tank) * 86400000 });
   if (!ups.length) return '';
   const next = ups.sort((a, b) => a.at - b.at)[0];
   const days = Math.max(1, Math.ceil((next.at - Date.now()) / 86400000));
@@ -87,7 +88,7 @@ function _aqDashCard(tank) {
   return `
     <div class="dash-card-sm aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
       <div class="dash-hdr">
-        <div class="dash-hdr-title">🐠 ${aqEsc(tank.name || 'Tank')}</div>
+        <div class="dash-hdr-title">🐠 ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}</div>
         <button class="aq-health aq-health-${h.state}" title="Water health: ${aqEsc(h.label)}" aria-label="Water health: ${aqEsc(h.label)}"
           onclick="event.stopPropagation(); aqDashOpenTank('${tank.id}', 'water')">${AQ_HEALTH_SVG}</button>
       </div>
@@ -109,8 +110,8 @@ function aqRenderDashWidget() {
 
 // ── Actions ──────────────────────────────────────────────────────
 function aqDashOpenTank(tankId, tab) {
-  if (typeof dashIsEditing === 'function' && dashIsEditing()) return;
-  navTo('aquarium');
+  if (AQ_HOST.dashEditing()) return;
+  AQ_HOST.goTo('aquarium');
   aqOpenTank(tankId);
   if (tab) aqSetTab(tab);
 }
@@ -125,7 +126,7 @@ function _aqDashAnimate(tankId, el, run) {
   setTimeout(() => {
     el.classList.add('luna-dash-step-leaving');
     setTimeout(async () => {
-      try { await run(); } catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
+      try { await run(); } catch (e) { AQ_HOST.toast('⚠️ Couldn\'t save — try again'); }
       _aqDashAnimating.delete(tankId);
       aqRenderDashWidget();
     }, 300);
@@ -141,13 +142,13 @@ function aqDashStep(tankId, key, el) {
   if (key === 'feed') {
     _aqDashAnimate(tankId, el, async () => {
       await aqLogFeed(tankId);
-      showToast(`🍤 ${name} fed`, { label: 'Undo', onClick: () => aqUndoFeed(tankId) });
+      AQ_HOST.toast(`🍤 ${name} fed`, { label: 'Undo', onClick: () => aqUndoFeed(tankId) });
     });
   }
   if (key === 'clean') {
     _aqDashAnimate(tankId, el, async () => {
       const res = await aqCompleteCleaning(tankId);
-      showToast(`🧽 Cleaned: ${res.labels.join(', ')}`, { label: 'Undo', onClick: () => res.undo() });
+      AQ_HOST.toast(`🧽 Cleaned: ${res.labels.join(', ')}`, { label: 'Undo', onClick: () => res.undo() });
     });
   }
 }
@@ -156,7 +157,7 @@ function aqDashWaterChange(tankId, percent, el) {
   _aqDashAnimate(tankId, el, async () => {
     _aqDashWcOpen = null;
     const undo = await aqQuickWaterChange(tankId, percent);
-    showToast(`🪣 ${percent}% water change logged`, { label: 'Undo', onClick: () => undo() });
+    AQ_HOST.toast(`🪣 ${percent}% water change logged`, { label: 'Undo', onClick: () => undo() });
   });
 }
 
@@ -171,7 +172,7 @@ aqOnUpdate(() => {
   const ids = aqDashWidgetIds().join(',');
   if (ids !== _aqDashTankIds) {
     _aqDashTankIds = ids;
-    if (typeof dashRebuildGrid === 'function') dashRebuildGrid();
+    AQ_HOST.dashRebuild();
   }
   aqRenderDashWidget();
 });
