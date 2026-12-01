@@ -101,7 +101,7 @@ for (const [file, species, look] of list) {
   const body = {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs,
-      { text: `${STYLE}\n\nSUBJECT: ${species}.\nWHAT IT MUST LOOK LIKE: ${look}` },
+      { text: `${STYLE}\n\nSUBJECT: ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.6 },
   };
@@ -110,7 +110,9 @@ for (const [file, species, look] of list) {
     for (let attempt = 1; ; attempt++) {   // Google rate-limits bursts: wait and retry
       res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       json = await res.json();
-      if (res.status !== 429 || attempt === 5) break;
+      const gotImage = res.ok && (json.candidates?.[0]?.content?.parts || []).some(p => p.inlineData);
+      if (gotImage || attempt === 5 || (res.status !== 429 && !res.ok)) break;
+      if (res.ok) { process.stdout.write('no picture, asking again … '); continue; }   // replied with text only
       process.stdout.write(`busy, waiting ${attempt * 20}s … `);
       await new Promise(r => setTimeout(r, attempt * 20000));
     }
