@@ -10,6 +10,7 @@
  *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
+ *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
  * For a fish that keeps coming out wrong, put a real photo of it in
@@ -140,17 +141,21 @@ const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
 const list = FISH.filter(([file, , , opts]) => (!only || only.includes(file)) && (!BATCH || String((opts || {}).batch || 1) === BATCH));
 if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map(f => f[0]).join(', ')}`); process.exit(1); }
 
-for (const [file, species, look] of list) {
+const made = [];   // images created in this run (zipped at the end)
+const PARALLEL = Math.max(1, Math.min(4, parseInt(arg('parallel', '3'), 10) || 3));   // drawn at the same time
+
+async function draw([file, species, look]) {
   const out = path.join(outDir, file + '.png');
-  if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); continue; }
-  process.stdout.write(`🎨 ${file} … `);
+  if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); return; }
+  const log = m => console.log(`${file}: ${m}`);
+  log('🎨 drawing…');
   // Optional real photo for anatomy: scripts/fish-refs/<file>.jpg|jpeg|png|webp (kept out of git)
   const photoExt = ['jpg', 'jpeg', 'png', 'webp'].find(e => fs.existsSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${e}`)));
   const photo = photoExt ? [
     { text: 'ANATOMY REFERENCE PHOTO of the real species — copy its exact body shape and proportions, head shape, eye position, mouth and barbel position, fin shapes and markings from this photo. Do NOT copy the photo\'s realism, lighting or background: draw it in the style of the style reference above.' },
     { inlineData: { mimeType: photoExt === 'jpg' ? 'image/jpeg' : `image/${photoExt}`, data: fs.readFileSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`)).toString('base64') } },
   ] : [];
-  if (photo.length) process.stdout.write('(using your photo) ');
+  if (photo.length) log('using your photo');
   const body = {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
@@ -165,18 +170,32 @@ for (const [file, species, look] of list) {
       json = await res.json();
       const gotImage = res.ok && (json.candidates?.[0]?.content?.parts || []).some(p => p.inlineData);
       if (gotImage || attempt === 5 || (res.status !== 429 && !res.ok)) break;
-      if (res.ok) { process.stdout.write('no picture, asking again … '); continue; }   // replied with text only
-      process.stdout.write(`busy, waiting ${attempt * 20}s … `);
+      if (res.ok) { log('no picture, asking again…'); continue; }   // replied with text only
+      log(`busy, waiting ${attempt * 20}s…`);
       await new Promise(r => setTimeout(r, attempt * 20000));
     }
     if (!res.ok) throw new Error(json.error ? json.error.message : res.statusText);
     const img = (json.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
     if (!img) throw new Error('no image returned' + (json.candidates?.[0]?.finishReason ? ` (${json.candidates[0].finishReason})` : ''));
     fs.writeFileSync(out, Buffer.from(img.inlineData.data, 'base64'));
-    console.log('✓ saved images/fish/' + file + '.png');
+    made.push(out);
+    log('✓ saved');
   } catch (e) {
-    console.log('✗ ' + e.message);
+    log('✗ ' + e.message);
   }
   await new Promise(r => setTimeout(r, 4000));   // gentle pace between fish
 }
-console.log('\nDone. Review them, redo any with --only <name> --force, then:\n  zip -r fish.zip images/fish && cloudshell download fish.zip');
+
+// A small pool: PARALLEL fish at a time
+const queue = [...list];
+await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await draw(queue.shift()); }));
+// Zip just this run's new images, ready to download
+const zipPath = path.join(ROOT, 'fish-new.zip');
+fs.rmSync(zipPath, { force: true });
+if (made.length) {
+  execSync(`zip -j -q ${JSON.stringify(zipPath)} ${made.map(f => JSON.stringify(f)).join(' ')}`);
+  console.log(`\n📦 ${made.length} new image${made.length === 1 ? '' : 's'} zipped. Download them with:\n  cloudshell download fish-new.zip`);
+} else {
+  console.log('\nNothing new was made, so there\'s nothing to download.');
+}
+console.log('\nTo redo one: node scripts/generate-fish-images.mjs --only <name> --force');
