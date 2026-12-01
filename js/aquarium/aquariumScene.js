@@ -44,42 +44,80 @@ const AQ_SCENE_WATERS = [
   { id: 'crystal',     label: 'Crystal',       light: ['#F4FBFD', '#E1F3F8', '#C8E7F0'], dark: ['#3A4F57', '#2E4148', '#233238'] },
 ];
 const AQ_SCENE_SANDS = [
-  { id: 'sand',   label: 'Golden sand',  light: ['#E6C48A', '#F1D9A8'], dark: ['#9C7F55', '#B8986A'] },
-  { id: 'white',  label: 'White sand',   light: ['#DDD9CE', '#F6F4EE'], dark: ['#8E8B82', '#A9A69C'] },
-  { id: 'black',  label: 'Black gravel', light: ['#2E2E33', '#4A4A52'], dark: ['#222226', '#3A3A40'] },
-  { id: 'brown',  label: 'Brown gravel', light: ['#8C6A4A', '#A9825C'], dark: ['#6B5038', '#806247'] },
-  { id: 'soil',   label: 'Aqua soil',    light: ['#3B2A20', '#5A4030'], dark: ['#2C1F18', '#443024'] },
-  { id: 'pink',   label: 'Pink sand',    light: ['#E9B8B5', '#F5D3CF'], dark: ['#9C7270', '#B08886'] },
+  { id: 'sand',   label: 'Golden', light: ['#E6C48A', '#F1D9A8'], dark: ['#9C7F55', '#B8986A'] },
+  { id: 'white',  label: 'Light',  light: ['#DDD9CE', '#F6F4EE'], dark: ['#8E8B82', '#A9A69C'] },
+  { id: 'black',  label: 'Black',  light: ['#2E2E33', '#4A4A52'], dark: ['#222226', '#3A3A40'] },
 ];
+
+/** Mix a #rrggbb colour towards another (t = 0…1). */
+function _aqMix(hex, to, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const a = p(hex), b = p(to);
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+/** 'Other' colours: shades worked out from the one colour picked. */
+function _aqCustomWater(c) {
+  return { light: [_aqMix(c, '#ffffff', 0.6), _aqMix(c, '#ffffff', 0.3), c],
+           dark: [_aqMix(c, '#000000', 0.45), _aqMix(c, '#000000', 0.58), _aqMix(c, '#000000', 0.7)] };
+}
+function _aqCustomSand(c) {
+  return { light: [_aqMix(c, '#000000', 0.15), c], dark: [_aqMix(c, '#000000', 0.5), _aqMix(c, '#000000', 0.38)] };
+}
+const _aqHex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
 
 /** CSS variables for a tank's chosen water and substrate. */
 function _aqLookVars(tank) {
   const look = (tank && tank.look) || {};
-  const w = AQ_SCENE_WATERS.find(x => x.id === look.water) || AQ_SCENE_WATERS[0];
-  const s = AQ_SCENE_SANDS.find(x => x.id === look.sand) || AQ_SCENE_SANDS[0];
+  const w = look.water === 'custom' && _aqHex(look.waterColor) ? _aqCustomWater(look.waterColor)
+    : AQ_SCENE_WATERS.find(x => x.id === look.water) || AQ_SCENE_WATERS[0];
+  const s = look.sand === 'custom' && _aqHex(look.sandColor) ? _aqCustomSand(look.sandColor)
+    : AQ_SCENE_SANDS.find(x => x.id === look.sand) || AQ_SCENE_SANDS[0];
   return `--w1:${w.light[0]};--w2:${w.light[1]};--w3:${w.light[2]};--w1d:${w.dark[0]};--w2d:${w.dark[1]};--w3d:${w.dark[2]};` +
          `--s1:${s.light[0]};--s2:${s.light[1]};--s1d:${s.dark[0]};--s2d:${s.dark[1]};`;
 }
 
-/** Details tab: pick the water colour and substrate, with a little live preview. */
-function aqLookCardHtml(tank) {
+/** Tank look pop-up (✎ on the living tank): water colour and substrate, with a little live preview. */
+function aqOpenLookSheet() {
+  _aqOpenSheet('aquarium-look', '🎨 Tank look');
+  aqRenderLookSheet();
+}
+function aqRenderLookSheet() {
+  const el = document.getElementById('aq-look-sheet');
+  const tank = aqTankById(_aqOpenTankId);
+  if (el && tank) el.innerHTML = aqLookCardHtml(tank, { inSheet: true });
+}
+
+function aqLookCardHtml(tank, opts) {
+  const inSheet = !!(opts && opts.inSheet);
   const look = tank.look || {};
-  const sw = (list, key, cur, grad) => list.map(o => `
-      <button class="aq-swatch${(cur || list[0].id) === o.id ? ' active' : ''}" onclick="aqSetLook('${tank.id}','${key}','${o.id}')" aria-label="${o.label}" title="${o.label}">
-        <span style="background:${grad(o)}"></span><em>${o.label}</em></button>`).join('');
+  const sw = (list, key, cur, grad, custom) => list.map(o => `
+      <button class="aq-swatch${(cur || list[0].id) === o.id || (cur === 'custom' && !_aqHex(custom) && o === list[0]) ? ' active' : ''}" onclick="aqSetLook('${tank.id}','${key}','${o.id}')" aria-label="${o.label}" title="${o.label}">
+        <span style="background:${grad(o)}"></span><em>${o.label}</em></button>`).join('') + `
+      <label class="aq-swatch aq-swatch-other${cur === 'custom' && _aqHex(custom) ? ' active' : ''}" title="Pick any colour">
+        <span style="background:${_aqHex(custom) && cur === 'custom' ? grad(key === 'water' ? { light: _aqCustomWater(custom).light } : { light: _aqCustomSand(custom).light }) : 'conic-gradient(#f44, #fb4, #ef4, #4e6, #4cf, #66f, #d4f, #f44)'}"></span><em>Other</em>
+        <input type="color" value="${_aqHex(custom) || (key === 'water' ? '#6dbcd6' : '#e6c48a')}" aria-label="Pick a ${key === 'water' ? 'water' : 'substrate'} colour"
+          onchange="aqSetLookColour('${tank.id}','${key}',this.value)">
+      </label>`;
   return `
-    <div class="add-card">
-      <div class="add-card-title">🎨 Tank look</div>
+    <div class="${inSheet ? 'aq-look-sheet' : 'add-card'}">
+      ${inSheet ? '' : '<div class="add-card-title">🎨 Tank look</div>'}
       <div class="aq-look-preview">${aqSceneHtml(tank, { compact: true })}</div>
       <div class="aq-form-label">Water</div>
-      <div class="aq-swatches">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`)}</div>
+      <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`, look.waterColor)}</div>
       <div class="aq-form-label">Substrate</div>
-      <div class="aq-swatches">${sw(AQ_SCENE_SANDS, 'sand', look.sand, o => `linear-gradient(180deg, ${o.light[1]} 0 45%, ${o.light[0]} 45%)`)}</div>
+      <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_SANDS, 'sand', look.sand, o => `linear-gradient(180deg, ${o.light[1]} 0 45%, ${o.light[0]} 45%)`, look.sandColor)}</div>
+      ${inSheet ? '<button class="btn-primary" onclick="AQ_HOST.closeSheet()">Done</button>' : ''}
     </div>`;
 }
 
 function aqSetLook(tankId, key, id) {
   aqUpdateTank(tankId, { [`look.${key}`]: id });
+}
+
+/** 'Other': save the picked colour for water or substrate. */
+function aqSetLookColour(tankId, key, colour) {
+  if (!_aqHex(colour)) return;
+  aqUpdateTank(tankId, { [`look.${key}`]: 'custom', [`look.${key === 'water' ? 'waterColor' : 'sandColor'}`]: colour.toLowerCase() });
 }
 
 /** Small seeded random (stable per tank + species + index). */
@@ -148,6 +186,7 @@ function aqSceneHtml(tank, opts) {
   return `
     <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
+      ${compact ? '' : '<button class="aq-scene-edit" onclick="event.stopPropagation(); aqOpenLookSheet()" aria-label="Change the tank\'s look"><span class="aq-pencil">✎</span></button>'}
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
       ${swimmers}
       <svg class="aq-scene-sand" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
@@ -160,10 +199,11 @@ function aqSceneHtml(tank, opts) {
     ${!compact && fish.length && hidden ? `<div class="aq-scene-note">${hidden === 1 ? '1 species without a picture yet isn\'t' : `${hidden} species without pictures yet aren't`} shown</div>` : ''}`;
 }
 
-/** Tap a swimmer: a named fish shows its name in a bubble; any other fish opens its guide card. */
+/** Tap a swimmer: a bubble with its name (or its species if it has no name). */
 function aqSceneTap(el, spIdx) {
-  const name = el.dataset.name;
-  if (!name) { aqShowSpecies(spIdx, { fromTank: true }); return; }
+  // A named fish shows its name; any other fish shows its species
+  const name = el.dataset.name || (AQ_SPECIES[spIdx] || [])[0];
+  if (!name) return;
   const scene = el.closest('.aq-scene');
   const old = scene.querySelector('.aq-name-bubble'); if (old) old.remove();
   const r = el.getBoundingClientRect(), s = scene.getBoundingClientRect();
@@ -178,6 +218,10 @@ function aqSceneTap(el, spIdx) {
 window.aqSceneHtml = aqSceneHtml;
 window.aqLookCardHtml = aqLookCardHtml;
 window.aqSetLook = aqSetLook;
+window.aqSetLookColour = aqSetLookColour;
+window.aqOpenLookSheet = aqOpenLookSheet;
+window.aqRenderLookSheet = aqRenderLookSheet;
+aqOnUpdate(() => aqRenderLookSheet());
 window.aqSceneAspect = _aqSceneAspect;
 window.aqSceneTap = aqSceneTap;
 window.aqSceneFish = aqSceneFish;

@@ -571,7 +571,6 @@ function _aqDetailsHtml(tank) {
       <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
       ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
     </div>
-    ${aqLookCardHtml(tank)}
     ${_aqIdealSummaryHtml(tank)}
     ${aqTapCardHtml(tank)}
     ${aqFameCardHtml(tank)}`;
