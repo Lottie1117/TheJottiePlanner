@@ -71,7 +71,7 @@ function aqRenderFishSheet() {
     </div>
     ${nameBlock}
     <div class="aq-fs-actions">
-      ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">📖 Guide card</button>` : ''}
+      ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)}, { fromTank: true })">📖 Guide card</button>` : ''}
       ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">🔀 Move to another tank</button>` : ''}
       <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">👋 Say goodbye</button>
     </div>
