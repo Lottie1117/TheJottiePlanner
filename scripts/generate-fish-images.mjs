@@ -51,7 +51,7 @@ ART STYLE (copy the reference):
   fin colour, and the species' fin markings as simple bold shapes.
 - THE FACE (most important): a BIG, round, glossy cartoon eye — dark brown/black pupil filling most of the eye,
   a thin warm amber ring, one large white catch-light top-right plus one tiny one below; a small gentle curved
-  SMILE; a soft round rose-pink cheek blush just behind the eye; the gill line as one soft curve.
+  SMILE (unless the subject notes below say otherwise); a soft round rose-pink cheek blush just behind the eye; the gill line as one soft curve.
 - Soft even lighting. No cast shadow, no drop shadow.
 
 BACKGROUND: plain solid pure WHITE (#FFFFFF) only — never black, never dark, never coloured. No checkerboard, no transparency grid, no water, no plants,
@@ -70,7 +70,7 @@ const FISH = [
   ['guppy', 'Male fancy guppy (Poecilia reticulata)',
     'Small slender male guppy with a large fan/delta tail that is longer than the body, patterned in orange, blue and black; body pale silvery-olive with iridescent blue and orange spots; small colourful dorsal fin.'],
   ['corydoras', 'Bronze corydoras catfish (Corydoras aeneus)',
-    'A small, sturdy armoured catfish with an arched back, a tall triangular dorsal fin with a stiff first spine, a flat underside, a rounded head, a small adipose fin and a forked tail. BARBELS — draw them like a little MOUSTACHE: two pairs of short, fleshy whiskers that sprout from the UPPER LIP at the CORNERS OF THE SMILE, poking FORWARDS out in front of the face (ahead of the snout) and curling gently downwards at their tips. They must visibly start AT THE MOUTH. The chin and throat are smooth and bare — NOTHING hangs down from under the chin or throat, and no whiskers point straight down. Metallic bronze-tan body with a broad iridescent green-teal sheen along the flank, the bony plates shown as neat vertical seams along the side, pinkish-cream belly.'],
+    'A small, sturdy armoured catfish with an arched back, a tall triangular dorsal fin with a stiff first spine, a flat underside, a rounded head, a small adipose fin and a forked tail. NO SMILE on this fish: instead draw a small, simple rounded mouth right at the tip of the snout (keep the big friendly eye and the cheek blush). BARBELS — draw them like a little MOUSTACHE: two pairs of short, fleshy whiskers that sprout from that MOUTH, at its upper lip and corners, poking FORWARDS out in front of the face (ahead of the snout) and curling gently downwards at their tips. They must visibly start AT THE MOUTH. The chin and throat are smooth and bare — NOTHING hangs down from under the chin or throat, and no whiskers point straight down. Metallic bronze-tan body with a broad iridescent green-teal sheen along the flank, the bony plates shown as neat vertical seams along the side, pinkish-cream belly.'],
   ['cherry-shrimp', 'Red cherry shrimp (Neocaridina davidi)',
     'A small freshwater SHRIMP, not a fish (give it the same big friendly eye and smile style, adapted to a shrimp): bright cherry-red body that is slightly see-through, with a few paler speckles, curved segmented abdomen and fan tail, long thin antennae swept back, small walking legs and swimmerets underneath, small dark eyes on short stalks. Keep the same painted style and outline.'],
   ['zebra-danio', 'Zebra danio (Danio rerio)',
