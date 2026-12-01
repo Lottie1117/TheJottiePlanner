@@ -76,8 +76,19 @@ function _aqLookVars(tank) {
          `--s1:${s.light[0]};--s2:${s.light[1]};--s1d:${s.dark[0]};--s2d:${s.dark[1]};`;
 }
 
-/** Details tab: pick the water colour and substrate, with a little live preview. */
-function aqLookCardHtml(tank) {
+/** Tank look pop-up (✎ on the living tank): water colour and substrate, with a little live preview. */
+function aqOpenLookSheet() {
+  _aqOpenSheet('aquarium-look', '🎨 Tank look');
+  aqRenderLookSheet();
+}
+function aqRenderLookSheet() {
+  const el = document.getElementById('aq-look-sheet');
+  const tank = aqTankById(_aqOpenTankId);
+  if (el && tank) el.innerHTML = aqLookCardHtml(tank, { inSheet: true });
+}
+
+function aqLookCardHtml(tank, opts) {
+  const inSheet = !!(opts && opts.inSheet);
   const look = tank.look || {};
   const sw = (list, key, cur, grad, custom) => list.map(o => `
       <button class="aq-swatch${(cur || list[0].id) === o.id || (cur === 'custom' && !_aqHex(custom) && o === list[0]) ? ' active' : ''}" onclick="aqSetLook('${tank.id}','${key}','${o.id}')" aria-label="${o.label}" title="${o.label}">
@@ -88,13 +99,14 @@ function aqLookCardHtml(tank) {
           onchange="aqSetLookColour('${tank.id}','${key}',this.value)">
       </label>`;
   return `
-    <div class="add-card">
-      <div class="add-card-title">🎨 Tank look</div>
+    <div class="${inSheet ? 'aq-look-sheet' : 'add-card'}">
+      ${inSheet ? '' : '<div class="add-card-title">🎨 Tank look</div>'}
       <div class="aq-look-preview">${aqSceneHtml(tank, { compact: true })}</div>
       <div class="aq-form-label">Water</div>
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`, look.waterColor)}</div>
       <div class="aq-form-label">Substrate</div>
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_SANDS, 'sand', look.sand, o => `linear-gradient(180deg, ${o.light[1]} 0 45%, ${o.light[0]} 45%)`, look.sandColor)}</div>
+      ${inSheet ? '<button class="btn-primary" onclick="AQ_HOST.closeSheet()">Done</button>' : ''}
     </div>`;
 }
 
@@ -174,6 +186,7 @@ function aqSceneHtml(tank, opts) {
   return `
     <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
+      ${compact ? '' : '<button class="aq-scene-edit" onclick="event.stopPropagation(); aqOpenLookSheet()" aria-label="Change the tank\'s look"><span class="aq-pencil">✎</span></button>'}
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
       ${swimmers}
       <svg class="aq-scene-sand" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
@@ -206,6 +219,9 @@ window.aqSceneHtml = aqSceneHtml;
 window.aqLookCardHtml = aqLookCardHtml;
 window.aqSetLook = aqSetLook;
 window.aqSetLookColour = aqSetLookColour;
+window.aqOpenLookSheet = aqOpenLookSheet;
+window.aqRenderLookSheet = aqRenderLookSheet;
+aqOnUpdate(() => aqRenderLookSheet());
 window.aqSceneAspect = _aqSceneAspect;
 window.aqSceneTap = aqSceneTap;
 window.aqSceneFish = aqSceneFish;
