@@ -25,9 +25,17 @@ const AQ_HEALTH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true">
   <path class="aq-plus" d="M12 11.2v7.2M8.4 14.8h7.2"/></svg>`;
 
 /** Dashboard widget ids for the current tanks (used by dashGetOrder). */
+/** Dashboard widget ids for the tanks shown on the dashboard (tank.onDashboard !== false). */
 function aqDashWidgetIds() {
-  return AQ_STATE.tanks.map(t => 'aq-tank-' + t.id);
+  return AQ_STATE.tanks.filter(t => t.onDashboard !== false).map(t => 'aq-tank-' + t.id);
 }
+
+/** Card width by tank shape: squarish tanks get a half-width card (the user can still resize). */
+function aqDashDefaultSize(widgetId) {
+  const tank = aqTankById(String(widgetId).replace('aq-tank-', ''));
+  return tank && aqSceneAspect(tank) < 1.35 ? 'half' : 'full';
+}
+function aqTankIcon(tank) { return (tank && tank.icon) || '🐠'; }
 
 function _aqDashSteps(tank) {
   const steps = [];
@@ -119,14 +127,17 @@ function aqDashToggleTasks(tankId) {
   aqRenderDashWidget();
 }
 
-function _aqDashCard(tank) {
+function _aqDashCard(tank, opts) {
+  const inList = !!(opts && opts.inList);
   const h = aqWaterHealth(tank);
   const c = _aqDashTaskCounts(tank);
   const pending = c.total - c.done;
   return `
     <div class="dash-card-sm aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
       <div class="dash-hdr">
-        <div class="dash-hdr-title">🐠 ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}</div>
+        <div class="dash-hdr-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}</div>
+        ${inList ? `<button class="aq-pin${tank.onDashboard !== false ? ' on' : ''}" onclick="event.stopPropagation(); aqToggleOnDashboard('${tank.id}')"
+            aria-pressed="${tank.onDashboard !== false}" title="${tank.onDashboard !== false ? 'Shown on Today — tap to hide' : 'Hidden from Today — tap to show'}">${tank.onDashboard !== false ? '📌 On Today' : 'Show on Today'}</button>` : ''}
       </div>
       <div class="aq-dash-split">
         <div class="aq-dash-tank">${aqSceneHtml(tank, { compact: true })}</div>
@@ -244,5 +255,5 @@ aqOnUpdate(() => {
 });
 
 Object.assign(window, {
-  aqDashWidgetIds, aqRenderDashWidget, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc, aqDashToggleTasks,
+  aqDashWidgetIds, aqDashDefaultSize, aqTankIcon, aqRenderDashWidget, _aqDashCard, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc, aqDashToggleTasks,
 });

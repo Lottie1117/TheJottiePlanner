@@ -493,3 +493,23 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .aq-dash-tasks.has-pending { border-color: var(--aq-blue); }
 .aq-dash-tasks.open { background: var(--aq-blue-light); }
 .aq-dash-card .aq-dash-body { margin-top: 10px; }
+
+/* Tank icon picker */
+.aq-icon-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.aq-icon-pick button { width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg); font-size: 20px; cursor: pointer; }
+.aq-icon-pick button.active { border-color: var(--aq-blue); background: var(--aq-blue-light); box-shadow: 0 0 0 2px var(--aq-blue-light); }
+
+/* Aquarium list: the dashboard cards, squarish tanks half width */
+.aq-list-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.aq-list-card.full { grid-column: span 2; }
+.aq-list-card > .dash-card-sm { height: 100%; }
+.aq-add-tank { width: 100%; height: 46px; }
+.aq-pin { border: 1px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+.aq-pin.on { border-color: var(--aq-blue); color: var(--aq-blue); background: var(--aq-blue-light); }
+
+/* Half-width tank cards (squarish tanks): tank on top in its real shape, buttons in a row underneath */
+.dash-widget-slot:not(.dash-slot-full) .aq-dash-split, .aq-list-card:not(.full) .aq-dash-split { grid-template-columns: 1fr; }
+.dash-widget-slot:not(.dash-slot-full) .aq-dash-tank .aq-scene, .aq-list-card:not(.full) .aq-dash-tank .aq-scene { aspect-ratio: var(--ar, 1); height: auto; min-height: 0; }
+.dash-widget-slot:not(.dash-slot-full) .aq-dash-side, .aq-list-card:not(.full) .aq-dash-side { flex-direction: row; }
+.dash-widget-slot:not(.dash-slot-full) .aq-dash-side-btn, .aq-list-card:not(.full) .aq-dash-side-btn { min-height: 54px; }
+.aq-list-card:not(.full) .dash-hdr { flex-wrap: wrap; gap: 4px; }

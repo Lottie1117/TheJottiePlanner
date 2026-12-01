@@ -4982,7 +4982,7 @@ function dashSaveSizes() {
 function dashGetWidgetSize(id) {
   if (DASH_ALWAYS_FULL.has(id)) return 'full';
   const sizes = dashGetSizes();
-  return (sizes[id] || (id.startsWith('aq-tank-') ? 'full' : id.startsWith('pet-') ? (sizes.luna || 'half') : 'half'));
+  return (sizes[id] || (id.startsWith('aq-tank-') ? (typeof aqDashDefaultSize === 'function' ? aqDashDefaultSize(id) : 'full') : id.startsWith('pet-') ? (sizes.luna || 'half') : 'half'));
 }
 
 function dashSetWidgetSize(id, size) {

@@ -120,33 +120,30 @@ function aqRenderList() {
       <button class="btn-primary" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
     return;
   }
-  el.innerHTML = AQ_STATE.tanks.map(t => {
-    const fishCount = (t.fish || []).reduce((n, f) => n + (Number(f.qty) || 0), 0);
-    const plantCount = (t.plants || []).length;
-    const due = aqDueCount(t);
-    const wc = t.lastWaterChange && t.lastWaterChange.at;
-    return `
-      <div class="aq-tank-card" onclick="aqOpenTank('${t.id}')">
-        <div class="aq-tank-card-icon">🐠</div>
-        <div class="aq-tank-card-body">
-          <div class="aq-tank-card-name">${aqEsc(t.name)}</div>
-          <div class="aq-tank-card-meta">${aqVolumeLitres(t)} L · 🐟 ${fishCount} · 🌿 ${plantCount}</div>
-          <div class="aq-chip-row">
-            <span class="dash-chip chip-far">💧 ${wc ? aqDaysAgo(wc) : 'No water change yet'}</span>
-            ${aqIsCycling(t) ? `<span class="dash-chip aq-chip-cycle">🔄 Cycling · day ${aqCycleDay(t)}</span>` : ''}
-            ${due ? `<span class="dash-chip aq-chip-due">${due} due</span>` : ''}
-          </div>
-        </div>
-        <div class="aq-chevron">›</div>
-      </div>`;
-  }).join('');
+  // The same cards as the dashboard (squarish tanks half width), each with a "show on Today" pin
+  const old = {};
+  el.querySelectorAll('.aq-list-card').forEach(c => { const sc = c.querySelector('.aq-scene'); if (sc) old[c.dataset.tank] = sc; });
+  el.innerHTML = `<div class="aq-list-grid">${AQ_STATE.tanks.map(t => `
+      <div class="aq-list-card${aqDashDefaultSize('aq-tank-' + t.id) === 'full' ? ' full' : ''}" data-tank="${t.id}">${_aqDashCard(t, { inList: true })}</div>`).join('')}
+    </div>
+    <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
+  el.querySelectorAll('.aq-list-card').forEach(c => {
+    const sc = c.querySelector('.aq-scene'), was = old[c.dataset.tank];
+    if (sc && was && was.dataset.key === sc.dataset.key) sc.replaceWith(was);
+  });
+}
+
+function aqToggleOnDashboard(tankId) {
+  const t = aqTankById(tankId); if (!t) return;
+  const show = t.onDashboard === false;
+  aqUpdateTank(tankId, { onDashboard: show }).then(() => AQ_HOST.toast(show ? `📌 ${t.name} is on Today` : `${t.name} hidden from Today`));
 }
 
 // ── Tank detail ──────────────────────────────────────────────────
 function aqRenderTank() {
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) { aqCloseTank(); return; } // deleted elsewhere
-  document.getElementById('aq-tank-title').textContent = tank.name || 'Tank';
+  document.getElementById('aq-tank-title').textContent = `${aqTankIcon(tank)} ${tank.name || 'Tank'}`;
   const vol = aqVolumeLitres(tank);
   document.getElementById('aq-tank-volume').textContent = vol ? `${vol} L` : '';
   document.querySelectorAll('.aq-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === _aqTab));
@@ -652,9 +649,19 @@ function _aqOpenSheet(section, title) {
   if (t && title) t.textContent = title;
 }
 
+const AQ_TANK_ICONS = ['🐠', '🐟', '🐡', '🦐', '🦞', '🐌', '🦀', '🐢', '🐸', '🌿', '🪸', '🫧', '💧', '🌊', '🪨', '✨'];
+let _aqTankIcon = '🐠';
+function aqPickTankIcon(icon) {
+  _aqTankIcon = icon;
+  document.querySelectorAll('#aq-f-icons button').forEach(b => b.classList.toggle('active', b.dataset.icon === icon));
+}
+
 function aqOpenTankSheet(editId) {
   _aqOpenSheet('aquarium', editId ? 'Edit Tank' : 'Add Tank');
   const tank = editId && aqTankById(editId);
+  document.getElementById('aq-f-icons').innerHTML = AQ_TANK_ICONS.map(i =>
+    `<button type="button" data-icon="${i}" onclick="aqPickTankIcon('${i}')" aria-label="Icon ${i}">${i}</button>`).join('');
+  aqPickTankIcon(aqTankIcon(tank));
   if (tank) {
     document.getElementById('aq-f-name').value = tank.name || '';
     document.getElementById('aq-f-length').value = tank.lengthCm || '';
@@ -684,6 +691,7 @@ function aqSubmitTankForm() {
     lengthCm: Number(document.getElementById('aq-f-length').value) || 0,
     widthCm: Number(document.getElementById('aq-f-width').value) || 0,
     heightCm: Number(document.getElementById('aq-f-height').value) || 0,
+    icon: _aqTankIcon,
   };
   if (!name) { AQ_HOST.toast('Give your tank a name'); return; }
   if (!aqVolumeLitres(data)) { AQ_HOST.toast('Add all three measurements'); return; }
@@ -1090,7 +1098,7 @@ Object.assign(window, {
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
-  aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle,
+  aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle, aqToggleOnDashboard, aqPickTankIcon,
   aqSetChartPeriod, aqToggleLogAll, aqLineChart, aqOpenIdealSheet, aqRenderIdealSheet, aqIdealSource,
   aqDaysAgo, aqDueCount,
 });
