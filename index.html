@@ -50,7 +50,7 @@
 <body>
 
 <!-- ── Name setup overlay ─────────────────────────────── -->
-<div id="name-overlay">
+<div id="name-overlay" style="display:none">
   <div class="name-box">
     <div style="font-size:50px;margin-bottom:10px">💑</div>
     <h2>Welcome!</h2>
@@ -73,6 +73,11 @@
     </div>
     <div id="auth-error" style="display:none"></div>
   </div>
+</div>
+
+<!-- ── Household onboarding (start / join) — see js/household/household.js ── -->
+<div id="hh-overlay" style="display:none">
+  <div class="name-box" id="hh-box"></div>
 </div>
 
 <!-- ── Firebase setup notice ──────────────────────────── -->
@@ -132,6 +137,11 @@
       <button role="radio" data-theme-opt="dark"  onclick="setThemePref('dark')">🌙 Dark</button>
     </div>
     <div id="pref-theme-hint" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+  </div>
+
+  <div class="add-card">
+    <div class="add-card-title" style="font-size:16px;text-transform:none;letter-spacing:normal;color:var(--text);margin-bottom:8px">🏡 Household</div>
+    <div id="pref-household"><div class="dash-empty">Loading…</div></div>
   </div>
 
   <div class="add-card">
@@ -1116,6 +1126,7 @@
   <button class="btn-primary" onclick="createNote();closeBottomSheet()">Create Note</button>
 </template>
 
+<script src="js/household/household.js"></script>
 <script src="firebase.js"></script>
 <script src="index.js"></script>
 

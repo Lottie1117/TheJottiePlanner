@@ -498,7 +498,7 @@
     .prio-low    { color: var(--green); font-weight: 700; font-size: 12px; }
 
     /* ── Name setup overlay ──────────────────────────── */
-    #name-overlay, #auth-overlay {
+    #name-overlay, #auth-overlay, #hh-overlay {
       position: fixed; inset: 0;
       background: rgba(40,20,60,0.6);
       z-index: 200;
@@ -507,6 +507,7 @@
       backdrop-filter: blur(4px);
     }
     #auth-overlay { z-index: 210; }
+    #hh-overlay { z-index: 205; }
     #auth-error { margin-top: 14px; font-size: 13px; color: #C62828; line-height: 1.4; }
     .name-box {
       background: white;
@@ -2471,3 +2472,28 @@
   font-size: 13px; font-weight: 700; color: var(--muted); font-family: inherit;
 }
 .pref-segment button.active { background: var(--primary); color: #fff; }
+
+/* ── Household onboarding + Preferences card ─────────── */
+.hh-input {
+  width: 100%; padding: 12px 13px; margin-bottom: 9px; border: 1.5px solid var(--border); border-radius: 11px;
+  font-size: 15px; font-family: inherit; color: var(--text); background: var(--bg); outline: none;
+}
+.hh-input:focus { border-color: var(--primary); }
+.hh-err { margin: 4px 0 10px; font-size: 13px; color: #C62828; line-height: 1.4; text-align: left; }
+.hh-go { text-align: center; width: 100%; }
+.hh-link { margin-top: 12px; background: none; border: none; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.hh-pref-name { font-size: 17px; font-weight: 800; }
+.hh-pref-members { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+.hh-chip { background: var(--primary-light); color: var(--primary); border-radius: 99px; padding: 4px 12px; font-size: 13px; font-weight: 700; }
+.hh-pref-hint { font-size: 12px; color: var(--muted); margin: 8px 0; line-height: 1.4; }
+.hh-code-big {
+  font-size: 24px; font-weight: 800; letter-spacing: 2px; text-align: center; padding: 12px; margin: 4px 0 10px;
+  border-radius: 12px; background: var(--primary-light); color: var(--primary); font-family: ui-monospace, Menlo, monospace;
+}
+.hh-pref-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hh-pref-actions .aq-btn-ghost { flex: 1 1 auto !important; height: 40px; font-size: 13px; padding: 0 10px; }
+.hh-admin-list { margin-top: 10px; }
+.hh-admin-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.hh-admin-row:last-child { border-bottom: none; }
+.hh-admin-main { flex: 1; min-width: 0; }
+.hh-admin-main b { font-family: ui-monospace, Menlo, monospace; letter-spacing: 1px; }

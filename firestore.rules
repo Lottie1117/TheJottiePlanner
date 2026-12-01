@@ -1,39 +1,102 @@
 rules_version = '2';
 
-// Only signed-in Google accounts listed in allowedUsers/{email} can use the app.
-// Add or remove people by creating/deleting those documents in the Firebase console;
-// the app itself can never change that list.
+// Households: each couple's data lives in households/{hid}/… and only that
+// household's members can read or write it. See js/household/household.js.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isMember() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email));
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function hhPath(hid) { return /databases/$(database)/documents/households/$(hid); }
+    function isMember(hid) {
+      return signedIn() && exists(hhPath(hid)) && uid() in get(hhPath(hid)).data.members;
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid()))
+        && get(/databases/$(database)/documents/users/$(uid())).data.get('admin', false) == true;
     }
 
-    // Each person may check their own entry (that's how the app knows to let them in).
-    match /allowedUsers/{email} {
-      allow get: if request.auth != null && request.auth.token.email == email;
+    // ── People ────────────────────────────────────────────────────────
+    // Your own profile only. admin / legacy flags are set by the migration
+    // script (Admin SDK) and can't be added or changed from the app.
+    match /users/{userId} {
+      allow read: if signedIn() && userId == uid();
+      allow create: if signedIn() && userId == uid()
+        && !request.resource.data.keys().hasAny(['admin', 'legacy']);
+      allow update: if signedIn() && userId == uid()
+        && request.resource.data.get('admin', null) == resource.data.get('admin', null)
+        && request.resource.data.get('legacy', null) == resource.data.get('legacy', null);
     }
 
-    // Christmas list: a person marked private (and their gifts, which live on the
-    // same doc) can only be seen or changed by whoever created them.
-    match /xmasRecipients/{id} {
-      function visible(data) {
-        return data.private != true || data.ownerEmail == request.auth.token.email;
+    // ── Households ────────────────────────────────────────────────────
+    match /households/{hid} {
+      allow read: if isMember(hid);
+
+      // Starting a household spends an unused creation code in the same batch.
+      allow create: if signedIn()
+        && request.resource.data.members == [uid()]
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.createdWith is string
+        && get(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.usedBy == null
+        && getAfter(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.usedBy == uid()
+        && getAfter(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.householdId == hid;
+
+      // Members can edit the household (name, invite code, names) but not the member list…
+      allow update: if isMember(hid)
+          && request.resource.data.members == resource.data.members
+          && request.resource.data.ownerUid == resource.data.ownerUid
+        // …and someone can add *themselves* with a valid invite code, while there's room.
+        || (signedIn()
+          && !(uid() in resource.data.members)
+          && resource.data.members.size() < 2
+          && request.resource.data.members == resource.data.members.concat([uid()])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames', 'joinedWith'])
+          && get(/databases/$(database)/documents/householdInvites/$(request.resource.data.joinedWith)).data.householdId == hid);
+
+      allow delete: if false;
+
+      // Christmas list: a private person (and their gifts, on the same doc) is
+      // only visible to whoever created them.
+      match /xmasRecipients/{id} {
+        function visible(data) {
+          return data.private != true || data.ownerEmail == request.auth.token.email;
+        }
+        allow read, delete: if isMember(hid) && visible(resource.data);
+        allow create: if isMember(hid) && request.resource.data.ownerEmail == request.auth.token.email;
+        allow update: if isMember(hid) && visible(resource.data)
+          && request.resource.data.private == resource.data.private
+          && request.resource.data.ownerEmail == resource.data.ownerEmail;
       }
-      allow read, delete: if isMember() && visible(resource.data);
-      allow create: if isMember() && request.resource.data.ownerEmail == request.auth.token.email;
-      // Privacy and owner can't be switched after creation
-      allow update: if isMember() && visible(resource.data)
-        && request.resource.data.private == resource.data.private
-        && request.resource.data.ownerEmail == resource.data.ownerEmail;
+
+      // Everything else in the household: members only.
+      match /{collection}/{document=**} {
+        allow read, write: if collection != 'xmasRecipients' && isMember(hid);
+      }
     }
 
-    // Everything else: members only.
-    match /{collection}/{document=**} {
-      allow read, write: if collection != 'allowedUsers' && collection != 'xmasRecipients' && isMember();
+    // ── Partner invites ───────────────────────────────────────────────
+    // Codes are random (~10^12) so knowing one is the permission to see it.
+    match /householdInvites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && uid() in getAfter(hhPath(request.resource.data.householdId)).data.members;
+      allow delete: if isMember(resource.data.householdId);
     }
+
+    // ── Start-a-household codes (admins make them) ────────────────────
+    match /creationCodes/{code} {
+      allow get: if signedIn();
+      allow list, create, delete: if isAdmin();
+      // Spending a code: only alongside creating your own household.
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.usedBy == null
+        && request.resource.data.usedBy == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt', 'householdId'])
+        && getAfter(hhPath(request.resource.data.householdId)).data.ownerUid == uid());
+    }
+
+    // Everything else (including the pre-household top-level collections,
+    // kept only as a backup after migration) is closed.
   }
 }

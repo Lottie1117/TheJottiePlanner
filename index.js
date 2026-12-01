@@ -2132,6 +2132,7 @@ function _renderThemePref() {
 async function openNotificationSettings() {
   closeNotifPanel();
   _renderThemePref();
+  if (typeof hhRenderPrefsCard === 'function') hhRenderPrefsCard();
   const activeSection = document.querySelector('.section.active');
   if (activeSection) _notifSettingsFrom = activeSection.id.replace('-section', '');
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
@@ -4022,7 +4023,7 @@ window.removeGlimmerPhoto = function() {
 // ──────────────────────────────────────────────────────────────
 
 async function uploadGlimmerImage(blob) {
-  const filename = `glimmers/${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+  const filename = `households/${HH.id}/glimmers/${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
   const ref = storage.ref(filename);
   await ref.put(blob, { contentType: 'image/jpeg' });
   return await ref.getDownloadURL();
