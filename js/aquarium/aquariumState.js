@@ -35,6 +35,7 @@ function aqListenTanks() {
     AQ_STATE.tanks.filter(t => t.lastParams === undefined).forEach(t => _aqRecalcLastParams(t.id));
   }, e => console.warn('aqListenTanks:', e));
   if (typeof aqListenProducts === 'function') aqListenProducts();
+  if (typeof aqListenTap === 'function') aqListenTap();
 }
 
 // ── Tanks ────────────────────────────────────────────────────────
@@ -287,8 +288,13 @@ const AQ_WC_ADVICE_PARAMS = ['ammonia', 'nitrite', 'nitrate'];
 
 /**
  * If the latest test has ammonia / nitrite / nitrate above the tank's ideal max,
- * how big a water change brings it back in range (assuming fresh water has none):
- *   { percent, litres, repeat, reasons: [{ param, value, max }] }  or null.
+ * how big a water change brings it back in range:
+ *   { percent, litres, repeat, tap, reasons: [{ param, value, max, tap, stuck }] }  or null.
+ * Nitrate allows for the household's tap water (aquariumTap.js): a change of
+ * fraction f leaves v·(1−f) + tap·f, so f = (v − target) / (v − tap). If the tap
+ * itself is at or above the max, no water change can get there (stuck; that
+ * reason adds nothing to percent). Ammonia/nitrite ignore the tap — a
+ * conditioner deals with chloramine.
  * Ammonia and nitrite count as "above" anything over 0 when no range is set.
  * Gone once a water change is logged after that test. Not shown while a
  * fishless cycle is running (the ammonia is on purpose then).
@@ -308,14 +314,18 @@ function aqWaterChangeAdvice(tank) {
     const ideal = aqIdeal(tank, id);
     const max = ideal ? ideal[1] : (param.toxic ? 0 : null);
     if (max == null || v <= max) return;
-    const target = max > 0 ? max * 0.9 : v / 2;      // land just inside the range (or halve a toxic reading)
-    const pct = Math.max(10, Math.ceil((1 - target / v) * 100 / 5) * 5);
+    const tapV = !param.toxic && typeof aqTapValue === 'function' ? aqTapValue(id) : null;
+    const tap = tapV == null ? 0 : tapV;
+    if (tap >= max) { reasons.push({ param, value: v, max, tap: tapV, stuck: true }); return; }
+    // land just inside the range (but above the tap's own level), or halve a toxic reading
+    const target = max > 0 ? Math.max(max * 0.9, (max + tap) / 2) : v / 2;
+    const pct = Math.max(10, Math.ceil((v - target) / (v - tap) * 100 / 5) * 5);
     need = Math.max(need, pct);
-    reasons.push({ param, value: v, max });
+    reasons.push({ param, value: v, max, tap: tapV, stuck: false });
   });
   if (!reasons.length) return null;
   const percent = Math.min(need, AQ_WC_MAX_PERCENT);
-  return { percent, repeat: need > AQ_WC_MAX_PERCENT, reasons,
+  return { percent, repeat: need > AQ_WC_MAX_PERCENT, reasons, tap: reasons.some(r => r.tap != null),
            litres: Math.round(aqVolumeLitres(tank) * percent / 10) / 10 };
 }
 

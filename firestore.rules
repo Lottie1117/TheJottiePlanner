@@ -81,7 +81,7 @@ service cloud.firestore {
       match /{collection}/{document=**} {
         allow read: if collection != 'xmasRecipients' && isMember(hid);
         allow write: if collection != 'xmasRecipients' && isMember(hid)
-          && (!(collection in ['aquariumTanks', 'aquariumProducts', 'homeRooms']) || isPlus(hid))
+          && (!(collection == 'homeRooms' || collection.matches('aquarium.*')) || isPlus(hid))
           && (collection != 'glimmers' || request.resource == null
               || request.resource.data.get('images', []).size() == 0
               || (resource != null && request.resource.data.get('images', []) == resource.data.get('images', []))
