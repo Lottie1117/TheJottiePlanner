@@ -12,7 +12,7 @@
  * cycle in a transaction, so between them only one reminder is sent.
  */
 
-const AQ_USERS = ['Lottie', 'Jonny'];
+const AQ_USERS = { forEach: fn => [U1(), U2()].forEach(fn) };   // both people in the household
 let _aqReminderTimer = null;
 
 /** Unique key for a task's current due cycle (changes each time it's done). */

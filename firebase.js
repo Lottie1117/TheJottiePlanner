@@ -47,7 +47,7 @@ function countdownChip(dateStr) {
 }
 
 function whoChip(who) {
-  const cls = {Lottie:'chip-lottie',Jonny:'chip-jonny',Both:'chip-both',Either:'chip-either'};
+  const cls = {[U1()]:'chip-lottie',[U2()]:'chip-jonny',Both:'chip-both',Either:'chip-either'};
   return `<span class="dash-chip ${cls[who]||'chip-either'}">${esc(who)}</span>`;
 }
 
@@ -191,9 +191,10 @@ function initAuth(onReady) {
   firebase.auth().onAuthStateChanged(async user => {
     if (!user) { _authShow(); return; }
     document.getElementById('auth-overlay').style.display = 'none';
-    const proceed = () => {
+    const proceed = async () => {
       if (started) return;
       started = true;
+      try { await hhEnsureLegacyDefaults(); } catch (e) { console.warn('legacy defaults:', e); }
       _enterHousehold();
       onReady();
     };
@@ -207,19 +208,42 @@ function initAuth(onReady) {
   });
 }
 
-/** Point the app at the household's folder and take names from it. */
+/** Point the app at the household's folder and take names and the pet from it. */
 function _enterHousehold() {
   db = hhScopedDb(rootDb, HH.id);
+  _applyHousehold();
+  // The dashboard was built before the household loaded — rebuild it for this pet/sections
+  if (typeof dashRebuildGrid === 'function') dashRebuildGrid();
+  // Live: either person renaming, changing the pet or switching sections
+  const shape = () => JSON.stringify([hhMemberNames(), hhPet(), (HH.data && HH.data.sections) || {}]);
+  let last = shape();
+  hhWatch(() => {
+    _applyHousehold();
+    const now = shape();
+    if (now !== last && typeof dashRebuildGrid === 'function') dashRebuildGrid();
+    last = now;
+    const prefs = document.getElementById('notification-settings-section');
+    if (prefs && prefs.classList.contains('active')) hhRenderPrefsCard();
+  });
+}
+
+function _applyHousehold() {
   const names = hhMemberNames();
-  if (typeof SETTINGS !== 'undefined') {
-    SETTINGS.user1Name = names[0] || SETTINGS.user1Name;
-    SETTINGS.user2Name = names[1] || 'Partner';
-  }
+  const pet = hhPet();
+  SETTINGS.user1Name = names[0] || SETTINGS.user1Name;
+  SETTINGS.user2Name = names[1] || 'Partner';
+  SETTINGS.petName = pet ? pet.name : '';
+  SETTINGS.petType = pet ? pet.type : '';
+  SETTINGS.petTag = hhPetTag(pet && pet.name);
   me = hhMyName() || me;
   try { localStorage.setItem('jottie-name', me); } catch (e) {}
-  const nameOverlay = document.getElementById('name-overlay');
-  if (nameOverlay) nameOverlay.style.display = 'none';
+  if (typeof applySettings === 'function') applySettings();
+  if (typeof lunaRefreshDefs === 'function') lunaRefreshDefs();
   if (typeof renderToday === 'function') renderToday();
+  // If the section you're on was just switched off, go home
+  const active = document.querySelector('.section.active');
+  const sec = active && HH_SECTIONS.find(x => x.sections.includes(active.id.replace('-section', '')));
+  if (sec && !hhSectionOn(sec.key) && typeof navTo === 'function') navTo('today');
 }
 
 function _authShow(msg) {

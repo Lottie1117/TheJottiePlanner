@@ -17,7 +17,7 @@ function hhDb(hid) {
   return { collection: name => base.collection(name), runTransaction: fn => getFirestore().runTransaction(fn), hid };
 }
 
-/** Every household: [{ id, db, data, names: ['Lottie', 'Jonny'] }]. */
+/** Every household: [{ id, db, data, names: [person 1, person 2] }]. */
 async function allHouseholds() {
   const snap = await getFirestore().collection('households').get();
   return snap.docs.map(d => ({ id: d.id, db: hhDb(d.id), data: d.data(), names: Object.values(d.data().memberNames || {}) }));
@@ -81,12 +81,12 @@ exports.onHouseholdNotification = onDocumentCreated(
 
 async function sendRoundups(timeKey) {
   for (const hh of await allHouseholds()) {
-    try { await sendHouseholdRoundups(hh.db, timeKey); }
+    try { await sendHouseholdRoundups(hh.db, timeKey, (hh.data.pet && hh.data.pet.name) || 'Pet'); }
     catch (e) { console.error('roundup', hh.id, e.message); }
   }
 }
 
-async function sendHouseholdRoundups(db, timeKey) {
+async function sendHouseholdRoundups(db, timeKey, petName) {
   const settingsSnap = await db.collection('settings').get();
   for (const doc of settingsSnap.docs) {
     const targetUser = doc.id;
@@ -113,7 +113,7 @@ async function sendHouseholdRoundups(db, timeKey) {
     const greeting = greetings[timeKey] || '💜 Your Jottie Roundup';
     const typeLabels = {
       glimmer_liked:  (items) => `❤️ ${items.length} glimmer reaction${items.length > 1 ? 's' : ''}`,
-      luna_update:    (items) => `🐾 ${items.length} Luna update${items.length > 1 ? 's' : ''}`,
+      luna_update:    (items) => `🐾 ${items.length} ${petName} update${items.length > 1 ? 's' : ''}`,
       task_completed: (items) => `☑️ ${items.length} task${items.length > 1 ? 's' : ''} completed`,
       shopping:       (items) => `🛒 ${items.length} shopping update${items.length > 1 ? 's' : ''}`,
       plans:          (items) => `📅 ${items.length} plan update${items.length > 1 ? 's' : ''}`,

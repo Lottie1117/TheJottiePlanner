@@ -82,8 +82,140 @@ function hhMyName() {
 
 function hhIsAdmin() { return !!(HH.profile && HH.profile.admin); }
 
+// ── Pet ────────────────────────────────────────────────────────────
+// households/{hid}.pet = { name, type, image?, treatTitle?, treatSub?, praise? } or null.
+const HH_PET_TYPES = {
+  dog: { label: 'Dog', emoji: '🐶', routine: [
+    { id: 'walk1', icon: '🦮', title: 'Morning walk', time: '08:00', sub: '' },
+    { id: 'bfast', icon: '🥣', title: 'Breakfast', time: '08:30', sub: '' },
+    { id: 'walk2', icon: '🐾', title: 'Afternoon walk', time: '17:30', sub: '' },
+    { id: 'dinner', icon: '🍽️', title: 'Dinner', time: '18:00', sub: '' },
+    { id: 'wee', icon: '🌙', title: 'Last trip outside', time: '22:30', sub: '' },
+  ] },
+  cat: { label: 'Cat', emoji: '🐱', routine: [
+    { id: 'bfast', icon: '🥣', title: 'Breakfast', time: '07:30', sub: '' },
+    { id: 'water', icon: '💧', title: 'Fresh water', time: '08:00', sub: '' },
+    { id: 'play', icon: '🧶', title: 'Play time', time: '18:00', sub: '' },
+    { id: 'dinner', icon: '🍽️', title: 'Dinner', time: '18:30', sub: '' },
+    { id: 'litter', icon: '🧹', title: 'Litter tray', time: '21:00', sub: '' },
+  ] },
+  rabbit: { label: 'Rabbit', emoji: '🐰', routine: [
+    { id: 'hay', icon: '🌾', title: 'Fresh hay & water', time: '08:00', sub: '' },
+    { id: 'greens', icon: '🥬', title: 'Morning greens', time: '08:30', sub: '' },
+    { id: 'run', icon: '🐾', title: 'Run-around time', time: '17:00', sub: '' },
+    { id: 'pellets', icon: '🥣', title: 'Evening pellets', time: '18:30', sub: '' },
+  ] },
+  other: { label: 'Other', emoji: '🐾', routine: [
+    { id: 'am', icon: '🥣', title: 'Morning feed', time: '08:00', sub: '' },
+    { id: 'pm', icon: '🍽️', title: 'Evening feed', time: '18:00', sub: '' },
+  ] },
+};
+// Luna's original setup, applied once to the household that existed before households
+const HH_LEGACY_PET = {
+  name: 'Luna', type: 'dog', image: 'images/lunaface.png',
+  treatTitle: 'Good-girl biscuits', treatSub: 'A treat for every wee outside 🐾',
+  praise: 'Every walk, meal & chew done. Good girl 🐾',
+};
+
+function hhPet() { return (HH.data && HH.data.pet) || null; }
+function hhPetEmoji() { const p = hhPet(); return ((p && HH_PET_TYPES[p.type]) || HH_PET_TYPES.other).emoji; }
+function hhPetTag(name) { return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+/** Starting routine for the pet (until it's edited in the app). */
+function hhDefaultRoutine() {
+  const p = hhPet();
+  if (p && p.image === HH_LEGACY_PET.image && typeof LUNA_ROUTINE_DEFAULTS !== 'undefined') return LUNA_ROUTINE_DEFAULTS;
+  return (HH_PET_TYPES[(p && p.type) || 'other'] || HH_PET_TYPES.other).routine;
+}
+
+// ── Sections (switch off what a household doesn't use) ─────────────
+// households/{hid}.sections = { pet: true, mood: false, … } — missing means on.
+const HH_SECTIONS = [
+  { key: 'pet', label: 'Pet', icon: '🐾', sections: ['luna'], widgets: ['luna'], fab: ['luna'] },
+  { key: 'mood', label: 'Mood', icon: '😊', sections: ['mood'], widgets: ['mood'], fab: [] },
+  { key: 'glimmers', label: 'Glimmers', icon: '✨', sections: ['glimmers'], widgets: ['pinned-glimmer-1', 'pinned-glimmer-2', 'pinned-glimmer-3', 'pinned-glimmer-4'], fab: ['glimmers'] },
+  { key: 'birthdays', label: 'Birthdays', icon: '🎂', sections: ['birthdays'], widgets: [], fab: ['birthdays'] },
+  { key: 'home', label: 'Home Sweet Home', icon: '🏡', sections: ['home'], widgets: [], fab: [] },
+  { key: 'aquarium', label: 'Aquarium', icon: '🐠', sections: ['aquarium'], widgets: ['aq-tank-*'], fab: [] },
+  { key: 'christmas', label: 'Christmas', icon: '🎄', sections: ['christmas'], widgets: ['christmas'], fab: [] },
+];
+
+function hhSectionOn(key) {
+  if (key === 'pet' && !hhPet()) return false;
+  const s = HH.data && HH.data.sections;
+  return !s || s[key] !== false;
+}
+
+/** Is this dashboard widget's section switched on? */
+function hhWidgetOn(widgetId) {
+  const sec = HH_SECTIONS.find(x => x.widgets.some(w => w.endsWith('*') ? widgetId.startsWith(w.slice(0, -1)) : w === widgetId));
+  return !sec || hhSectionOn(sec.key);
+}
+
+/** Put the pet's name/face/tag into the page and hide switched-off sections. */
+function applyPetSettings() {
+  const pet = hhPet();
+  const name = pet ? pet.name : 'Pet';
+  document.querySelectorAll('.pet-name').forEach(el => { el.textContent = name; });
+  document.querySelectorAll('.pet-tag').forEach(el => { el.textContent = '#' + name; });
+  document.querySelectorAll('img.pet-face').forEach(img => {
+    let emo = img.nextElementSibling && img.nextElementSibling.classList.contains('pet-emoji') ? img.nextElementSibling : null;
+    if (pet && pet.image) { img.src = pet.image; img.style.display = ''; if (emo) emo.remove(); return; }
+    img.style.display = 'none';
+    if (!emo) { emo = document.createElement('span'); emo.className = 'pet-emoji ' + img.className.replace('pet-face', ''); img.after(emo); }
+    emo.textContent = hhPetEmoji();
+  });
+  const tt = document.getElementById('pet-treat-title'), ts = document.getElementById('pet-treat-sub');
+  if (tt) tt.textContent = (pet && pet.treatTitle) || 'Treats';
+  if (ts) ts.textContent = (pet && pet.treatSub) || "Keep count of today's treats 🐾";
+  document.querySelectorAll('.fab-item').forEach(b => {
+    if ((b.getAttribute('onclick') || '').includes("'luna'")) { b.textContent = hhPetEmoji(); b.setAttribute('aria-label', `Add ${name} note`); }
+  });
+  // The pet's tag (e.g. #luna) is offered as a preset tag on glimmers & notes
+  if (typeof PRESET_TAGS !== 'undefined') {
+    const tag = hhPetTag(pet && pet.name);
+    const base = ['us', 'family', 'holiday'];
+    PRESET_TAGS.length = 0;
+    PRESET_TAGS.push(...(tag ? [tag] : []), ...base);
+  }
+  // Sections: hide menu tiles and quick-add buttons for what's switched off
+  HH_SECTIONS.forEach(sec => {
+    const on = hhSectionOn(sec.key);
+    sec.sections.forEach(id => document.querySelectorAll(`.drawer-tile[data-section="${id}"]`).forEach(t => { t.style.display = on ? '' : 'none'; }));
+    document.querySelectorAll('.fab-item').forEach(b => {
+      if (sec.fab.some(id => (b.getAttribute('onclick') || '').includes(`'${id}'`))) b.style.display = on ? '' : 'none';
+    });
+  });
+}
+
+/**
+ * The household that existed before households gets Luna written once, and its
+ * routine saved exactly as it was (so it isn't replaced by a generic one).
+ */
+async function hhEnsureLegacyDefaults() {
+  if (!HH.profile || !HH.profile.legacy || !HH.data || HH.data.pet !== undefined) return;
+  const ref = HH.rootDb.collection('households').doc(HH.id);
+  await ref.update({ pet: HH_LEGACY_PET });
+  HH.data.pet = HH_LEGACY_PET;
+  const cfg = ref.collection('luna-routine').doc('config');
+  if (!(await cfg.get()).exists && typeof LUNA_ROUTINE_DEFAULTS !== 'undefined') {
+    await cfg.set({ items: LUNA_ROUTINE_DEFAULTS, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: null });
+  }
+}
+
+/** Keep HH.data live (renames, pet or section changes by either person). */
+let _hhUnsub = null;
+function hhWatch(onChange) {
+  if (_hhUnsub) _hhUnsub();
+  _hhUnsub = HH.rootDb.collection('households').doc(HH.id).onSnapshot(snap => {
+    if (!snap.exists) return;
+    HH.data = snap.data();
+    if (onChange) onChange();
+  }, e => console.warn('household watch:', e));
+}
+
 // ── Start / join ────────────────────────────────────────────────────
-async function hhCreate({ creationCode, name, householdName }) {
+async function hhCreate({ creationCode, name, householdName, pet }) {
   const db0 = HH.rootDb, user = firebase.auth().currentUser;
   const code = hhNormCode(creationCode);
   if (!code) throw new Error('That code doesn\'t look right — it\'s 8 letters/numbers, like K7QM-X3PA.');
@@ -98,6 +230,7 @@ async function hhCreate({ creationCode, name, householdName }) {
   b.set(hRef, {
     name: householdName, members: [user.uid], memberNames: { [user.uid]: name },
     ownerUid: user.uid, inviteCode: invite, createdWith: code, createdAt: now,
+    pet: pet || null, sections: {},
   });
   b.update(db0.collection('creationCodes').doc(code), { usedBy: user.uid, usedAt: now, householdId: hRef.id });
   b.set(db0.collection('householdInvites').doc(invite), { householdId: hRef.id, householdName, createdBy: user.uid, createdAt: now });
@@ -218,6 +351,11 @@ function hhScreenStart() {
     <input type="text" id="hh-code" class="hh-input" placeholder="Start code (e.g. K7QM-X3PA)" autocapitalize="characters" autocomplete="off">
     <input type="text" id="hh-name" class="hh-input" placeholder="Your first name" autocomplete="given-name">
     <input type="text" id="hh-hname" class="hh-input" placeholder="Household name (e.g. Sam & Alex)">
+    <select id="hh-pettype" class="hh-input" onchange="document.getElementById('hh-petname').style.display = this.value ? '' : 'none'">
+      <option value="">No pet</option>
+      ${Object.entries(HH_PET_TYPES).map(([k, t]) => `<option value="${k}">${t.emoji} ${k === 'other' ? 'Another pet' : 'A ' + t.label.toLowerCase()}</option>`).join('')}
+    </select>
+    <input type="text" id="hh-petname" class="hh-input" placeholder="Pet's name" style="display:none">
     <div id="hh-err" class="hh-err" style="display:none"></div>
     <button class="name-btn primary-btn hh-go" id="hh-go" onclick="hhSubmitStart()">Create household</button>
     <button class="hh-link" onclick="hhScreenChoose()">‹ Back</button>`);
@@ -246,10 +384,14 @@ async function hhSubmitStart() {
   const creationCode = document.getElementById('hh-code').value;
   const name = document.getElementById('hh-name').value.trim();
   const householdName = document.getElementById('hh-hname').value.trim() || (name ? `${name}'s household` : '');
+  const petType = document.getElementById('hh-pettype').value;
+  const petName = document.getElementById('hh-petname').value.trim();
   if (!name) { _hhErr('Add your first name'); return; }
+  if (petType && !petName) { _hhErr("What's your pet called?"); return; }
+  const pet = petType ? { name: petName, type: petType } : null;
   _hhErr(''); _hhBusy(btn, true, 'Creating…');
   try {
-    await hhCreate({ creationCode, name, householdName });
+    await hhCreate({ creationCode, name, householdName, pet });
     _hhFinish();
   } catch (e) {
     _hhErr(e.message || 'Something went wrong — try again.');
@@ -286,9 +428,11 @@ async function hhRenderPrefsCard() {
   if (!el || !HH.data) return;
   const names = hhMemberNames();
   const full = (HH.data.members || []).length >= HH_MAX_MEMBERS;
+  const pet = hhPet();
   el.innerHTML = `
-    <div class="hh-pref-name">${esc(HH.data.name || 'Your household')}</div>
-    <div class="hh-pref-members">${names.map(n => `<span class="hh-chip">${esc(n)}</span>`).join('')}</div>
+    <div class="hh-pref-name">${esc(HH.data.name || 'Your household')} <button class="aq-link-btn" onclick="hhEditField('name')">Rename</button></div>
+    <div class="hh-pref-members">${names.map(n => `<span class="hh-chip">${esc(n)}</span>`).join('')}
+      <button class="aq-link-btn" onclick="hhEditField('me')">Change my name</button></div>
     ${full ? '<div class="hh-pref-hint">You\'re both in ✓</div>' : `
       <div class="hh-pref-hint">Invite your partner — they sign in with Google, then use this code or link:</div>
       <div class="hh-code-big" id="hh-invite-code">${esc(HH.data.inviteCode || '—')}</div>
@@ -297,6 +441,23 @@ async function hhRenderPrefsCard() {
         <button class="aq-btn-ghost" onclick="hhCopy(hhInviteLink())">📋 Copy link</button>
         <button class="aq-btn-ghost" onclick="hhRegenInvite()">↻ New code</button>
       </div>`}
+    <div class="add-card-title" style="margin-top:16px">${hhPetEmoji()} Pet</div>
+    <div class="hh-row">
+      <select class="hh-input hh-inline" onchange="hhSetPetType(this.value)" aria-label="Pet">
+        <option value=""${pet ? '' : ' selected'}>No pet</option>
+        ${Object.entries(HH_PET_TYPES).map(([k, t]) => `<option value="${k}"${pet && pet.type === k ? ' selected' : ''}>${t.emoji} ${t.label}</option>`).join('')}
+      </select>
+      ${pet ? `<button class="aq-btn-ghost" onclick="hhEditField('pet')">✏️ ${esc(pet.name)}</button>` : ''}
+    </div>
+
+    <div class="add-card-title" style="margin-top:16px">Sections</div>
+    <div class="hh-pref-hint" style="margin-top:0">Switch off anything you don't use — it disappears from the menu and dashboard for both of you.</div>
+    ${HH_SECTIONS.filter(sec => sec.key !== 'pet' || pet).map(sec => `
+      <label class="hh-toggle-row">
+        <span>${sec.key === 'pet' ? hhPetEmoji() + ' ' + esc(pet.name) : sec.icon + ' ' + sec.label}</span>
+        <input type="checkbox" ${hhSectionOn(sec.key) ? 'checked' : ''} onchange="hhSetSection('${sec.key}', this.checked)">
+      </label>`).join('')}
+
     ${hhIsAdmin() ? `
       <div class="hh-admin">
         <div class="add-card-title" style="margin-top:14px">🔑 Start-a-household codes</div>
@@ -305,6 +466,47 @@ async function hhRenderPrefsCard() {
         <div id="hh-admin-list" class="hh-admin-list"><div class="dash-empty">Loading…</div></div>
       </div>` : ''}`;
   if (hhIsAdmin()) hhAdminRenderList();
+}
+
+async function hhEditField(which) {
+  const ref = HH.rootDb.collection('households').doc(HH.id);
+  try {
+    if (which === 'name') {
+      const v = await appPrompt('Household name', { defaultValue: HH.data.name || '', confirmLabel: 'Save' });
+      if (v) await ref.update({ name: v });
+    } else if (which === 'me') {
+      const v = await appPrompt('Your name', { defaultValue: hhMyName(), confirmLabel: 'Save' });
+      if (v) {
+        await ref.update({ [`memberNames.${HH.uid}`]: v });
+        await HH.rootDb.collection('users').doc(HH.uid).set({ name: v }, { merge: true });
+        showToast('Name updated — older items keep the name they were added with');
+      }
+    } else if (which === 'pet') {
+      const v = await appPrompt("Pet's name", { defaultValue: (hhPet() || {}).name || '', confirmLabel: 'Save' });
+      if (v) await ref.update({ 'pet.name': v });
+    }
+  } catch (e) { showToast("⚠️ Couldn't save — try again"); }
+}
+
+async function hhSetPetType(type) {
+  const ref = HH.rootDb.collection('households').doc(HH.id);
+  try {
+    if (!type) {
+      if (hhPet() && !(await appConfirm(`Remove ${hhPet().name}? Their routine and notes are kept if you add them back.`, { confirmLabel: 'Remove' }))) { hhRenderPrefsCard(); return; }
+      await ref.update({ pet: null });
+    } else if (hhPet()) {
+      await ref.update({ 'pet.type': type });
+    } else {
+      const name = await appPrompt("What's your pet called?", { confirmLabel: 'Add' });
+      if (!name) { hhRenderPrefsCard(); return; }
+      await ref.update({ pet: { name, type } });
+    }
+  } catch (e) { showToast("⚠️ Couldn't save — try again"); }
+}
+
+function hhSetSection(key, on) {
+  return HH.rootDb.collection('households').doc(HH.id).update({ [`sections.${key}`]: !!on })
+    .catch(() => showToast("⚠️ Couldn't save — try again"));
 }
 
 async function hhShareInvite() {
@@ -357,7 +559,8 @@ async function hhAdminDelete(code) {
 }
 
 Object.assign(window, {
-  HH, hhNewCode, hhNormCode, hhScopedDb, hhResolve, hhMemberNames, hhMyName, hhIsAdmin,
+  HH, HH_PET_TYPES, HH_SECTIONS, hhPet, hhPetEmoji, hhPetTag, hhDefaultRoutine, hhSectionOn, hhWidgetOn,
+  applyPetSettings, hhEnsureLegacyDefaults, hhWatch, hhEditField, hhSetPetType, hhSetSection, hhNewCode, hhNormCode, hhScopedDb, hhResolve, hhMemberNames, hhMyName, hhIsAdmin,
   hhCreate, hhJoin, hhLookupInvite, hhNewInvite, hhInviteLink,
   hhCreateCreationCode, hhListCreationCodes, hhDeleteCreationCode,
   hhShowOnboarding, hhScreenChoose, hhScreenStart, hhScreenJoin, hhSubmitStart, hhSubmitJoin, _hhClearJoinParam,
