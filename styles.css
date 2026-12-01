@@ -2522,3 +2522,31 @@
 .hh-plan-line b { color: var(--text); }
 .hh-danger { color: #C62828 !important; }
 .glimmer-locked { opacity: 0.6; }
+
+/* ── Pets: switcher, edit, dashboard cards ─────────── */
+.pet-switcher { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.pet-switcher::-webkit-scrollbar { display: none; }
+.pet-chip {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; cursor: pointer; font-family: inherit;
+  border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 99px; padding: 4px 12px 4px 4px; font-size: 13px; font-weight: 700;
+}
+.pet-chip.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+.pet-chip-face { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; background: var(--primary-light); }
+.pet-chip-add { padding: 4px 12px; color: var(--primary); }
+.luna-hero { position: relative; }
+.pet-edit-btn {
+  position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+  border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 15px; transform: scaleX(-1);
+}
+.pe-photo-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.pe-face { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: var(--primary-light); display: flex; align-items: center; justify-content: center; }
+.pe-face-img { width: 100%; height: 100%; object-fit: cover; font-size: 38px; display: flex; align-items: center; justify-content: center; }
+.pe-photo-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pe-photo-actions .aq-btn-ghost { height: 40px; }
+.pet-dash-holder, .pet-dash-holder > .dash-card-sm { height: 100%; }
+.dash-luna-face.pet-emoji { font-size: 18px; }
+.hh-chip-btn { border: none; cursor: pointer; font-family: inherit; }
+img.dash-luna-face { object-fit: cover; }
+
+img.luna-hero-img, img.luna-tile-img, img.dash-luna-face { object-fit: cover; }

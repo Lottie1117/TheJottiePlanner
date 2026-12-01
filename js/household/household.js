@@ -117,14 +117,16 @@ const HH_LEGACY_PET = {
   praise: 'Every walk, meal & chew done. Good girl 🐾',
 };
 
-function hhPet() { return (HH.data && HH.data.pet) || null; }
-function hhPetEmoji() { const p = hhPet(); return ((p && HH_PET_TYPES[p.type]) || HH_PET_TYPES.other).emoji; }
+// Pets live in households/{hid}/pets (js/pets/pets.js). hhPet() = the selected one.
+function hhPets() { return (typeof PETS !== 'undefined' && PETS.list) || []; }
+function hhPet() { return (typeof petSelected === 'function' && petSelected()) || null; }
+function hhPetEmoji(p) { p = p || hhPet(); return ((p && HH_PET_TYPES[p.type]) || HH_PET_TYPES.other).emoji; }
 function hhPetTag(name) { return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
 /** Starting routine for the pet (until it's edited in the app). */
-function hhDefaultRoutine() {
-  const p = hhPet();
-  if (p && p.image === HH_LEGACY_PET.image && typeof LUNA_ROUTINE_DEFAULTS !== 'undefined') return LUNA_ROUTINE_DEFAULTS;
+function hhDefaultRoutine(p) {
+  p = p || hhPet();
+  if (p && p.lunaDefaults && typeof LUNA_ROUTINE_DEFAULTS !== 'undefined') return LUNA_ROUTINE_DEFAULTS;
   return (HH_PET_TYPES[(p && p.type) || 'other'] || HH_PET_TYPES.other).routine;
 }
 
@@ -135,7 +137,7 @@ const HH_SECTIONS = [
   { key: 'shopping', label: 'Shopping', icon: '🛒', sections: ['shopping'], widgets: ['shopping'], fab: ['shopping'] },
   { key: 'todos', label: 'To-Do', icon: '✅', sections: ['todos', 'task-detail'], widgets: ['tasks'], fab: ['todos'] },
   { key: 'lists', label: 'Notes', icon: '📝', sections: ['lists', 'note-detail', 'note-item-detail'], widgets: ['pinned-notes'], fab: [] },
-  { key: 'pet', label: 'Pet', icon: '🐾', sections: ['luna'], widgets: ['luna'], fab: ['luna'] },
+  { key: 'pet', label: 'Pets', icon: '🐾', sections: ['luna'], widgets: ['pet-*'], fab: ['luna'] },
   { key: 'mood', label: 'Mood', icon: '😊', sections: ['mood'], widgets: ['mood'], fab: [] },
   { key: 'glimmers', label: 'Glimmers', icon: '✨', sections: ['glimmers', 'glimmer-detail'], widgets: ['pinned-glimmer-1', 'pinned-glimmer-2', 'pinned-glimmer-3', 'pinned-glimmer-4'], fab: ['glimmers'] },
   { key: 'birthdays', label: 'Birthdays', icon: '🎂', sections: ['birthdays', 'birthday-detail'], widgets: [], fab: ['birthdays'] },
@@ -164,7 +166,7 @@ function hhPlusToast(feature) { showToast(`🔒 ${HH_PLUS_FEATURES[feature] || '
 function hhHasPartner() { return !!(HH.data && (HH.data.members || []).length > 1); }
 
 function hhSectionOn(key) {
-  if (key === 'pet' && !hhPet()) return false;
+  if (key === 'pet' && !hhPets().length) return false;
   const def = HH_SECTIONS.find(x => x.key === key);
   if (def && def.plus && !hhIsPlus()) return false;
   const s = HH.data && HH.data.sections;
@@ -183,6 +185,8 @@ function applyPetSettings() {
   const pet = hhPet();
   const name = pet ? pet.name : 'Pet';
   document.querySelectorAll('.pet-name').forEach(el => { el.textContent = name; });
+  const tile = document.querySelector('.drawer-tile[data-section="luna"] .tile-label');
+  if (tile) tile.textContent = hhPets().length > 1 ? 'Pets' : name;
   document.querySelectorAll('.pet-tag').forEach(el => { el.textContent = '#' + name; });
   document.querySelectorAll('img.pet-face').forEach(img => {
     let emo = img.nextElementSibling && img.nextElementSibling.classList.contains('pet-emoji') ? img.nextElementSibling : null;
@@ -197,12 +201,12 @@ function applyPetSettings() {
   document.querySelectorAll('.fab-item').forEach(b => {
     if ((b.getAttribute('onclick') || '').includes("'luna'")) { b.textContent = hhPetEmoji(); b.setAttribute('aria-label', `Add ${name} note`); }
   });
-  // The pet's tag (e.g. #luna) is offered as a preset tag on glimmers & notes
+  // Each pet's tag (e.g. #luna) is offered as a preset tag on glimmers & notes
   if (typeof PRESET_TAGS !== 'undefined') {
-    const tag = hhPetTag(pet && pet.name);
+    const tags = hhPets().map(p => hhPetTag(p.name)).filter(Boolean);
     const base = ['us', 'family', 'holiday'];
     PRESET_TAGS.length = 0;
-    PRESET_TAGS.push(...(tag ? [tag] : []), ...base);
+    PRESET_TAGS.push(...tags, ...base);
   }
   // Sections: hide menu tiles and quick-add buttons for what's switched off
   HH_SECTIONS.forEach(sec => {
@@ -232,6 +236,27 @@ async function hhEnsureLegacyDefaults() {
   if (!(await cfg.get()).exists && typeof LUNA_ROUTINE_DEFAULTS !== 'undefined') {
     await cfg.set({ items: LUNA_ROUTINE_DEFAULTS, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: null });
   }
+}
+
+/**
+ * Pets moved from a single households/{hid}.pet to households/{hid}/pets/{id}.
+ * Copy the old one across once; it keeps its routine docs (legacyDocs).
+ */
+async function hhEnsurePetsMigrated() {
+  if (!HH.data || HH.data.petsMigrated) return;
+  const ref = HH.rootDb.collection('households').doc(HH.id);
+  const b = HH.rootDb.batch();
+  if (HH.data.pet) {
+    const p = HH.data.pet;
+    b.set(ref.collection('pets').doc('first'), {
+      ...p, order: 0, legacyDocs: true,
+      lunaDefaults: !!(HH.profile && HH.profile.legacy && p.image === HH_LEGACY_PET.image),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  }
+  b.update(ref, { petsMigrated: true });
+  await b.commit();
+  HH.data.petsMigrated = true;
 }
 
 /** Keep HH.data live (renames, pet or section changes by either person). */
@@ -474,19 +499,17 @@ async function hhRenderPrefsCard() {
         <button class="aq-btn-ghost" onclick="hhCopy(hhInviteLink())">📋 Copy link</button>
         <button class="aq-btn-ghost" onclick="hhRegenInvite()">↻ New code</button>
       </div>`}
-    <div class="add-card-title" style="margin-top:16px">${hhPetEmoji()} Pet</div>
-    <div class="hh-row">
-      <select class="hh-input hh-inline" onchange="hhSetPetType(this.value)" aria-label="Pet">
-        <option value=""${pet ? '' : ' selected'}>No pet</option>
-        ${Object.entries(HH_PET_TYPES).map(([k, t]) => `<option value="${k}"${pet && pet.type === k ? ' selected' : ''}>${t.emoji} ${t.label}</option>`).join('')}
-      </select>
-      ${pet ? `<button class="aq-btn-ghost" onclick="hhEditField('pet')">✏️ ${esc(pet.name)}</button>` : ''}
+    <div class="add-card-title" style="margin-top:16px">🐾 Pets</div>
+    <div class="hh-pref-members">
+      ${hhPets().map(p => `<button class="hh-chip hh-chip-btn" onclick="petSelect('${p.id}'); closeNotificationSettings(); navTo('luna')">${hhPetEmoji(p)} ${esc(p.name)}</button>`).join('') || '<span class="hh-pref-hint" style="margin:0">No pets yet</span>'}
+      <button class="aq-link-btn" onclick="petAdd()">${hhPets().length && !hhHas('multiPet') ? '🔒 ' : '+ '}Add a dog</button>
     </div>
+    <div class="hh-pref-hint" style="margin-top:4px">Tap a pet to see its page — rename, add a photo or remove it there.</div>
 
     <div class="add-card-title" style="margin-top:16px">Sections</div>
     <div class="hh-pref-hint" style="margin-top:0">Switch off anything you don't use — it disappears from the menu and dashboard for both of you.</div>
-    ${HH_SECTIONS.filter(sec => sec.key !== 'pet' || pet).map(sec => {
-      const label = sec.key === 'pet' ? hhPetEmoji() + ' ' + esc(pet.name) : sec.icon + ' ' + sec.label;
+    ${HH_SECTIONS.filter(sec => sec.key !== 'pet' || hhPets().length).map(sec => {
+      const label = sec.key === 'pet' ? (hhPets().length > 1 ? '🐾 Pets' : hhPetEmoji() + ' ' + esc(pet.name)) : sec.icon + ' ' + sec.label;
       if (sec.plus && !hhIsPlus()) return `
       <div class="hh-toggle-row hh-locked" onclick="showToast('🔒 ${sec.label} — part of Jottie Plus')">
         <span>${label}</span><span class="hh-plus-badge">🔒 Plus</span>
@@ -674,7 +697,7 @@ Object.assign(window, {
   HH_PLUS_FEATURES, hhPlan, hhIsPlus, hhHas, hhPlusToast, hhHasPartner,
   hhAdminRenderHouseholds, hhAdminSetPlan, hhLeave, hhDeleteAccount,
   HH, HH_PET_TYPES, HH_SECTIONS, hhPet, hhPetEmoji, hhPetTag, hhDefaultRoutine, hhSectionOn, hhWidgetOn,
-  applyPetSettings, hhEnsureLegacyDefaults, hhWatch, hhEditField, hhSetPetType, hhSetSection, hhNewCode, hhNormCode, hhScopedDb, hhResolve, hhMemberNames, hhMyName, hhIsAdmin,
+  hhPets, hhEnsurePetsMigrated, applyPetSettings, hhEnsureLegacyDefaults, hhWatch, hhEditField, hhSetPetType, hhSetSection, hhNewCode, hhNormCode, hhScopedDb, hhResolve, hhMemberNames, hhMyName, hhIsAdmin,
   hhCreate, hhJoin, hhLookupInvite, hhNewInvite, hhInviteLink,
   hhCreateCreationCode, hhListCreationCodes, hhDeleteCreationCode,
   hhShowOnboarding, hhScreenChoose, hhScreenStart, hhScreenJoin, hhSubmitStart, hhSubmitJoin, _hhClearJoinParam,
