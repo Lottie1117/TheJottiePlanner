@@ -372,6 +372,15 @@ async function xmFetchPreview(force) {
   const url = document.getElementById('xm-g-url').value.trim();
   const status = document.getElementById('xm-g-status');
   if (!/^https?:\/\//i.test(url)) { if (url && status) status.textContent = 'Links start with https://'; return; }
+  if (typeof hhHas === 'function' && !hhHas('linkPreviews')) {
+    // Free plan: no server lookup — just a title from the link itself
+    _xmFormPreview = { image: '', site: xmSiteFromUrl(url) };
+    const t = document.getElementById('xm-g-title');
+    if (!t.value.trim()) t.value = xmTitleFromUrl(url);
+    _xmRenderFormPreview();
+    if (status) status.textContent = '🔒 Pictures & prices from links are part of Plus';
+    return;
+  }
   const seq = ++_xmPreviewSeq;
   const titleEl = document.getElementById('xm-g-title');
   const priceEl = document.getElementById('xm-g-price');

@@ -131,23 +131,49 @@ function hhDefaultRoutine() {
 // ── Sections (switch off what a household doesn't use) ─────────────
 // households/{hid}.sections = { pet: true, mood: false, … } — missing means on.
 const HH_SECTIONS = [
+  { key: 'calendar', label: 'Plans', icon: '📅', sections: ['calendar', 'event-detail'], widgets: ['events', 'pinned-plans'], fab: ['calendar'] },
+  { key: 'shopping', label: 'Shopping', icon: '🛒', sections: ['shopping'], widgets: ['shopping'], fab: ['shopping'] },
+  { key: 'todos', label: 'To-Do', icon: '✅', sections: ['todos', 'task-detail'], widgets: ['tasks'], fab: ['todos'] },
+  { key: 'lists', label: 'Notes', icon: '📝', sections: ['lists', 'note-detail', 'note-item-detail'], widgets: ['pinned-notes'], fab: [] },
   { key: 'pet', label: 'Pet', icon: '🐾', sections: ['luna'], widgets: ['luna'], fab: ['luna'] },
   { key: 'mood', label: 'Mood', icon: '😊', sections: ['mood'], widgets: ['mood'], fab: [] },
-  { key: 'glimmers', label: 'Glimmers', icon: '✨', sections: ['glimmers'], widgets: ['pinned-glimmer-1', 'pinned-glimmer-2', 'pinned-glimmer-3', 'pinned-glimmer-4'], fab: ['glimmers'] },
-  { key: 'birthdays', label: 'Birthdays', icon: '🎂', sections: ['birthdays'], widgets: [], fab: ['birthdays'] },
-  { key: 'home', label: 'Home Sweet Home', icon: '🏡', sections: ['home'], widgets: [], fab: [] },
-  { key: 'aquarium', label: 'Aquarium', icon: '🐠', sections: ['aquarium'], widgets: ['aq-tank-*'], fab: [] },
+  { key: 'glimmers', label: 'Glimmers', icon: '✨', sections: ['glimmers', 'glimmer-detail'], widgets: ['pinned-glimmer-1', 'pinned-glimmer-2', 'pinned-glimmer-3', 'pinned-glimmer-4'], fab: ['glimmers'] },
+  { key: 'birthdays', label: 'Birthdays', icon: '🎂', sections: ['birthdays', 'birthday-detail'], widgets: [], fab: ['birthdays'] },
   { key: 'christmas', label: 'Christmas', icon: '🎄', sections: ['christmas'], widgets: ['christmas'], fab: [] },
+  { key: 'home', label: 'Home Sweet Home', icon: '🏡', sections: ['home'], widgets: [], fab: [], plus: true },
+  { key: 'aquarium', label: 'Aquarium', icon: '🐠', sections: ['aquarium'], widgets: ['aq-tank-*'], fab: [], plus: true },
 ];
+
+// ── Plans (Free / Plus) ─────────────────────────────────────────────
+// households/{hid}.plan = 'free' | 'plus' (missing = free). Only admins can
+// change it (firestore.rules); start codes can carry a plan.
+const HH_PLUS_FEATURES = {
+  photoGlimmers: 'Photo glimmers',
+  multiPet: 'More than one pet',
+  petPhotos: 'Pet photos',
+  linkPreviews: 'Link previews',
+  roundups: 'Notification roundups',
+};
+function hhPlan() { return (HH.data && HH.data.plan) || 'free'; }
+function hhIsPlus() { return hhPlan() === 'plus'; }
+/** Can this household use a feature? (Free features aren't listed, so always true.) */
+function hhHas(feature) { return !HH_PLUS_FEATURES[feature] || hhIsPlus(); }
+function hhPlusToast(feature) { showToast(`🔒 ${HH_PLUS_FEATURES[feature] || 'This'} — part of Jottie Plus`); }
+
+// ── Solo households ─────────────────────────────────────────────────
+function hhHasPartner() { return !!(HH.data && (HH.data.members || []).length > 1); }
 
 function hhSectionOn(key) {
   if (key === 'pet' && !hhPet()) return false;
+  const def = HH_SECTIONS.find(x => x.key === key);
+  if (def && def.plus && !hhIsPlus()) return false;
   const s = HH.data && HH.data.sections;
   return !s || s[key] !== false;
 }
 
 /** Is this dashboard widget's section switched on? */
 function hhWidgetOn(widgetId) {
+  if (widgetId === 'thinking' && !hhHasPartner()) return false;   // nobody to send love to (yet)
   const sec = HH_SECTIONS.find(x => x.widgets.some(w => w.endsWith('*') ? widgetId.startsWith(w.slice(0, -1)) : w === widgetId));
   return !sec || hhSectionOn(sec.key);
 }
@@ -193,6 +219,11 @@ function applyPetSettings() {
  * routine saved exactly as it was (so it isn't replaced by a generic one).
  */
 async function hhEnsureLegacyDefaults() {
+  // The admin's own household starts on Plus (only admins may set plans)
+  if (hhIsAdmin() && HH.data && !HH.data.plan) {
+    await HH.rootDb.collection('households').doc(HH.id).update({ plan: 'plus' });
+    HH.data.plan = 'plus';
+  }
   if (!HH.profile || !HH.profile.legacy || !HH.data || HH.data.pet !== undefined) return;
   const ref = HH.rootDb.collection('households').doc(HH.id);
   await ref.update({ pet: HH_LEGACY_PET });
@@ -222,6 +253,7 @@ async function hhCreate({ creationCode, name, householdName, pet }) {
   const codeSnap = await db0.collection('creationCodes').doc(code).get().catch(() => null);
   if (!codeSnap || !codeSnap.exists) throw new Error('That code wasn\'t recognised.');
   if (codeSnap.data().usedBy) throw new Error('That code has already been used.');
+  const plan = codeSnap.data().plan === 'plus' ? 'plus' : 'free';
 
   const hRef = db0.collection('households').doc();
   const invite = hhNewCode();
@@ -230,7 +262,7 @@ async function hhCreate({ creationCode, name, householdName, pet }) {
   b.set(hRef, {
     name: householdName, members: [user.uid], memberNames: { [user.uid]: name },
     ownerUid: user.uid, inviteCode: invite, createdWith: code, createdAt: now,
-    pet: pet || null, sections: {},
+    pet: pet || null, sections: {}, plan,
   });
   b.update(db0.collection('creationCodes').doc(code), { usedBy: user.uid, usedAt: now, householdId: hRef.id });
   b.set(db0.collection('householdInvites').doc(invite), { householdId: hRef.id, householdName, createdBy: user.uid, createdAt: now });
@@ -288,10 +320,11 @@ function hhInviteLink(code) {
 }
 
 // ── Admin: start-a-household codes ─────────────────────────────────
-async function hhCreateCreationCode(note) {
+async function hhCreateCreationCode(note, plan) {
   const code = hhNewCode();
   await HH.rootDb.collection('creationCodes').doc(code).set({
-    createdBy: HH.uid, note: note || '', usedBy: null, usedAt: null, householdId: null,
+    createdBy: HH.uid, note: note || '', plan: plan === 'plus' ? 'plus' : 'free',
+    usedBy: null, usedAt: null, householdId: null,
     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
   });
   return code;
@@ -452,20 +485,42 @@ async function hhRenderPrefsCard() {
 
     <div class="add-card-title" style="margin-top:16px">Sections</div>
     <div class="hh-pref-hint" style="margin-top:0">Switch off anything you don't use — it disappears from the menu and dashboard for both of you.</div>
-    ${HH_SECTIONS.filter(sec => sec.key !== 'pet' || pet).map(sec => `
+    ${HH_SECTIONS.filter(sec => sec.key !== 'pet' || pet).map(sec => {
+      const label = sec.key === 'pet' ? hhPetEmoji() + ' ' + esc(pet.name) : sec.icon + ' ' + sec.label;
+      if (sec.plus && !hhIsPlus()) return `
+      <div class="hh-toggle-row hh-locked" onclick="showToast('🔒 ${sec.label} — part of Jottie Plus')">
+        <span>${label}</span><span class="hh-plus-badge">🔒 Plus</span>
+      </div>`;
+      return `
       <label class="hh-toggle-row">
-        <span>${sec.key === 'pet' ? hhPetEmoji() + ' ' + esc(pet.name) : sec.icon + ' ' + sec.label}</span>
+        <span>${label}</span>
         <input type="checkbox" ${hhSectionOn(sec.key) ? 'checked' : ''} onchange="hhSetSection('${sec.key}', this.checked)">
-      </label>`).join('')}
+      </label>`;
+    }).join('')}
+
+    <div class="add-card-title" style="margin-top:16px">Plan</div>
+    <div class="hh-plan-line">${hhIsPlus() ? '✨ <b>Jottie Plus</b> — everything unlocked' : `<b>Free</b> · Plus adds ${Object.values(HH_PLUS_FEATURES).join(', ').toLowerCase()}, Home Sweet Home and Aquarium`}</div>
+
+    <div class="add-card-title" style="margin-top:16px">Account</div>
+    <div class="hh-pref-actions">
+      <button class="aq-btn-ghost" onclick="hhLeave()">🚪 Leave household</button>
+      <button class="aq-btn-ghost hh-danger" onclick="hhDeleteAccount()">🗑️ Delete my account</button>
+    </div>
 
     ${hhIsAdmin() ? `
       <div class="hh-admin">
         <div class="add-card-title" style="margin-top:14px">🔑 Start-a-household codes</div>
         <div class="hh-pref-hint">Give one to a friend so they can start their own household. Each code works once.</div>
-        <button class="btn-primary" onclick="hhAdminGenerate()">+ Generate a code</button>
+        <div class="hh-pref-actions">
+          <button class="btn-primary" style="flex:1" onclick="hhAdminGenerate('free')">+ Free code</button>
+          <button class="btn-primary" style="flex:1" onclick="hhAdminGenerate('plus')">+ ✨ Plus code</button>
+        </div>
         <div id="hh-admin-list" class="hh-admin-list"><div class="dash-empty">Loading…</div></div>
+        <div class="add-card-title" style="margin-top:14px">🏠 Households</div>
+        <div class="hh-pref-hint">Everyone using Jottie. Switch a household between Free and Plus.</div>
+        <div id="hh-admin-households" class="hh-admin-list"><div class="dash-empty">Loading…</div></div>
       </div>` : ''}`;
-  if (hhIsAdmin()) hhAdminRenderList();
+  if (hhIsAdmin()) { hhAdminRenderList(); hhAdminRenderHouseholds(); }
 }
 
 async function hhEditField(which) {
@@ -527,9 +582,9 @@ async function hhRegenInvite() {
   catch (e) { showToast('⚠️ Couldn\'t make a new code'); }
 }
 
-async function hhAdminGenerate() {
+async function hhAdminGenerate(plan) {
   try {
-    const code = await hhCreateCreationCode('');
+    const code = await hhCreateCreationCode('', plan);
     hhAdminRenderList();
     hhCopy(`You're invited to The Jottie Planner 💜 Open ${location.origin}${location.pathname}, sign in with Google, choose "Start a household" and use code ${code}`);
   } catch (e) { showToast('⚠️ Couldn\'t create a code'); }
@@ -543,13 +598,70 @@ async function hhAdminRenderList() {
     el.innerHTML = codes.length ? codes.map(c => `
       <div class="hh-admin-row">
         <div class="hh-admin-main">
-          <b>${esc(c.code)}</b>${c.note ? ` · ${esc(c.note)}` : ''}
+          <b>${esc(c.code)}</b> <span class="hh-plus-badge${c.plan === 'plus' ? '' : ' free'}">${c.plan === 'plus' ? '✨ Plus' : 'Free'}</span>${c.note ? ` · ${esc(c.note)}` : ''}
           <div class="hh-pref-hint" style="margin:2px 0 0">${c.usedBy ? '✅ Used' : 'Not used yet'}</div>
         </div>
         ${c.usedBy ? '' : `<button class="aq-link-btn" onclick="hhCopy('${esc(c.code)}')">Copy</button>
         <button class="aq-remove" onclick="hhAdminDelete('${esc(c.code)}')" aria-label="Delete code">✕</button>`}
       </div>`).join('') : '<div class="dash-empty">No codes yet</div>';
   } catch (e) { el.innerHTML = '<div class="dash-empty">Couldn\'t load codes</div>'; }
+}
+
+async function hhAdminRenderHouseholds() {
+  const el = document.getElementById('hh-admin-households');
+  if (!el) return;
+  try {
+    const snap = await HH.rootDb.collection('households').get();
+    el.innerHTML = snap.docs.map(d => {
+      const h = d.data(), plus = h.plan === 'plus';
+      return `
+      <div class="hh-admin-row">
+        <div class="hh-admin-main">${esc(h.name || 'Household')}${d.id === HH.id ? ' (you)' : ''}
+          <div class="hh-pref-hint" style="margin:2px 0 0">${Object.values(h.memberNames || {}).map(esc).join(' & ') || '—'}</div>
+        </div>
+        <button class="hh-plus-badge${plus ? '' : ' free'}" onclick="hhAdminSetPlan('${d.id}', '${plus ? 'free' : 'plus'}')">${plus ? '✨ Plus' : 'Free'}</button>
+      </div>`;
+    }).join('') || '<div class="dash-empty">No households yet</div>';
+  } catch (e) { el.innerHTML = '<div class="dash-empty">Couldn\'t load households</div>'; }
+}
+
+async function hhAdminSetPlan(hid, plan) {
+  if (!(await appConfirm(`Switch this household to ${plan === 'plus' ? 'Plus' : 'Free'}?`, { confirmLabel: 'Switch' }))) return;
+  try { await HH.rootDb.collection('households').doc(hid).update({ plan }); hhAdminRenderHouseholds(); }
+  catch (e) { showToast('⚠️ Couldn\'t change the plan'); }
+}
+
+// ── Leave household / delete account (done server-side) ────────────
+const HH_FN = 'https://europe-west2-jottieplans.cloudfunctions.net/';
+
+async function _hhCallFn(name) {
+  const res = await fetch(HH_FN + name, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken: await authIdToken() }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'HTTP ' + res.status);
+}
+
+async function hhLeave() {
+  const alone = !hhHasPartner();
+  const msg = alone
+    ? 'You\'re the only one in this household, so leaving deletes it and everything in it. This can\'t be undone.'
+    : `You'll leave ${HH.data.name || 'this household'}. ${hhMemberNames().find(n => n !== hhMyName()) || 'Your partner'} keeps everything. You can start or join another household afterwards.`;
+  if (!(await appConfirm(msg, { title: alone ? 'Leave and delete household?' : 'Leave household?', confirmLabel: 'Leave', danger: true }))) return;
+  try { await _hhCallFn('leaveHousehold'); location.reload(); }
+  catch (e) { showToast('⚠️ Couldn\'t leave — ' + e.message); }
+}
+
+async function hhDeleteAccount() {
+  const alone = !hhHasPartner();
+  const msg = alone
+    ? 'This deletes your account and your household with everything in it. This can\'t be undone.'
+    : 'This deletes your account and removes you from the household. Your partner keeps the shared things. This can\'t be undone.';
+  if (!(await appConfirm(msg, { title: 'Delete your account?', confirmLabel: 'Delete', danger: true }))) return;
+  const typed = await appPrompt('Type DELETE to confirm', { confirmLabel: 'Delete account' });
+  if ((typed || '').trim().toUpperCase() !== 'DELETE') { showToast('Not deleted'); return; }
+  try { await _hhCallFn('deleteAccount'); await firebase.auth().signOut().catch(() => {}); location.reload(); }
+  catch (e) { showToast('⚠️ Couldn\'t delete — ' + e.message); }
 }
 
 async function hhAdminDelete(code) {
@@ -559,6 +671,8 @@ async function hhAdminDelete(code) {
 }
 
 Object.assign(window, {
+  HH_PLUS_FEATURES, hhPlan, hhIsPlus, hhHas, hhPlusToast, hhHasPartner,
+  hhAdminRenderHouseholds, hhAdminSetPlan, hhLeave, hhDeleteAccount,
   HH, HH_PET_TYPES, HH_SECTIONS, hhPet, hhPetEmoji, hhPetTag, hhDefaultRoutine, hhSectionOn, hhWidgetOn,
   applyPetSettings, hhEnsureLegacyDefaults, hhWatch, hhEditField, hhSetPetType, hhSetSection, hhNewCode, hhNormCode, hhScopedDb, hhResolve, hhMemberNames, hhMyName, hhIsAdmin,
   hhCreate, hhJoin, hhLookupInvite, hhNewInvite, hhInviteLink,

@@ -51,6 +51,12 @@ function whoChip(who) {
   return `<span class="dash-chip ${cls[who]||'chip-either'}">${esc(who)}</span>`;
 }
 
+// Dashboard cards can be switched off (sections), so their elements may not exist —
+// writes to a missing card just go nowhere.
+function _dashEl(id) {
+  return document.getElementById(id) || { style: {}, classList: { add() {}, remove() {}, toggle() {} }, querySelector() { return null; } };
+}
+
 function renderToday() {
   if (!me) {
     document.getElementById('header-greeting').textContent = 'Welcome! ';
@@ -68,8 +74,8 @@ function renderToday() {
   const todayTasks = openTodos.filter(t => !t.due || t.due <= todayStr);
   const displayTodos = todayTasks.length > 0 ? todayTasks : openTodos;
   const taskLimit = sizeOf('tasks') === 'full' ? 10 : 3;
-  document.getElementById('dash-todo-count').textContent = openTodos.length;
-  document.getElementById('dash-todos').innerHTML = displayTodos.length === 0
+  _dashEl('dash-todo-count').textContent = openTodos.length;
+  _dashEl('dash-todos').innerHTML = displayTodos.length === 0
     ? "<div class=\"dash-empty\">You're all caught up! 🎉</div>" 
     : displayTodos.slice(0, taskLimit).map(t => {
         const whoH = t.who ? whoChip(t.who) : '';
@@ -102,8 +108,8 @@ function renderToday() {
       return `<div class="dash-row"><div class="dash-row-title">${esc(b.name)}</div><span class="dash-chip chip-soon">${dayLabel}</span></div>`;
     }) : [];
   const allUpcoming = [...upcomingEvents, ...upcomingBdays].sort(() => 0);
-  document.getElementById('dash-ev-count').textContent = allUpcoming.length;
-  document.getElementById('dash-events').innerHTML = allUpcoming.length === 0
+  _dashEl('dash-ev-count').textContent = allUpcoming.length;
+  _dashEl('dash-events').innerHTML = allUpcoming.length === 0
     ? '<div class="dash-empty">Nothing coming up this month</div>'
     : allUpcoming.join('');
 
@@ -113,17 +119,17 @@ function renderToday() {
   // ── Shopping ─────────────────────────────────────────────────────
   const activeShop = _shopData.filter(i => !i.completed);
   const shopLimit = sizeOf('shopping') === 'full' ? 10 : 3;
-  document.getElementById('dash-shop-count').textContent =
+  _dashEl('dash-shop-count').textContent =
     activeShop.length === 1 ? '1 item' : `${activeShop.length} items`;
-  document.getElementById('dash-shop').innerHTML = activeShop.length === 0
+  _dashEl('dash-shop').innerHTML = activeShop.length === 0
     ? '<div class="dash-empty">Shopping list is empty</div>'
     : activeShop.slice(0, shopLimit).map(i =>
         `<div class="dash-row">${esc(i.name)}</div>`
       ).join('');
 
   // ── Luna (dashboard routine card) ─────────────────────────────────
-  const lunaCountEl = document.getElementById('dash-luna-count');
-  const lunaSummaryEl = document.getElementById('dash-luna-summary');
+  const lunaCountEl = _dashEl('dash-luna-count');
+  const lunaSummaryEl = _dashEl('dash-luna-summary');
   if (lunaSummaryEl) {
     if (typeof _lunaRoutine !== 'undefined' && _lunaRoutine) {
       const items = lunaMergedItems();

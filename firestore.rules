@@ -11,6 +11,7 @@ service cloud.firestore {
     function isMember(hid) {
       return signedIn() && exists(hhPath(hid)) && uid() in get(hhPath(hid)).data.members;
     }
+    function isPlus(hid) { return get(hhPath(hid)).data.get('plan', 'free') == 'plus'; }
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(uid()))
@@ -31,21 +32,27 @@ service cloud.firestore {
 
     // ── Households ────────────────────────────────────────────────────
     match /households/{hid} {
-      allow read: if isMember(hid);
+      // Admins can see every household (to manage plans)
+      allow read: if isMember(hid) || isAdmin();
 
       // Starting a household spends an unused creation code in the same batch.
       allow create: if signedIn()
         && request.resource.data.members == [uid()]
         && request.resource.data.ownerUid == uid()
         && request.resource.data.createdWith is string
+        && request.resource.data.get('plan', 'free') == get(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.get('plan', 'free')
         && get(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.usedBy == null
         && getAfter(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.usedBy == uid()
         && getAfter(/databases/$(database)/documents/creationCodes/$(request.resource.data.createdWith)).data.householdId == hid;
 
-      // Members can edit the household (name, invite code, names) but not the member list…
+      // Members can edit the household (name, invite code, names, pet, sections) but not
+      // the member list or the plan…
       allow update: if isMember(hid)
           && request.resource.data.members == resource.data.members
           && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.get('plan', 'free') == resource.data.get('plan', 'free')
+        // …admins can switch a household between Free and Plus…
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan']))
         // …and someone can add *themselves* with a valid invite code, while there's room.
         || (signedIn()
           && !(uid() in resource.data.members)
@@ -69,9 +76,16 @@ service cloud.firestore {
           && request.resource.data.ownerEmail == resource.data.ownerEmail;
       }
 
-      // Everything else in the household: members only.
+      // Everything else in the household: members only. Plus-only sections can't be
+      // written to on Free, and glimmers can't gain photos on Free.
       match /{collection}/{document=**} {
-        allow read, write: if collection != 'xmasRecipients' && isMember(hid);
+        allow read: if collection != 'xmasRecipients' && isMember(hid);
+        allow write: if collection != 'xmasRecipients' && isMember(hid)
+          && (!(collection in ['aquariumTanks', 'homeRooms']) || isPlus(hid))
+          && (collection != 'glimmers' || request.resource == null
+              || request.resource.data.get('images', []).size() == 0
+              || (resource != null && request.resource.data.get('images', []) == resource.data.get('images', []))
+              || isPlus(hid));
       }
     }
 

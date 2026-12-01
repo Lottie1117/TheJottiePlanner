@@ -21,6 +21,11 @@ function applySettings() {
   const fl = document.querySelector('#todo-filter-l .todo-avatar'), fj = document.querySelector('#todo-filter-j .todo-avatar');
   if (fl) fl.textContent = initialOf(u1);
   if (fj) fj.textContent = initialOf(u2);
+  const solo = (typeof hhHasPartner === 'function' && !hhHasPartner());
+  opts.forEach(o => { if (o.dataset.user === '2') o.hidden = solo; });
+  document.querySelectorAll('template').forEach(t => t.content.querySelectorAll('option[value="Both"]').forEach(o => { o.hidden = solo; }));
+  const fjBtn = document.getElementById('todo-filter-j');
+  if (fjBtn) fjBtn.style.display = solo ? 'none' : '';
 
   if (typeof applyPetSettings === 'function') applyPetSettings();
 
@@ -111,6 +116,11 @@ function openBottomSheet(section) {
   if (section === 'shopping') renderShopQuickAdd();
   // For glimmers: reset tags, render preset buttons, wire image input
   if (section === 'glimmers') {
+    if (typeof hhHas === 'function' && !hhHas('photoGlimmers')) {
+      const area = document.getElementById('glimmer-upload-area'), lbl = document.getElementById('glimmer-upload-label');
+      if (area) area.classList.add('glimmer-locked');
+      if (lbl) lbl.textContent = '🔒 Photo glimmers are part of Plus';
+    }
     resetTagInput('glimmer');
     if (typeof wireGlimmerImgInput === 'function') wireGlimmerImgInput();
   }
@@ -1966,6 +1976,7 @@ function checkNotifStatus() {
 
 function sendNotification(title, body) {
   if (!db || !me) return;
+  if (typeof hhHasPartner === 'function' && !hhHasPartner()) return;   // solo household
   const targetUser = partnerOf(me);
   db.collection('notifications').add({
     targetUser, title, body,
@@ -2097,6 +2108,13 @@ async function openNotificationSettings() {
   document.getElementById('notification-settings-section').classList.add('active');
 
   const settings = await loadNotificationSettings();
+  // Roundups are a Plus feature
+  const canRoundup = typeof hhHas !== 'function' || hhHas('roundups');
+  const roundupRadio = document.getElementById('notif-mode-roundup');
+  roundupRadio.disabled = !canRoundup;
+  roundupRadio.closest('label').classList.toggle('hh-locked', !canRoundup);
+  roundupRadio.closest('label').onclick = canRoundup ? null : (e => { e.preventDefault(); hhPlusToast('roundups'); });
+  if (!canRoundup && settings.mode === 'roundup') settings.mode = 'instant';
   document.getElementById('notif-mode-' + settings.mode).checked = true;
   document.getElementById('notif-time-morning').checked = !!settings.times.morning;
   document.getElementById('notif-time-lunch').checked   = !!settings.times.lunch;
@@ -2120,6 +2138,7 @@ let _notifPanelOpen = false;
 // Write a structured notification (new schema, always use this going forward)
 function writeNotif({ type, icon, title, subtitle, deepLink }) {
   if (!db || !me) return;
+  if (typeof hhHasPartner === 'function' && !hhHasPartner()) return;   // solo household
   const targetUser = partnerOf(me);
   db.collection('notifications').add({
     targetUser, type, icon, title, subtitle,
@@ -3587,7 +3606,7 @@ function _renderMoodDash() {
       ${emoji ? `<div class="dash-mood-emoji">${emoji}</div>` : `<div class="dash-mood-none">${empty}</div>`}
       <div class="dash-mood-label">${esc(label)}${emoji && MOOD_LABELS[emoji] ? ' · ' + MOOD_LABELS[emoji] : ''}</div>
     </div>`;
-  bodyEl.innerHTML = `<div class="dash-mood-pair">${col(me || 'You', mine, 'Tap to log')}${col(partner, theirs, 'Not yet')}</div>`;
+  bodyEl.innerHTML = `<div class="dash-mood-pair">${col(me || 'You', mine, 'Tap to log')}${(typeof hhHasPartner === 'function' && !hhHasPartner()) ? '' : col(partner, theirs, 'Not yet')}</div>`;
 }
 
 // ── Radial Picker ─────────────────────────────────────────────────
@@ -4607,7 +4626,7 @@ async function calculateStreaks() {
   // Valid days = BOTH people submitted
   const validDays = new Set(
     Object.entries(dayMap)
-      .filter(([, submitters]) => submitters.has(U1()) && submitters.has(U2()))
+      .filter(([, submitters]) => submitters.has(U1()) && ((typeof hhHasPartner === 'function' && !hhHasPartner()) || submitters.has(U2())))   // solo: just you
       .map(([day]) => day)
   );
 
@@ -4670,7 +4689,7 @@ async function calculateStreaks() {
       isToday: key === todayKey,
       lottieDone: submitters.has(U1()),
       jonnyDone: submitters.has(U2()),
-      bothDone: submitters.has(U1()) && submitters.has(U2())
+      bothDone: submitters.has(U1()) && ((typeof hhHasPartner === 'function' && !hhHasPartner()) || submitters.has(U2()))
     };
   });
 
@@ -4680,7 +4699,7 @@ async function calculateStreaks() {
     totalValidDays: validDays.size,
     lottieDone: todaySubmitters.has(U1()),   // person 1
     jonnyDone:  todaySubmitters.has(U2()),   // person 2
-    todayComplete: todaySubmitters.has(U1()) && todaySubmitters.has(U2()),
+    todayComplete: todaySubmitters.has(U1()) && ((typeof hhHasPartner === 'function' && !hhHasPartner()) || todaySubmitters.has(U2())),
     weekDays
   };
 }
@@ -4747,7 +4766,7 @@ function renderSparkleCard(containerId, data) {
     <div class="sparkle-row">${sparkles}</div>
     <div class="sparkle-footer">
       <span class="sparkle-person${lottieCls}">${lottieTick} ${_u1}</span>
-      <span class="sparkle-person${jonnyCls}">${jonnyTick} ${_u2}</span>
+      ${(typeof hhHasPartner === 'function' && !hhHasPartner()) ? '' : `<span class="sparkle-person${jonnyCls}">${jonnyTick} ${_u2}</span>`}
     </div>
     ${btnHtml}
   `;

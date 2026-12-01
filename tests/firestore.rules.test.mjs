@@ -110,6 +110,43 @@ await t('Non-admin cannot create start codes', setDoc(doc(J, 'creationCodes/JON1
 await t('Non-admin cannot list start codes', getDocs(collection(J, 'creationCodes')), false);
 await t('Admin can delete a start code', deleteDoc(doc(L, 'creationCodes/NEW1-CODE')), true);
 
+console.log('Plans (Free / Plus)');
+await env.withSecurityRulesDisabled(async c => {
+  const d = c.firestore();
+  await setDoc(doc(d, 'households/FREE'), { name: 'Free', members: ['fran'], memberNames: { fran: 'Fran' }, ownerUid: 'fran', plan: 'free' });
+  await setDoc(doc(d, 'households/PLUS'), { name: 'Plus', members: ['pat'], memberNames: { pat: 'Pat' }, ownerUid: 'pat', plan: 'plus' });
+  await setDoc(doc(d, 'households/FREE/glimmers/old'), { text: 'old photo', images: ['https://x/old.jpg'], hearts: [] });
+  await setDoc(doc(d, 'creationCodes/PLUS-CODE'), { usedBy: null, plan: 'plus' });
+  await setDoc(doc(d, 'creationCodes/FREE-CODE'), { usedBy: null, plan: 'free' });
+});
+const fran = as('fran'), pat = as('pat');
+await t('Member cannot give their household Plus', updateDoc(doc(fran, 'households/FREE'), { plan: 'plus' }), false);
+await t('Admin can switch a household to Plus', updateDoc(doc(L, 'households/PLUS'), { plan: 'free' }), true);
+await t('Admin switches it back', updateDoc(doc(L, 'households/PLUS'), { plan: 'plus' }), true);
+await t('Admin cannot change anything else on another household', updateDoc(doc(L, 'households/PLUS'), { name: 'Hacked' }), false);
+await t('Admin can list all households', getDocs(collection(L, 'households')), true);
+await t('Non-admin cannot list households', getDocs(collection(fran, 'households')), false);
+await t('Free: text glimmer allowed', setDoc(doc(fran, 'households/FREE/glimmers/g1'), { text: 'hi', images: [] }), true);
+await t('Free: photo glimmer blocked', setDoc(doc(fran, 'households/FREE/glimmers/g2'), { text: 'hi', images: ['https://x/p.jpg'] }), false);
+await t('Free: can still heart an old photo glimmer', updateDoc(doc(fran, 'households/FREE/glimmers/old'), { hearts: ['fran'] }), true);
+await t('Free: can delete a glimmer', deleteDoc(doc(fran, 'households/FREE/glimmers/g1')), true);
+await t('Plus: photo glimmer allowed', setDoc(doc(pat, 'households/PLUS/glimmers/g2'), { text: 'hi', images: ['https://x/p.jpg'] }), true);
+await t('Free: aquarium writes blocked', setDoc(doc(fran, 'households/FREE/aquariumTanks/t1'), { name: 'Tank' }), false);
+await t('Free: aquarium reads still fine', getDocs(collection(fran, 'households/FREE/aquariumTanks')), true);
+await t('Plus: aquarium writes allowed', setDoc(doc(pat, 'households/PLUS/aquariumTanks/t1'), { name: 'Tank' }), true);
+await t('Free: Home Sweet Home writes blocked', setDoc(doc(fran, 'households/FREE/homeRooms/r1'), { x: 1 }), false);
+{
+  const gus = as('gus');
+  const bad = writeBatch(gus);
+  bad.set(doc(gus, 'households/GUS1'), { name: 'Gus', members: ['gus'], ownerUid: 'gus', createdWith: 'FREE-CODE', plan: 'plus' });
+  bad.update(doc(gus, 'creationCodes/FREE-CODE'), { usedBy: 'gus', householdId: 'GUS1' });
+  await t('Cannot start a Plus household with a Free code', bad.commit(), false);
+  const ok = writeBatch(gus);
+  ok.set(doc(gus, 'households/GUS2'), { name: 'Gus', members: ['gus'], ownerUid: 'gus', createdWith: 'PLUS-CODE', plan: 'plus' });
+  ok.update(doc(gus, 'creationCodes/PLUS-CODE'), { usedBy: 'gus', householdId: 'GUS2' });
+  await t('A Plus code starts a Plus household', ok.commit(), true);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);
