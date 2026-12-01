@@ -167,7 +167,7 @@ function aqSuggestRanges(tank) {
 const AQ_FISH_ART = {
   'Neon tetra': 'neon-tetra', 'Black phantom tetra': 'black-phantom-tetra', 'Betta': 'betta', 'Guppy': 'guppy',
   'Corydoras': 'corydoras', 'Zebra danio': 'zebra-danio', 'Goldfish': 'goldfish', 'Bristlenose pleco': 'bristlenose-pleco',
-  'Blue gourami': 'opaline-gourami', 'Cherry shrimp': 'cherry-shrimp',
+  'Blue gourami': 'opaline-gourami', 'Cherry shrimp': 'cherry-shrimp', 'Celestial pearl danio': 'celestial-pearl-danio',
 };
 
 /** Image path for a guide entry (or a fish name the user typed), or null. */

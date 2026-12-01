@@ -16,6 +16,7 @@
 //   crawl: moves slowly along the bottom (shrimp); still: barely moves (plecos)
 const AQ_FISH_LIFE = {
   'Neon tetra':          { zone: 'mid',    w: 9 },
+  'Celestial pearl danio': { zone: 'mid',  w: 8 },
   'Black phantom tetra': { zone: 'mid',    w: 10 },
   'Guppy':               { zone: 'top',    w: 10 },
   'Zebra danio':         { zone: 'top',    w: 10 },

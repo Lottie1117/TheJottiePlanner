@@ -327,6 +327,46 @@ function navTo(sec, navItemEl) {
   if (sec === 'dev-settings') openDevSettings();
 }
 
+// ── Back gesture / back button ───────────────────────────────────
+// Android's swipe-back (and the back button) used to close the whole app.
+// We keep one extra history entry (a "trap"); each back press undoes one step
+// in the app instead — close a dialog, sheet, menu or pop-up, the drawer, go
+// back from a detail view, then back to Today. Only from Today with nothing
+// open does the next back close the app ("Swipe back again to close").
+const _visible = el => !!el && el.offsetParent !== null;
+
+function appBack() {
+  const dlg = document.getElementById('app-dialog-overlay');
+  if (dlg && dlg.classList.contains('open')) { document.getElementById('app-dialog-cancel-btn').click(); return true; }
+  const sheet = document.getElementById('bottom-sheet');
+  if (sheet && sheet.classList.contains('open')) { closeBottomSheet(); return true; }
+  const pop = document.querySelector('#aq-species-pop.open');
+  if (pop) { pop.classList.remove('open'); return true; }
+  // Menus / modals / panels that close by tapping their overlay
+  const overlay = [...document.querySelectorAll('[id$="-overlay"].open')]
+    .find(o => !['bs-overlay', 'drawer-overlay', 'app-dialog-overlay'].includes(o.id));
+  if (overlay) { overlay.click(); if (overlay.classList.contains('open')) overlay.classList.remove('open'); return true; }
+  const drawer = document.getElementById('drawer');
+  if (drawer && drawer.classList.contains('open')) { closeDrawer(); return true; }
+  // A detail view's own back button (‹ Tanks, ‹ Notes, ‹ …)
+  const active = document.querySelector('.section.active');
+  const backBtn = active && [...active.querySelectorAll('.note-back-btn, .glimmer-detail-back')].find(_visible);
+  if (backBtn) { backBtn.click(); return true; }
+  if (active && active.id !== 'today-section') { navTo('today'); return true; }
+  return false;
+}
+
+function _ensureBackTrap() {
+  if (!(history.state && history.state.jottieTrap)) history.pushState({ jottieTrap: true }, '');
+}
+// Browsers only honour history entries added after a tap, so (re)arm on taps.
+document.addEventListener('click', _ensureBackTrap, true);
+document.addEventListener('touchend', _ensureBackTrap, true);
+window.addEventListener('popstate', () => {
+  if (appBack()) { _ensureBackTrap(); return; }
+  if (typeof showToast === 'function') showToast('Swipe back again to close');
+});
+
 function openDrawer() {
   const drawer = document.getElementById('drawer');
   const overlay = document.getElementById('drawer-overlay');
