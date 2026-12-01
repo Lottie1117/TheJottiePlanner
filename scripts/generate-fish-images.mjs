@@ -140,6 +140,7 @@ const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
 const list = FISH.filter(([file, , , opts]) => (!only || only.includes(file)) && (!BATCH || String((opts || {}).batch || 1) === BATCH));
 if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map(f => f[0]).join(', ')}`); process.exit(1); }
 
+const made = [];   // images created in this run (zipped at the end)
 for (const [file, species, look] of list) {
   const out = path.join(outDir, file + '.png');
   if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); continue; }
@@ -173,10 +174,20 @@ for (const [file, species, look] of list) {
     const img = (json.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
     if (!img) throw new Error('no image returned' + (json.candidates?.[0]?.finishReason ? ` (${json.candidates[0].finishReason})` : ''));
     fs.writeFileSync(out, Buffer.from(img.inlineData.data, 'base64'));
+    made.push(out);
     console.log('✓ saved images/fish/' + file + '.png');
   } catch (e) {
     console.log('✗ ' + e.message);
   }
   await new Promise(r => setTimeout(r, 4000));   // gentle pace between fish
 }
-console.log('\nDone. Review them, redo any with --only <name> --force, then:\n  zip -r fish.zip images/fish && cloudshell download fish.zip');
+// Zip just this run's new images, ready to download
+const zipPath = path.join(ROOT, 'fish-new.zip');
+fs.rmSync(zipPath, { force: true });
+if (made.length) {
+  execSync(`zip -j -q ${JSON.stringify(zipPath)} ${made.map(f => JSON.stringify(f)).join(' ')}`);
+  console.log(`\n📦 ${made.length} new image${made.length === 1 ? '' : 's'} zipped. Download them with:\n  cloudshell download fish-new.zip`);
+} else {
+  console.log('\nNothing new was made, so there\'s nothing to download.');
+}
+console.log('\nTo redo one: node scripts/generate-fish-images.mjs --only <name> --force');
