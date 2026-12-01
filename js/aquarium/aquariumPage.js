@@ -332,8 +332,7 @@ function _aqWaterHtml(tank) {
     <div class="aq-log-row">
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.percent)}% · ${aqEsc(e.litres)} L
         ${e.notes ? `<div class="aq-log-notes">${aqEsc(e.notes)}</div>` : ''}</div>
-      <div class="aq-log-by">${aqEsc(e.by)}</div>
-      <button class="aq-remove" onclick="aqDeleteLog('waterChanges','${e.id}')" aria-label="Delete">✕</button>
+      <button class="aq-log-edit" onclick="aqEditLog('waterChanges','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
     </div>`).join('');
 
   const latest = _aqLogs.params[0];
@@ -347,15 +346,13 @@ function _aqWaterHtml(tank) {
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b>
         <div class="aq-log-notes">${AQ_PARAMS.filter(p => e[p.id] != null && e[p.id] !== '')
           .map(p => `${p.label} ${aqEsc(e[p.id])}`).join(' · ')}${e.notes ? ' — ' + aqEsc(e.notes) : ''}</div></div>
-      <div class="aq-log-by">${aqEsc(e.by)}</div>
-      <button class="aq-remove" onclick="aqDeleteLog('params','${e.id}')" aria-label="Delete">✕</button>
+      <button class="aq-log-edit" onclick="aqEditLog('params','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
     </div>`).join('');
 
   const doseRows = _aqLogSlice('doses').map(e => `
     <div class="aq-log-row">
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.name)} · ${aqEsc(aqFmtDose(e.amount, e.unit))} for ${aqEsc(e.litres)} L</div>
-      <div class="aq-log-by">${aqEsc(e.by)}</div>
-      <button class="aq-remove" onclick="aqDeleteLog('doses','${e.id}')" aria-label="Delete">✕</button>
+      <button class="aq-log-edit" onclick="aqEditLog('doses','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
     </div>`).join('');
 
   const last = tank.lastWaterChange;
@@ -904,10 +901,71 @@ async function aqGuideAdd(i) {
   aqRenderGuide();
 }
 
-function aqOpenWaterChangeSheet(percent) {
+// ── Editing log entries (✎ on each row) ─────────────────────────
+let _aqEdit = null;   // { kind: 'waterChanges'|'params'|'doses'|'tap', id, entry } while a form is editing
+
+/** Local YYYY-MM-DD for a Timestamp. */
+function _aqDateKey(ts) {
+  const d = ts && ts.toDate ? ts.toDate() : new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** When editing, keep the original time if the date wasn't changed. */
+function _aqEntryTs(val) {
+  if (_aqEdit && _aqEdit.entry.at && _aqDateKey(_aqEdit.entry.at) === val) return _aqEdit.entry.at;
+  return aqTimestampFromInput(val);
+}
+/** Switch a form between "log new" and "edit" (title, save label, delete button). */
+function _aqFormMode(prefix, title, saveLabel) {
+  const t = document.getElementById('bs-title'); if (t) t.textContent = title;
+  const save = document.getElementById(`${prefix}-save`); if (save) save.textContent = saveLabel;
+  const del = document.getElementById(`${prefix}-delete`); if (del) del.style.display = _aqEdit ? '' : 'none';
+}
+
+function aqEditLog(kind, id) {
+  const list = kind === 'tap' ? AQ_STATE.tapTests : _aqLogs[kind];
+  const entry = (list || []).find(e => e.id === id);
+  if (!entry) return;
+  _aqEdit = { kind, id, entry };
+  if (kind === 'waterChanges') aqOpenWaterChangeSheet(null, true);
+  else if (kind === 'doses') aqOpenDoseEditSheet();
+  else aqOpenParamsSheet({ tap: kind === 'tap', edit: true });
+}
+
+function aqDeleteEditing() {
+  const e = _aqEdit; if (!e) return;
+  _aqEdit = null;
+  AQ_HOST.closeSheet();
+  if (e.kind === 'tap') aqTapDelete(e.id); else aqDeleteLog(e.kind, e.id);
+}
+
+function aqOpenDoseEditSheet() {
+  const e = _aqEdit.entry;
+  _aqOpenSheet('aquarium-dose-edit', `Edit dose · ${e.name || ''}`);
+  document.getElementById('aq-de-date').value = _aqDateKey(e.at);
+  document.getElementById('aq-de-amount').value = e.amount != null ? e.amount : '';
+  document.getElementById('aq-de-unit').textContent = (AQ_DOSE_UNITS.find(u => u.id === e.unit) || {}).many || e.unit || '';
+  document.getElementById('aq-de-litres').value = e.litres != null ? e.litres : '';
+}
+
+function aqSubmitDoseEdit() {
+  const e = _aqEdit; if (!e) return;
+  const amount = Number(document.getElementById('aq-de-amount').value);
+  const litres = Number(document.getElementById('aq-de-litres').value);
+  if (!(amount > 0)) { AQ_HOST.toast('Enter how much you added'); return; }
+  const data = { at: _aqEntryTs(document.getElementById('aq-de-date').value), amount, litres: litres > 0 ? litres : e.entry.litres || 0 };
+  _aqEdit = null;
+  AQ_HOST.closeSheet();
+  aqUpdateLogEntry(_aqOpenTankId, 'doses', e.id, data).then(() => AQ_HOST.toast('Dose updated')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+}
+
+function aqOpenWaterChangeSheet(percent, editing) {
+  if (!editing) _aqEdit = null;
   _aqOpenSheet('aquarium-wc', 'Log Water Change');
-  document.getElementById('aq-wc-date').value = AQ_HOST.todayKey();
-  document.getElementById('aq-wc-percent').value = percent || AQ_DEFAULT_WC_PERCENT;
+  const e = _aqEdit && _aqEdit.entry;
+  document.getElementById('aq-wc-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
+  document.getElementById('aq-wc-percent').value = e ? e.percent : (percent || AQ_DEFAULT_WC_PERCENT);
+  document.getElementById('aq-wc-notes').value = e ? (e.notes || '') : '';
+  _aqFormMode('aq-wc', e ? 'Edit Water Change' : 'Log Water Change', e ? 'Save Changes' : 'Save Water Change');
   aqPreviewWaterChange();
 }
 
@@ -923,9 +981,15 @@ function aqSubmitWaterChange() {
   const percent = Number(document.getElementById('aq-wc-percent').value);
   if (!percent || percent <= 0 || percent > 100) { AQ_HOST.toast('Enter a % between 1 and 100'); return; }
   const litres = aqPreviewWaterChange();
-  const at = aqTimestampFromInput(document.getElementById('aq-wc-date').value);
+  const at = _aqEntryTs(document.getElementById('aq-wc-date').value);
   const notes = document.getElementById('aq-wc-notes').value.trim();
   AQ_HOST.closeSheet();
+  if (_aqEdit) {
+    const id = _aqEdit.id; _aqEdit = null;
+    aqUpdateLogEntry(_aqOpenTankId, 'waterChanges', id, { at, percent, litres, notes })
+      .then(() => AQ_HOST.toast('Water change updated 💧')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+    return;
+  }
   aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
     .then(() => {
       AQ_HOST.toast('Water change logged 💧');
@@ -938,18 +1002,23 @@ function aqSubmitWaterChange() {
 let _aqParamsForTap = false;
 /** Test results form; { tap: true } logs a tap water test instead of a tank test. */
 function aqOpenParamsSheet(opts) {
+  if (!(opts && opts.edit)) _aqEdit = null;
   _aqParamsForTap = !!(opts && opts.tap);
   _aqOpenSheet('aquarium-params', _aqParamsForTap ? '🚰 Log Tap Water Test' : 'Log Test Results');
-  document.getElementById('aq-p-date').value = AQ_HOST.todayKey();
+  const e = _aqEdit && _aqEdit.entry;
+  document.getElementById('aq-p-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
   document.getElementById('aq-p-fields').innerHTML = (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).map(p => `
     <label class="aq-p-field">
       <span>${p.label}${p.unit ? ' <em>' + p.unit + '</em>' : ''}</span>
-      <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}">
+      <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}" value="${e && e[p.id] != null && e[p.id] !== '' ? aqEsc(e[p.id]) : ''}">
     </label>`).join('');
+  document.getElementById('aq-p-notes').value = e ? (e.notes || '') : '';
+  _aqFormMode('aq-p', e ? (_aqParamsForTap ? '🚰 Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? '🚰 Log Tap Water Test' : 'Log Test Results'),
+    e ? 'Save Changes' : 'Save Results');
 }
 
 function aqSubmitParams() {
-  const reading = { at: aqTimestampFromInput(document.getElementById('aq-p-date').value),
+  const reading = { at: _aqEntryTs(document.getElementById('aq-p-date').value),
                     notes: document.getElementById('aq-p-notes').value.trim() };
   let any = false;
   (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).forEach(p => {
@@ -959,6 +1028,13 @@ function aqSubmitParams() {
   });
   if (!any) { AQ_HOST.toast('Enter at least one result'); return; }
   AQ_HOST.closeSheet();
+  if (_aqEdit) {
+    const { kind, id } = _aqEdit; _aqEdit = null;
+    const save = kind === 'tap' ? AQ_HOST.db().collection('aquariumTapWater').doc(id).update(reading)
+                                : aqUpdateLogEntry(_aqOpenTankId, 'params', id, reading);
+    save.then(() => AQ_HOST.toast(kind === 'tap' ? '🚰 Tap test updated' : 'Test results updated 🧪')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+    return;
+  }
   if (_aqParamsForTap) {
     aqAddTapTest(reading).then(() => AQ_HOST.toast('🚰 Tap water test logged')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
     return;
@@ -1100,6 +1176,6 @@ Object.assign(window, {
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
   aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle, aqToggleOnDashboard, aqPickTankIcon,
-  aqSetChartPeriod, aqToggleLogAll, aqLineChart, aqOpenIdealSheet, aqRenderIdealSheet, aqIdealSource,
+  aqSetChartPeriod, aqToggleLogAll, aqLineChart, aqEditLog, aqDeleteEditing, aqSubmitDoseEdit, aqOpenIdealSheet, aqRenderIdealSheet, aqIdealSource,
   aqDaysAgo, aqDueCount,
 });

@@ -1018,7 +1018,8 @@
   <input type="number" inputmode="numeric" min="1" max="100" id="aq-wc-percent" oninput="aqPreviewWaterChange()">
   <div class="aq-form-preview" id="aq-wc-litres"></div>
   <textarea id="aq-wc-notes" placeholder="Notes (optional)"></textarea>
-  <button class="btn-primary" onclick="aqSubmitWaterChange()">Save Water Change</button>
+  <button class="btn-primary" id="aq-wc-save" onclick="aqSubmitWaterChange()">Save Water Change</button>
+  <button class="aq-btn-ghost aq-delete-entry" id="aq-wc-delete" onclick="aqDeleteEditing()" style="display:none">Delete entry</button>
 </template>
 
 <template id="bs-tpl-aquarium-product">
@@ -1061,7 +1062,21 @@
   <input type="date" id="aq-p-date">
   <div class="aq-p-grid" id="aq-p-fields"></div>
   <textarea id="aq-p-notes" placeholder="Notes (optional)"></textarea>
-  <button class="btn-primary" onclick="aqSubmitParams()">Save Results</button>
+  <button class="btn-primary" id="aq-p-save" onclick="aqSubmitParams()">Save Results</button>
+  <button class="aq-btn-ghost aq-delete-entry" id="aq-p-delete" onclick="aqDeleteEditing()" style="display:none">Delete entry</button>
+</template>
+
+<template id="bs-tpl-aquarium-dose-edit">
+  <input type="date" id="aq-de-date">
+  <div class="aq-form-label">How much you added</div>
+  <div class="aq-pr-dose">
+    <input type="number" inputmode="decimal" min="0" step="any" id="aq-de-amount" aria-label="Amount">
+    <span id="aq-de-unit"></span>
+  </div>
+  <div class="aq-form-label">For how many litres</div>
+  <input type="number" inputmode="decimal" min="0" step="any" id="aq-de-litres" aria-label="Litres">
+  <button class="btn-primary" onclick="aqSubmitDoseEdit()">Save Changes</button>
+  <button class="aq-btn-ghost aq-delete-entry" onclick="aqDeleteEditing()">Delete entry</button>
 </template>
 
 <template id="bs-tpl-glimmers">

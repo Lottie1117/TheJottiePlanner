@@ -107,8 +107,7 @@ function aqTapCardHtml(tank) {
     <div class="aq-log-row">
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b>
         <div class="aq-log-notes">${AQ_TAP_PARAMS.filter(p => _aqTapNum(e, p.id) != null).map(p => `${p.label} ${aqEsc(e[p.id])}`).join(' · ')}${e.notes ? ' — ' + aqEsc(e.notes) : ''}</div></div>
-      <div class="aq-log-by">${aqEsc(e.by)}</div>
-      <button class="aq-remove" onclick="aqTapDelete('${e.id}')" aria-label="Delete">✕</button>
+      <button class="aq-log-edit" onclick="aqEditLog('tap','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
     </div>`).join('');
   const more = tests.length > AQ_LOG_PREVIEW
     ? `<button class="aq-link-btn aq-log-more" onclick="aqToggleTapAll()">${_aqTapAll ? 'Show less' : `Show all ${tests.length}`}</button>` : '';
