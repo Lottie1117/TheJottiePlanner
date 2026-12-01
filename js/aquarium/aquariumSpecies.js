@@ -15,6 +15,7 @@ const AQ_SPECIES = [
   ['Cardinal tetra', ['cardinal'], [5.0, 7.0], [1, 6], [0, 4], [24, 29]],
   ['Black neon tetra', ['black neon'], [5.5, 7.5], [2, 12], [1, 6], [23, 27]],
   ['Ember tetra', ['ember'], [5.5, 7.0], [2, 10], [1, 6], [23, 28]],
+  ['Black phantom tetra', ['phantom tetra', 'black phantom'], [6.0, 7.5], [2, 15], [1, 8], [22, 28]],
   ['Black skirt tetra', ['black widow tetra', 'black tetra'], [6.0, 7.5], [4, 15], [3, 8], [21, 27]],
   ['Serpae tetra', ['serpae'], [6.0, 7.5], [5, 15], [3, 8], [22, 27]],
   ['Rummy nose tetra', ['rummynose tetra', 'rummy nose', 'rummynose'], [5.5, 7.0], [2, 10], [1, 6], [24, 27]],
@@ -162,7 +163,22 @@ function aqSuggestRanges(tank) {
   return { matched, unknown, ranges, conflicts };
 }
 
+// Illustrations in images/fish/ (house style, transparent background), by guide name.
+const AQ_FISH_ART = {
+  'Neon tetra': 'neon-tetra', 'Black phantom tetra': 'black-phantom-tetra', 'Betta': 'betta', 'Guppy': 'guppy',
+  'Corydoras': 'corydoras', 'Zebra danio': 'zebra-danio', 'Goldfish': 'goldfish', 'Bristlenose pleco': 'bristlenose-pleco',
+  'Blue gourami': 'opaline-gourami', 'Cherry shrimp': 'cherry-shrimp',
+};
+
+/** Image path for a guide entry (or a fish name the user typed), or null. */
+function aqSpeciesArt(spOrName) {
+  const sp = typeof spOrName === 'string' ? aqMatchSpecies(spOrName) : spOrName;
+  const file = sp && AQ_FISH_ART[sp[0]];
+  return file ? `images/fish/${file}.webp` : null;
+}
+
 window.AQ_SPECIES = AQ_SPECIES;
+window.aqSpeciesArt = aqSpeciesArt;
 window.AQ_SUGGEST_PARAMS = AQ_SUGGEST_PARAMS;
 window.aqMatchSpecies = aqMatchSpecies;
 window.aqSuggestRanges = aqSuggestRanges;
