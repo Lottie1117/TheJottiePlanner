@@ -11,6 +11,10 @@
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
+ * For a fish that keeps coming out wrong, put a real photo of it in
+ * scripts/fish-refs/<file>.jpg (e.g. corydoras.jpg). It's used for body shape
+ * and markings only, and that folder is never committed.
+ *
  * Images are saved to images/fish/<file>.png. Review them, redo any that look
  * wrong with --only <file> --force, then zip and download:
  *   zip -r fish.zip images/fish && cloudshell download fish.zip
@@ -99,9 +103,16 @@ for (const [file, species, look] of list) {
   const out = path.join(outDir, file + '.png');
   if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); continue; }
   process.stdout.write(`🎨 ${file} … `);
+  // Optional real photo for anatomy: scripts/fish-refs/<file>.jpg|jpeg|png|webp (kept out of git)
+  const photoExt = ['jpg', 'jpeg', 'png', 'webp'].find(e => fs.existsSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${e}`)));
+  const photo = photoExt ? [
+    { text: 'ANATOMY REFERENCE PHOTO of the real species — copy its exact body shape and proportions, head shape, eye position, mouth and barbel position, fin shapes and markings from this photo. Do NOT copy the photo\'s realism, lighting or background: draw it in the style of the style reference above.' },
+    { inlineData: { mimeType: photoExt === 'jpg' ? 'image/jpeg' : `image/${photoExt}`, data: fs.readFileSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`)).toString('base64') } },
+  ] : [];
+  if (photo.length) process.stdout.write('(using your photo) ');
   const body = {
     contents: [{ role: 'user', parts: [
-      { text: 'Style reference image (copy this art style exactly):' }, ...refs,
+      { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
       { text: `${STYLE}\n\nSUBJECT: ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.6 },
