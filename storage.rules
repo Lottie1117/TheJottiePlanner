@@ -10,8 +10,14 @@ service firebase.storage {
         && request.auth.uid in firestore.get(/databases/(default)/documents/households/$(hid)).data.members;
     }
 
+    function isPlus(hid) {
+      return firestore.get(/databases/(default)/documents/households/$(hid)).data.get('plan', 'free') == 'plus';
+    }
+
+    // Photos (glimmers, pets) are a Plus feature; anyone in the household can still view or delete.
     match /households/{hid}/{allPaths=**} {
-      allow read, write: if isMember(hid);
+      allow read, delete: if isMember(hid);
+      allow create, update: if isMember(hid) && isPlus(hid);
     }
 
     match /glimmers/{file} {

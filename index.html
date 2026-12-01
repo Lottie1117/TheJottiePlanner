@@ -678,7 +678,7 @@
   <div class="bs-title">Edit Glimmer</div>
   <textarea id="edit-glimmer-text" rows="3" placeholder="What's this glimmer about?"></textarea>
   <div class="photo-upload-area" id="edit-glimmer-upload-area"
-       onclick="document.getElementById('edit-glimmer-img-input').click()"
+       onclick="hhHas('photoGlimmers') ? document.getElementById('edit-glimmer-img-input').click() : hhPlusToast('photoGlimmers')"
        role="button" tabindex="0" aria-label="Change photo">
     <div class="upload-icon">📷</div>
     <div class="upload-label">Change Photo (optional)</div>
@@ -1028,10 +1028,10 @@
 <template id="bs-tpl-glimmers">
   <textarea id="glimmer-text" placeholder="What made you smile today?" rows="3"></textarea>
   <div class="photo-upload-area" id="glimmer-upload-area"
-       onclick="document.getElementById('glimmer-img-input').click()"
+       onclick="hhHas('photoGlimmers') ? document.getElementById('glimmer-img-input').click() : hhPlusToast('photoGlimmers')"
        role="button" tabindex="0" aria-label="Add photo">
     <div class="upload-icon">📷</div>
-    <div class="upload-label">Add Photo (optional)</div>
+    <div class="upload-label" id="glimmer-upload-label">Add Photo (optional)</div>
   </div>
   <input type="file" id="glimmer-img-input" accept="image/*">
   <div class="photo-preview-wrap" id="glimmer-preview-wrap" style="display:none;">

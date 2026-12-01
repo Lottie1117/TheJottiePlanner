@@ -5,6 +5,7 @@ const { initializeApp }     = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging }      = require('firebase-admin/messaging');
 const { getAuth }           = require('firebase-admin/auth');
+const { getStorage }        = require('firebase-admin/storage');
 
 initializeApp();
 
@@ -40,7 +41,7 @@ async function requireMember(req, res) {
   if (!hh || !hh.exists || !(hh.data().members || []).includes(decoded.uid)) {
     res.status(403).json({ error: 'Not allowed' }); return false;
   }
-  return { uid: decoded.uid, hid, db: hhDb(hid), names: Object.values(hh.data().memberNames || {}) };
+  return { uid: decoded.uid, hid, db: hhDb(hid), names: Object.values(hh.data().memberNames || {}), plan: hh.data().plan || 'free' };
 }
 
 async function sendPush(db, targetUser, title, body) {
@@ -81,6 +82,7 @@ exports.onHouseholdNotification = onDocumentCreated(
 
 async function sendRoundups(timeKey) {
   for (const hh of await allHouseholds()) {
+    if ((hh.data.plan || 'free') !== 'plus') continue;   // roundups are a Plus feature
     try { await sendHouseholdRoundups(hh.db, timeKey, (hh.data.pet && hh.data.pet.name) || 'Pet'); }
     catch (e) { console.error('roundup', hh.id, e.message); }
   }
@@ -475,7 +477,9 @@ exports.linkPreview = onRequest(
     if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
     if (req.method !== 'POST') { res.status(405).send('Method Not Allowed'); return; }
     if (typeof req.body === 'string') { try { req.body = JSON.parse(req.body); } catch (e) { req.body = {}; } }
-    if (!(await requireMember(req, res))) return;
+    const member = await requireMember(req, res);
+    if (!member) return;
+    if (member.plan !== 'plus') { res.status(403).json({ error: 'Link previews are part of Jottie Plus' }); return; }
 
     try {
       let url = await assertPublicUrl(String((req.body && req.body.url) || ''));
@@ -519,3 +523,58 @@ exports.linkPreview = onRequest(
     }
   }
 );
+
+// ══════════════════════════════════════════════════════════════════
+//  Leave household / delete account
+//  The last person to leave a household deletes it (all its data and photos).
+//  Otherwise the partner keeps everything and becomes the owner.
+// ══════════════════════════════════════════════════════════════════
+async function leaveHouseholdFor(uid, hid) {
+  const db = getFirestore();
+  const ref = db.collection('households').doc(hid);
+  const snap = await ref.get();
+  if (!snap.exists) return;
+  const h = snap.data();
+  const myName = (h.memberNames || {})[uid];
+  const remaining = (h.members || []).filter(m => m !== uid);
+  if (!remaining.length) {
+    await db.recursiveDelete(ref);
+    if (h.inviteCode) await db.collection('householdInvites').doc(h.inviteCode).delete().catch(() => {});
+    try { await getStorage().bucket().deleteFiles({ prefix: `households/${hid}/` }); }
+    catch (e) { console.warn('storage cleanup', hid, e.message); }   // never block leaving
+  } else {
+    await ref.update({
+      members: remaining,
+      [`memberNames.${uid}`]: FieldValue.delete(),
+      ownerUid: h.ownerUid === uid ? remaining[0] : h.ownerUid,
+    });
+    if (myName) {   // stop pushes to the person who left
+      await ref.collection('devices').doc(myName).delete().catch(() => {});
+      await ref.collection('settings').doc(myName).delete().catch(() => {});
+    }
+  }
+  await db.collection('users').doc(uid).set({ householdId: null }, { merge: true });
+}
+
+function accountEndpoint(handler) {
+  return onRequest({ region: 'europe-west2', cors: true }, async (req, res) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+    if (req.method !== 'POST') { res.status(405).send('Method Not Allowed'); return; }
+    if (typeof req.body === 'string') { try { req.body = JSON.parse(req.body); } catch (e) { req.body = {}; } }
+    const member = await requireMember(req, res);
+    if (!member) return;
+    try { await handler(member); res.status(200).json({ ok: true }); }
+    catch (e) { console.error('account', e); res.status(500).json({ error: 'Something went wrong' }); }
+  });
+}
+
+exports.leaveHousehold = accountEndpoint(m => leaveHouseholdFor(m.uid, m.hid));
+
+exports.deleteAccount = accountEndpoint(async m => {
+  await leaveHouseholdFor(m.uid, m.hid);
+  await getFirestore().collection('users').doc(m.uid).delete();
+  await getAuth().deleteUser(m.uid);
+});
