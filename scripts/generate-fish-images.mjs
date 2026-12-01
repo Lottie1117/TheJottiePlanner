@@ -113,7 +113,7 @@ for (const [file, species, look] of list) {
   const body = {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
-      { text: `${STYLE}\n\nSUBJECT: ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
+      { text: `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.6 },
   };
