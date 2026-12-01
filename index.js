@@ -7,38 +7,26 @@ me = localStorage.getItem('jottie-name') || '';
 // devSettings (localStorage) takes precedence over settings.js defaults.
 // Only touches display text — no data, IDs, or Firestore fields.
 function applySettings() {
-  const base = (typeof SETTINGS !== 'undefined') ? SETTINGS : {};
-  let dev = {};
-  try { dev = JSON.parse(localStorage.getItem('devSettings') || '{}'); } catch(e) {}
-  const u1  = dev.user1Name || base.user1Name || 'Lottie';
-  const u2  = dev.user2Name || base.user2Name || 'Jonny';
-  const pet = dev.petName   || base.petName   || 'Luna';
+  const u1 = U1(), u2 = U2();
 
-  // Merge back into SETTINGS so other code reading SETTINGS gets live values
-  if (typeof SETTINGS !== 'undefined') {
-    SETTINGS.user1Name = u1;
-    SETTINGS.user2Name = u2;
-    SETTINGS.petName   = pet;
-    SETTINGS.petType   = dev.petType || base.petType || 'dog';
-  }
+  // "Who?" options (tasks): values are the names stored on each task.
+  // They live in bottom-sheet <template>s, so look inside those too.
+  const opts = [...document.querySelectorAll('option[data-user]')];
+  document.querySelectorAll('template').forEach(t => opts.push(...t.content.querySelectorAll('option[data-user]')));
+  opts.forEach(o => {
+    const n = o.dataset.user === '1' ? u1 : u2;
+    o.value = n; o.textContent = `${o.dataset.user === '1' ? '👩' : '👨'} ${n}`;
+  });
+  // Task filter avatars
+  const fl = document.querySelector('#todo-filter-l .todo-avatar'), fj = document.querySelector('#todo-filter-j .todo-avatar');
+  if (fl) fl.textContent = initialOf(u1);
+  if (fj) fj.textContent = initialOf(u2);
 
-  // Name overlay buttons
-  const lottieBtn = document.getElementById('name-lottie-btn');
-  const jonnyBtn  = document.getElementById('name-jonny-btn');
-  if (lottieBtn) lottieBtn.textContent = `👩 ${u1}`;
-  if (jonnyBtn)  jonnyBtn.textContent  = `👨 ${u2}`;
+  if (typeof applyPetSettings === 'function') applyPetSettings();
 
-  // Dashboard Luna card title (keep the face image, just rename the text)
-  const lunaDashTitle = document.getElementById('dash-luna-title-text');
-  if (lunaDashTitle) lunaDashTitle.textContent = `${pet}'s routine`;
-
-  // Option labels in bottom sheet templates (value attributes stay as-is for Firestore)
-  document.querySelectorAll('option[value="Lottie"]').forEach(o => { o.textContent = `👩 ${u1}`; });
-  document.querySelectorAll('option[value="Jonny"]').forEach(o => { o.textContent = `👨 ${u2}`; });
-
-  // Show dev settings tile only for the original Lottie household
+  // Dev settings tile: admins only
   const devTile = document.getElementById('dev-settings-tile');
-  if (devTile) devTile.style.display = (base.user1Name === 'Lottie') ? '' : 'none';
+  if (devTile) devTile.style.display = (typeof hhIsAdmin === 'function' && hhIsAdmin()) ? '' : 'none';
 }
 
 (function() {
@@ -50,33 +38,9 @@ function applySettings() {
 })();
 
 // ── Developer Settings ────────────────────────────────────────────
+// Names and pet now come from the household (Preferences → Household).
 function openDevSettings() {
-  let dev = {};
-  try { dev = JSON.parse(localStorage.getItem('devSettings') || '{}'); } catch(e) {}
-  const base = (typeof SETTINGS !== 'undefined') ? SETTINGS : {};
-  document.getElementById('dev-user1').value   = dev.user1Name || base.user1Name || 'Lottie';
-  document.getElementById('dev-user2').value   = dev.user2Name || base.user2Name || 'Jonny';
-  document.getElementById('dev-pet').value     = dev.petName   || base.petName   || 'Luna';
-  document.getElementById('dev-pettype').value = dev.petType   || base.petType   || 'dog';
-}
-
-function saveDevSettings() {
-  const dev = {
-    user1Name: document.getElementById('dev-user1').value.trim()   || 'Lottie',
-    user2Name: document.getElementById('dev-user2').value.trim()   || 'Jonny',
-    petName:   document.getElementById('dev-pet').value.trim()     || 'Luna',
-    petType:   document.getElementById('dev-pettype').value        || 'dog',
-  };
-  localStorage.setItem('devSettings', JSON.stringify(dev));
-  applySettings();
-  showToast('🧪 Dev settings saved!');
-}
-
-function resetDevSettings() {
-  localStorage.removeItem('devSettings');
-  applySettings();
-  openDevSettings(); // refresh displayed values
-  showToast('↩️ Reset to defaults');
+  try { localStorage.removeItem('devSettings'); } catch (e) {}   // old per-device overrides
 }
 
 async function devSendTestRoundup() {
@@ -276,7 +240,6 @@ function bsListTab(name, btn) {
 function setUser(name) {
   localStorage.setItem('jottie-name', name);
   me = name;
-  document.getElementById('name-overlay').style.display = 'none';
   document.getElementById('header-greeting').textContent = `${getGreeting()}, ${name}!`;
   document.getElementById('header-date').textContent = fmtFullDate(new Date());
   renderToday();
@@ -284,20 +247,7 @@ function setUser(name) {
   if (typeof listenNotifications === 'function') listenNotifications();
 }
 
-// Wire up name buttons safely (guard against null if DOM not ready)
-(function() {
-  function wireNameBtns() {
-    const lottieBtn = document.getElementById('name-lottie-btn');
-    const jonnyBtn  = document.getElementById('name-jonny-btn');
-    if (lottieBtn) lottieBtn.onclick = () => setUser('Lottie');
-    if (jonnyBtn)  jonnyBtn.onclick  = () => setUser('Jonny');
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', wireNameBtns);
-  } else {
-    wireNameBtns();
-  }
-})();
+
 
 // ── Navigation ───────────────────────────────────────────────────
 function navTo(sec, navItemEl) {
@@ -442,8 +392,8 @@ function ago(ts) {
 }
 
 function avatarBadge(name) {
-  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
-  const u2 = (typeof SETTINGS !== 'undefined' && SETTINGS.user2Name) || 'Jonny';
+  const u1 = U1();
+  const u2 = U2();
   let cls = 'avatar-shared';
   if (name === u1) cls = 'avatar-user1';
   else if (name === u2) cls = 'avatar-user2';
@@ -1223,8 +1173,8 @@ function renderTodos() {
   filtered = filtered.filter(i => {
     const who = i.who || 'Either';
     if (who === 'Both' || who === 'Either') return _todoFilter.showJonny || _todoFilter.showLottie;
-    if (who === 'Jonny')  return _todoFilter.showJonny;
-    if (who === 'Lottie') return _todoFilter.showLottie;
+    if (who === U2()) return _todoFilter.showJonny;    // person 2
+    if (who === U1()) return _todoFilter.showLottie;   // person 1
     return true;
   });
 
@@ -1318,14 +1268,15 @@ function todoCard(i) {
 
   // Avatar indicators
   let avatars = '';
-  if (who === 'Jonny')  avatars = '<span class="todo-avatar todo-avatar-j">J</span>';
-  else if (who === 'Lottie') avatars = '<span class="todo-avatar todo-avatar-l">L</span>';
-  else avatars = '<span class="todo-avatar todo-avatar-j">J</span><span class="todo-avatar todo-avatar-l">L</span>';
+  const a1 = `<span class="todo-avatar todo-avatar-l">${initialOf(U1())}</span>`, a2 = `<span class="todo-avatar todo-avatar-j">${initialOf(U2())}</span>`;
+  if (who === U2())      avatars = a2;
+  else if (who === U1()) avatars = a1;
+  else avatars = a2 + a1;
 
-  // Shadow class
+  // Shadow class (person 1 / person 2 / both)
   let shadowCls = '';
-  if (who === 'Lottie')        shadowCls = ' shadow-lottie';
-  else if (who === 'Jonny')    shadowCls = ' shadow-jonny';
+  if (who === U1())        shadowCls = ' shadow-lottie';
+  else if (who === U2())   shadowCls = ' shadow-jonny';
   else                         shadowCls = ' shadow-both';
 
   const repeatIcon = i.recurrence ? '<span class="todo-repeat-icon">↻</span>' : '';
@@ -1385,9 +1336,10 @@ function renderTaskDetailBody(task) {
 
   // Avatars
   let avatars = '';
-  if (who === 'Jonny')       avatars = '<span class="todo-avatar todo-avatar-j">J</span>';
-  else if (who === 'Lottie') avatars = '<span class="todo-avatar todo-avatar-l">L</span>';
-  else                       avatars = '<span class="todo-avatar todo-avatar-j">J</span><span class="todo-avatar todo-avatar-l">L</span>';
+  const a1 = `<span class="todo-avatar todo-avatar-l">${initialOf(U1())}</span>`, a2 = `<span class="todo-avatar todo-avatar-j">${initialOf(U2())}</span>`;
+  if (who === U2())      avatars = a2;
+  else if (who === U1()) avatars = a1;
+  else                   avatars = a2 + a1;
 
   // Due date + urgency pill
   let dueRow = '';
@@ -1453,8 +1405,8 @@ function renderTaskSubtasks(taskId, subtasks) {
   const el = document.getElementById('td-subtasks-' + taskId);
   if (!el) return;
 
-  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
-  const isLottie = (me === u1);
+  // AI suggestions use the app owner's Gemini key, so they're admin-only
+  const canSuggest = typeof hhIsAdmin === 'function' && hhIsAdmin();
 
   let html = '<div class="td-section-title td-subtasks-header">Subtasks</div>';
   subtasks.forEach(s => {
@@ -1472,8 +1424,7 @@ function renderTaskSubtasks(taskId, subtasks) {
       <button class="td-subtask-add-btn" onclick="addSubtask('${taskId}')">+</button>
     </div>`;
 
-  // Show suggest button only for Lottie
-  if (isLottie) {
+  if (canSuggest) {
     html += `
       <button class="td-suggest-btn" id="td-suggest-btn" onclick="suggestSubtasks('${taskId}')">
         ✨ Suggest subtasks
@@ -1658,6 +1609,14 @@ function lunaFmtLoggedTime(ts) {
   return h + ':' + String(m).padStart(2, '0') + ap;
 }
 
+let _lunaSavedItems = null;   // the routine as edited in the app (null = use the pet's defaults)
+
+/** Recompute the routine — e.g. after the pet (and so its default routine) changes. */
+function lunaRefreshDefs() {
+  LUNA_ROUTINE_DEFS = _lunaSortDefs(_lunaSavedItems || (typeof hhDefaultRoutine === 'function' ? hhDefaultRoutine() : LUNA_ROUTINE_DEFAULTS));
+  if (_lunaRoutine) { renderLunaRoutine(); renderToday(); }
+}
+
 function _lunaSortDefs(list) {
   return list.slice().sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
 }
@@ -1666,9 +1625,8 @@ function listenLunaRoutine() {
   if (!db) return;
   // Editable routine steps (falls back to the built-in defaults)
   db.collection('luna-routine').doc('config').onSnapshot(snap => {
-    const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : null;
-    LUNA_ROUTINE_DEFS = _lunaSortDefs(items || LUNA_ROUTINE_DEFAULTS);
-    if (_lunaRoutine) { renderLunaRoutine(); renderToday(); }
+    _lunaSavedItems = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : null;
+    lunaRefreshDefs();
   });
   db.collection('luna-routine').doc('current').onSnapshot(snap => {
     const today = lunaDateKey();
@@ -1715,7 +1673,7 @@ function lunaToggleItem(id) {
     if (!wasDone && def) {
       const _p = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
       sendNotification(`🐾 ${_p}`, `${me} logged: ${def.title}`);
-      writeNotif({ type: 'luna_update', icon: '🐶', title: `${_p}: ${def.title}`, subtitle: `Logged by ${me}`, deepLink: { section: 'luna' } });
+      writeNotif({ type: 'luna_update', icon: (typeof hhPetEmoji === 'function' ? hhPetEmoji() : '🐾'), title: `${_p}: ${def.title}`, subtitle: `Logged by ${me}`, deepLink: { section: 'luna' } });
     }
   });
 }
@@ -1776,7 +1734,7 @@ function renderLunaRoutine() {
   let headline, sub;
   if (allDone) {
     headline = `${_p}'s all set for today!`;
-    sub = 'Every walk, meal & chew done. Good girl 🐾';
+    sub = (typeof hhPet === 'function' && hhPet() && hhPet().praise) || 'Everything done for today 🐾';
   } else if (doneCount === 0) {
     headline = `${_p}'s day awaits 🐾`;
     sub = 'Nothing logged yet · first up: ' + next.title;
@@ -1882,10 +1840,10 @@ function listenLunaMemories() {
 
       const tagged = snap.docs.filter(d => {
         const tags = d.data().tags || [];
-        return tags.some(t => String(t).toLowerCase() === 'luna');
+        return tags.some(t => String(t).toLowerCase() === SETTINGS.petTag);
       }).slice(0, 10);
       if (!tagged.length) {
-        el.innerHTML = '<div class="luna-memories-empty">No memories tagged <b>#Luna</b> yet — tag a glimmer to see it here ✨</div>';
+        el.innerHTML = `<div class="luna-memories-empty">No memories tagged <b>#${esc(SETTINGS.petName)}</b> yet — tag a glimmer to see it here ✨</div>`;
         return;
       }
       el.innerHTML = '';
@@ -1908,10 +1866,10 @@ function listenLunaNotes() {
       const docs = snap.docs.filter(d => {
         if (d.data().archived) return false;
         const tags = d.data().tags || [];
-        return tags.some(t => String(t).toLowerCase() === 'luna');
+        return tags.some(t => String(t).toLowerCase() === SETTINGS.petTag);
       });
       if (!docs.length) {
-        el.innerHTML = '<div class="empty"><div class="emo">📝</div><p>No Luna notes yet — tap + Add to create one!</p></div>';
+        el.innerHTML = `<div class="empty"><div class="emo">📝</div><p>No ${esc(SETTINGS.petName)} notes yet — tap + Add to create one!</p></div>`;
         return;
       }
       el.innerHTML = docs.map(doc => {
@@ -2008,7 +1966,7 @@ function checkNotifStatus() {
 
 function sendNotification(title, body) {
   if (!db || !me) return;
-  const targetUser = me === 'Lottie' ? 'Jonny' : 'Lottie';
+  const targetUser = partnerOf(me);
   db.collection('notifications').add({
     targetUser, title, body,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2162,7 +2120,7 @@ let _notifPanelOpen = false;
 // Write a structured notification (new schema, always use this going forward)
 function writeNotif({ type, icon, title, subtitle, deepLink }) {
   if (!db || !me) return;
-  const targetUser = me === 'Lottie' ? 'Jonny' : 'Lottie';
+  const targetUser = partnerOf(me);
   db.collection('notifications').add({
     targetUser, type, icon, title, subtitle,
     deepLink: deepLink || null,
@@ -3044,7 +3002,7 @@ function createNote(opts = {}) {
     if (pinnedEl) pinnedEl.checked = false;
     resetTagInput('note');
     // If the note was luna-tagged, open it immediately
-    if (tags.includes('luna')) {
+    if (SETTINGS.petTag && tags.includes(SETTINGS.petTag)) {
       openNote(ref.id);
     }
   });
@@ -3055,7 +3013,7 @@ function createLunaNote() {
   openBottomSheet('new-note');
   // Pre-select the luna preset after the template renders
   setTimeout(() => {
-    selectPresetTag('note', 'luna');
+    selectPresetTag('note', SETTINGS.petTag);
   }, 50);
 }
 window.createLunaNote = createLunaNote;
@@ -3482,15 +3440,15 @@ let _moodPartnerEntries = {}; // the other person's moods, same shape
 
 // Each of you logs your own mood: moods/{date}.moods.{Name}. Older entries
 // (before per-person moods) stored a single `emoji` + `by` — those count as
-// the mood of whoever logged them (Lottie if unknown, as it was her tracker).
+// the mood of whoever logged them (person 1 if unknown — it began as their tracker).
 function _moodOf(data, name) {
   if (data.moods && data.moods[name]) return data.moods[name];
-  if (data.emoji && (data.by || 'Lottie') === name && !(data.moods && name in data.moods)) return data.emoji;
+  if (data.emoji && (data.by || U1()) === name && !(data.moods && name in data.moods)) return data.emoji;
   return null;
 }
 function _moodPartnerName() {
-  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
-  const u2 = (typeof SETTINGS !== 'undefined' && SETTINGS.user2Name) || 'Jonny';
+  const u1 = U1();
+  const u2 = U2();
   return me === u1 ? u2 : u1;
 }
 function _moodWrite(key, emoji) {
@@ -3636,7 +3594,7 @@ function _renderMoodDash() {
 let _moodPickerDate = null;
 
 function openMoodRadialPicker(cellEl, dateKey) {
-  const u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
+  const u1 = U1();
   if (me !== u1) return;
   _moodPickerDate = dateKey;
 
@@ -3917,7 +3875,6 @@ window.addEventListener('load', () => {
   const savedName = localStorage.getItem('jottie-name');
   if (savedName) {
     me = savedName;
-    document.getElementById('name-overlay').style.display = 'none';
     document.getElementById('header-greeting').textContent = `Hi ${me}!`;
   }
   // Default calendar date to today
@@ -4050,7 +4007,7 @@ window.saveGlimmer = async function() {
   if (!textEl) return;
 
   const text = textEl.value.trim();
-  const by = me || localStorage.getItem('jottie-name') || ((typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie');
+  const by = me || localStorage.getItem('jottie-name') || (U1());
   if (!text) { showToast('✏️ Write something first!'); return; }
 
   const btn = document.getElementById('glimmer-save-btn');
@@ -4622,10 +4579,10 @@ if (lightbox) {
 
 /**
  * Reads all glimmers from Firestore and calculates:
- * - currentStreak: consecutive valid days (both Lottie AND Jonny) up to today/yesterday
+ * - currentStreak: consecutive valid days (both people) up to today/yesterday
  * - longest: all-time longest such streak
  * - totalValidDays: count of days where both submitted
- * - lottieDone / jonnyDone: whether each has submitted TODAY
+ * - lottieDone / jonnyDone: whether person 1 / person 2 has submitted TODAY
  */
 async function calculateStreaks() {
   const snap = await db.collection('glimmers').get();
@@ -4647,10 +4604,10 @@ async function calculateStreaks() {
     if (g.by) dayMap[key].add(g.by);
   });
 
-  // Valid days = BOTH Lottie AND Jonny submitted
+  // Valid days = BOTH people submitted
   const validDays = new Set(
     Object.entries(dayMap)
-      .filter(([, submitters]) => submitters.has('Lottie') && submitters.has('Jonny'))
+      .filter(([, submitters]) => submitters.has(U1()) && submitters.has(U2()))
       .map(([day]) => day)
   );
 
@@ -4711,9 +4668,9 @@ async function calculateStreaks() {
       label,
       key,
       isToday: key === todayKey,
-      lottieDone: submitters.has('Lottie'),
-      jonnyDone: submitters.has('Jonny'),
-      bothDone: submitters.has('Lottie') && submitters.has('Jonny')
+      lottieDone: submitters.has(U1()),
+      jonnyDone: submitters.has(U2()),
+      bothDone: submitters.has(U1()) && submitters.has(U2())
     };
   });
 
@@ -4721,9 +4678,9 @@ async function calculateStreaks() {
     currentStreak,
     longest: Math.max(longest, currentStreak),
     totalValidDays: validDays.size,
-    lottieDone: todaySubmitters.has('Lottie'),
-    jonnyDone:  todaySubmitters.has('Jonny'),
-    todayComplete: todaySubmitters.has('Lottie') && todaySubmitters.has('Jonny'),
+    lottieDone: todaySubmitters.has(U1()),   // person 1
+    jonnyDone:  todaySubmitters.has(U2()),   // person 2
+    todayComplete: todaySubmitters.has(U1()) && todaySubmitters.has(U2()),
     weekDays
   };
 }
@@ -4770,8 +4727,8 @@ function renderSparkleCard(containerId, data) {
   if (data.todayComplete) {
     btnHtml = `<button class="sparkle-btn" onclick="navTo('glimmers')">See today's Glimmers →</button>`;
   } else {
-    const other = (me === 'Lottie') ? 'Jonny' : 'Lottie';
-    const otherDone = (other === 'Lottie') ? data.lottieDone : data.jonnyDone;
+    const other = partnerOf(me);
+    const otherDone = (other === U1()) ? data.lottieDone : data.jonnyDone;
     if (!otherDone) {
       btnHtml = `<button class="sparkle-btn sparkle-btn-nudge" onclick="nudgePerson('${other}')">👉 Nudge ${other}</button>`;
     } else {
@@ -4779,8 +4736,8 @@ function renderSparkleCard(containerId, data) {
     }
   }
 
-  const _u1 = (typeof SETTINGS !== 'undefined' && SETTINGS.user1Name) || 'Lottie';
-  const _u2 = (typeof SETTINGS !== 'undefined' && SETTINGS.user2Name) || 'Jonny';
+  const _u1 = U1();
+  const _u2 = U2();
 
   el.innerHTML = `
     <div class="sparkle-header">
@@ -4821,7 +4778,7 @@ window.updateDashboardStreak = async function() {
 // ──────────────────────────────────────────────────────────────
 
 window.sendThinkingOf = function sendThinkingOf() {
-  const other = me === 'Lottie' ? 'Jonny' : 'Lottie';
+  const other = partnerOf(me);
   const heart = document.getElementById('thinking-heart-btn');
   const sub   = document.getElementById('thinking-sub');
   const last  = document.getElementById('thinking-last');
@@ -5259,6 +5216,7 @@ function dashBuildGrid() {
   order.forEach(id => {
     const isTank = id.startsWith('aq-tank-');
     if (isTank && typeof aqTankById === 'function' && !aqTankById(id.slice(8))) return; // tank deleted
+    if (typeof hhWidgetOn === 'function' && !hhWidgetOn(id)) return;                  // section switched off
     const tpl = document.getElementById(isTank ? 'widget-tpl-aq-tank' : 'widget-tpl-' + id);
     if (!tpl) return;
     const slot = document.createElement('div');

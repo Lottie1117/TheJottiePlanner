@@ -2497,3 +2497,17 @@
 .hh-admin-row:last-child { border-bottom: none; }
 .hh-admin-main { flex: 1; min-width: 0; }
 .hh-admin-main b { font-family: ui-monospace, Menlo, monospace; letter-spacing: 1px; }
+
+/* Household settings rows */
+.hh-row { display: flex; gap: 8px; align-items: center; }
+.hh-row .hh-inline { margin-bottom: 0; flex: 1; }
+.hh-row .aq-btn-ghost { height: 44px; flex: 0 0 auto !important; }
+.hh-toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+.hh-toggle-row:last-of-type { border-bottom: none; }
+.hh-toggle-row input { width: 20px; height: 20px; accent-color: var(--primary); }
+.hh-pref-name .aq-link-btn, .hh-pref-members .aq-link-btn { font-size: 12px; margin-left: 4px; }
+/* Pet emoji stand-in where there's no pet photo */
+.pet-emoji { display: inline-flex; align-items: center; justify-content: center; }
+.luna-hero-img.pet-emoji, .pet-emoji.luna-hero-img { font-size: 44px; width: 100%; height: 100%; }
+.dash-luna-face.pet-emoji { font-size: 18px; width: auto; height: auto; }
+.luna-tile-img.pet-emoji { font-size: 30px; width: auto; height: auto; }

@@ -50,17 +50,7 @@
 <body>
 
 <!-- ── Name setup overlay ─────────────────────────────── -->
-<div id="name-overlay" style="display:none">
-  <div class="name-box">
-    <div style="font-size:50px;margin-bottom:10px">💑</div>
-    <h2>Welcome!</h2>
-    <p>Who are you? This lets us show who added each item on both phones.</p>
-    <div class="name-choices">
-      <button class="name-btn" id="name-lottie-btn">👩 Lottie</button>
-      <button class="name-btn" id="name-jonny-btn">👨 Jonny</button>
-    </div>
-  </div>
-</div>
+
 
 <!-- ── Sign-in gate (see initAuth in firebase.js) ─────── -->
 <div id="auth-overlay" style="display:none">
@@ -275,8 +265,8 @@
       <span class="tile-label">Glimmers</span>
     </div>
     <div class="drawer-tile" data-section="luna" onclick="navTo('luna'); closeDrawer()">
-      <img class="luna-tile-img" src="images/lunaface.png" alt="Luna">
-      <span class="tile-label">Luna</span>
+      <img class="luna-tile-img pet-face" src="images/lunaface.png" alt="">
+      <span class="tile-label pet-name">Pet</span>
     </div>
     <div class="drawer-tile" data-section="mood" onclick="navTo('mood'); closeDrawer()">
       <span class="tile-icon">😊</span>
@@ -330,8 +320,8 @@
     <div class="dash-card-sm">
       <div class="dash-hdr">
         <div class="dash-hdr-title dash-hdr-title-luna">
-          <img class="dash-luna-face" src="images/lunaface.png" alt="Luna">
-          <span id="dash-luna-title-text">Luna's routine</span>
+          <img class="dash-luna-face pet-face" src="images/lunaface.png" alt="">
+          <span id="dash-luna-title-text"><span class="pet-name">Pet</span>'s routine</span>
         </div>
         <span class="dash-count dash-count-link" id="dash-luna-count" onclick="navTo('luna'); event.stopPropagation()">-</span>
       </div>
@@ -712,7 +702,7 @@
   <div class="luna-hero" id="luna-hero">
     <div class="luna-hero-top">
       <div class="luna-hero-ring" id="luna-hero-ring">
-        <img class="luna-hero-img" src="images/lunaface.png" alt="Luna">
+        <img class="luna-hero-img pet-face" src="images/lunaface.png" alt="">
       </div>
       <div class="luna-hero-text">
         <div class="luna-hero-label">Today's care</div>
@@ -729,8 +719,8 @@
   <!-- Good-girl biscuits -->
   <div class="luna-biscuits-card">
     <div class="luna-biscuits-info">
-      <div class="luna-biscuits-title">Good-girl biscuits</div>
-      <div class="luna-biscuits-sub">A treat for every wee outside 🐾</div>
+      <div class="luna-biscuits-title" id="pet-treat-title">Treats</div>
+      <div class="luna-biscuits-sub" id="pet-treat-sub">Keep count of today's treats 🐾</div>
       <div class="luna-biscuits-dots" id="luna-biscuits-dots"></div>
     </div>
     <div class="luna-biscuits-controls">
@@ -744,7 +734,7 @@
 
   <!-- Routine label -->
   <div class="luna-section-row">
-    <span class="luna-section-eyebrow">Luna's routine</span>
+    <span class="luna-section-eyebrow"><span class="pet-name">Pet</span>'s routine</span>
     <span class="luna-section-tools">
       <span class="luna-section-chip" id="luna-routine-chip">0/0 done</span>
       <span class="aq-link" id="luna-routine-edit" onclick="lunaToggleEditRoutine()">Edit</span>
@@ -757,23 +747,23 @@
   <!-- Memories -->
   <div class="luna-section-row">
     <div class="luna-section-eyebrow-group">
-      <span class="luna-section-eyebrow">Luna memories</span>
-      <span class="luna-tag-chip">#Luna</span>
+      <span class="luna-section-eyebrow"><span class="pet-name">Pet</span> memories</span>
+      <span class="luna-tag-chip pet-tag">#Pet</span>
     </div>
     <span class="luna-see-all" onclick="navTo('glimmers')">See all →</span>
   </div>
-  <div class="luna-section-caption">Glimmers you tag <b>#Luna</b> show up here automatically</div>
+  <div class="luna-section-caption">Glimmers you tag <b class="pet-tag">#Pet</b> show up here automatically</div>
   <div class="luna-memories-scroll" id="luna-memories-scroll"><div class="loading">Loading…</div></div>
 
   <!-- Notes -->
   <div class="luna-section-row">
     <div class="luna-section-eyebrow-group">
-      <span class="luna-section-eyebrow">Luna's notes</span>
-      <span class="luna-tag-chip">#Luna</span>
+      <span class="luna-section-eyebrow"><span class="pet-name">Pet</span>'s notes</span>
+      <span class="luna-tag-chip pet-tag">#Pet</span>
     </div>
     <span class="luna-see-all" onclick="createLunaNote()">+ Add</span>
   </div>
-  <div class="luna-section-caption">Notes tagged <b>#Luna</b> are gathered here automatically</div>
+  <div class="luna-section-caption">Notes tagged <b class="pet-tag">#Pet</b> are gathered here automatically</div>
   <div id="luna-notes-list" class="luna-notes-list"><div class="loading">Loading…</div></div>
 
 </div>
@@ -784,19 +774,7 @@
   <div class="add-card">
     <div class="add-card-title">🧪 Developer Settings</div>
     <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Test alternative households without affecting your own.</p>
-    <div class="add-card-title" style="margin-top:4px">People</div>
-    <input type="text" id="dev-user1" placeholder="User 1 name (e.g. Lottie)">
-    <input type="text" id="dev-user2" placeholder="User 2 name (e.g. Jonny)">
-    <div class="add-card-title" style="margin-top:4px">Pet</div>
-    <input type="text" id="dev-pet" placeholder="Pet name (e.g. Luna)">
-    <select id="dev-pettype">
-      <option value="dog">Dog</option>
-      <option value="cat">Cat</option>
-      <option value="rabbit">Rabbit</option>
-      <option value="other">Other</option>
-    </select>
-    <button class="btn-primary" onclick="saveDevSettings()" style="margin-top:6px">Save Changes</button>
-    <button class="btn-primary" onclick="resetDevSettings()" style="margin-top:8px;background:var(--muted)">Reset Defaults</button>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Names and the pet are now set per household in Preferences → Household.</p>
   </div>
   <div class="add-card">
     <div class="add-card-title">🔔 Notifications</div>
@@ -819,8 +797,8 @@
   <div class="row">
     <select id="td-who">
       <option value="">Who?</option>
-      <option value="Lottie">👩 Lottie</option>
-      <option value="Jonny">👨 Jonny</option>
+      <option value="" data-user="1">👩 You</option>
+      <option value="" data-user="2">👨 Partner</option>
       <option value="Both">👫 Both</option>
       <option value="Either">🤷 Either</option>
     </select>
@@ -1080,7 +1058,7 @@
 
 <template id="bs-tpl-luna">
   <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5">Luna notes are created in the Notes Hub and tagged <span class="luna-tag-chip">#luna</span> so they appear here automatically.</p>
-  <button class="btn-primary" onclick="closeBottomSheet();createLunaNote()">📝 Create Luna Note</button>
+  <button class="btn-primary" onclick="closeBottomSheet();createLunaNote()">📝 Create <span class="pet-name">Pet</span> note</button>
 </template>
 
 <template id="bs-tpl-lists">
