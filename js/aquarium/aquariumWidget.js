@@ -17,6 +17,7 @@
 const AQ_WC_CHOICES = [10, 25, 50];
 const _aqDashAnimating = new Set();   // tankIds mid-animation (don't re-render under them)
 let _aqDashWcOpen = null;             // tankId whose 10/25/50 picker is open
+const _aqDashDose = {};               // tankId → litres just changed (shows a conditioner bubble)
 
 const AQ_HEALTH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true">
   <path class="aq-drop" d="M12 2.2C8.6 6.9 4.8 10.9 4.8 15a7.2 7.2 0 0 0 14.4 0c0-4.1-3.8-8.1-7.2-12.8z"/>
@@ -36,8 +37,12 @@ function _aqDashSteps(tank) {
   }
   const cleaning = aqDueCleaningTasks(tank);
   if (cleaning.length) steps.push({ key: 'clean', icon: '🧽', label: 'Clean', badge: cleaning.length > 1 ? cleaning.length : 0 });
+  const cond = _aqDashDose[tank.id] && aqConditioner();
+  if (cond) steps.push({ key: 'dose', icon: '🧴', label: aqFmtDose(aqDoseFor(cond, _aqDashDose[tank.id]), cond.unit) });
   const wc = aqTaskList(tank).find(t => t.link === 'waterChange');
-  if (wc && aqTaskStatus(wc).state === 'due') steps.push({ key: 'water', icon: '🪣', label: 'Water' });
+  const advice = aqWaterChangeAdvice(tank);
+  if (advice) steps.push({ key: 'water', icon: '🪣', label: `Water ${advice.percent}%`, alert: true });
+  else if (wc && aqTaskStatus(wc).state === 'due') steps.push({ key: 'water', icon: '🪣', label: 'Water' });
   if (aqTestDue(tank)) steps.push({ key: 'test', icon: '🧪', label: 'Test' });
   return steps;
 }
@@ -57,12 +62,13 @@ function _aqDashNext(tank) {
 
 function _aqDashCardBody(tank) {
   if (_aqDashWcOpen === tank.id) {
+    const advice = aqWaterChangeAdvice(tank), rec = advice ? advice.percent : 0;
     return `
-      <div class="aq-dash-ask">Water change — how much?</div>
+      <div class="aq-dash-ask">Water change — how much?${rec ? ` <span class="aq-rec-note">★ recommended</span>` : ''}</div>
       <div class="luna-dash-scroll aq-wc-pick">
-        ${AQ_WC_CHOICES.map(p => `
+        ${[...new Set([...AQ_WC_CHOICES, ...(rec ? [rec] : [])])].sort((a, b) => a - b).map(p => `
           <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashWaterChange('${tank.id}', ${p}, this)">
-            <div class="luna-dash-step-circle aq-wc-pct">${p}%</div>
+            <div class="luna-dash-step-circle aq-wc-pct${p === rec ? ' aq-wc-rec' : ''}">${p}%</div>
             <div class="luna-dash-step-label">${Math.round(aqVolumeLitres(tank) * p / 10) / 10} L</div>
           </div>`).join('')}
         <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashCloseWc('${tank.id}')">
@@ -78,7 +84,7 @@ function _aqDashCardBody(tank) {
   }
   return `<div class="luna-dash-scroll">` + steps.map(s => `
     <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashStep('${tank.id}','${s.key}', this)">
-      <div class="luna-dash-step-circle">${s.icon}${s.badge ? `<span class="aq-dash-badge">${s.badge}</span>` : ''}</div>
+      <div class="luna-dash-step-circle${s.alert ? ' aq-step-alert' : ''}">${s.icon}${s.badge ? `<span class="aq-dash-badge">${s.badge}</span>` : ''}</div>
       <div class="luna-dash-step-label">${s.label}</div>
     </div>`).join('') + `</div>`;
 }
@@ -139,6 +145,15 @@ function aqDashStep(tankId, key, el) {
   const name = tank.name || 'Tank';
   if (key === 'water') { _aqDashWcOpen = tankId; aqRenderDashWidget(); return; }
   if (key === 'test') { aqDashOpenTank(tankId, 'water'); setTimeout(() => aqOpenParamsSheet(), 150); return; }
+  if (key === 'dose') {
+    const cond = aqConditioner(), litres = _aqDashDose[tankId];
+    if (!cond || !litres) return;
+    _aqDashAnimate(tankId, el, async () => {
+      delete _aqDashDose[tankId];
+      const ref = await aqLogDose(tankId, cond, litres);
+      AQ_HOST.toast(`🧴 ${cond.name} dosed`, { label: 'Undo', onClick: () => ref.delete() });
+    });
+  }
   if (key === 'feed') {
     _aqDashAnimate(tankId, el, async () => {
       await aqLogFeed(tankId);
@@ -157,7 +172,10 @@ function aqDashWaterChange(tankId, percent, el) {
   _aqDashAnimate(tankId, el, async () => {
     _aqDashWcOpen = null;
     const undo = await aqQuickWaterChange(tankId, percent);
-    AQ_HOST.toast(`🪣 ${percent}% water change logged`, { label: 'Undo', onClick: () => undo() });
+    const cond = aqConditioner(), litres = Math.round(aqVolumeLitres(aqTankById(tankId)) * percent / 10) / 10;
+    if (cond && litres > 0) _aqDashDose[tankId] = litres;   // next bubble: how much conditioner to add
+    AQ_HOST.toast(cond ? `🪣 ${percent}% logged — add ${aqFmtDose(aqDoseFor(cond, litres), cond.unit)} ${cond.name}` : `🪣 ${percent}% water change logged`,
+      { label: 'Undo', onClick: () => { delete _aqDashDose[tankId]; undo().then(aqRenderDashWidget); } });
   });
 }
 

@@ -15,9 +15,9 @@ let _aqStockKind = null;       // 'fish' | 'plants' while the stock sheet is ope
 let _aqMenuTaskId = null;
 let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
 let _aqLogUnsubs = [];
-const _aqLogs = { waterChanges: [], params: [] };
+const _aqLogs = { waterChanges: [], params: [], doses: [] };
 const AQ_LOG_PREVIEW = 5;                 // log rows shown before "Show all"
-const _aqLogsAll = { waterChanges: false, params: false };
+const _aqLogsAll = { waterChanges: false, params: false, doses: false };
 
 // ── Formatting helpers ───────────────────────────────────────────
 function aqEsc(v) { return AQ_HOST.esc(v == null ? '' : String(v)); }
@@ -98,9 +98,9 @@ function aqCloseTank() {
 
 function _aqListenLogs(id) {
   _aqLogUnsubs.forEach(u => u());
-  _aqLogs.waterChanges = []; _aqLogs.params = [];
-  _aqLogsAll.waterChanges = false; _aqLogsAll.params = false;
-  _aqLogUnsubs = ['waterChanges', 'params'].map(kind =>
+  _aqLogs.waterChanges = []; _aqLogs.params = []; _aqLogs.doses = [];
+  _aqLogsAll.waterChanges = false; _aqLogsAll.params = false; _aqLogsAll.doses = false;
+  _aqLogUnsubs = ['waterChanges', 'params', 'doses'].map(kind =>
     aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
 }
 
@@ -173,6 +173,7 @@ function _aqOverviewHtml(tank) {
     : `Not fed yet today (0/${target})`;
   return `
     ${aqCycleCardHtml(tank, _aqLogs.params)}
+    ${_aqAdviceHtml(tank)}
     <div class="add-card">
       <div class="aq-card-hdr">
         <div class="add-card-title">🍤 Feeding</div>
@@ -294,6 +295,21 @@ function _aqLogMore(kind) {
 }
 function aqToggleLogAll(kind) { _aqLogsAll[kind] = !_aqLogsAll[kind]; aqRenderTank(); }
 
+/** "Water change recommended: 35%" — when the last test is above the ideal range. */
+function _aqAdviceHtml(tank) {
+  const a = aqWaterChangeAdvice(tank);
+  if (!a) return '';
+  const why = a.reasons.map(r => `<b>${r.param.label} ${_aqFmtNum(r.value)}${r.param.unit ? ' ' + r.param.unit : ''}</b> (${r.max > 0 ? `ideal max ${_aqFmtNum(r.max)}` : 'should be 0'})`).join(' · ');
+  return `
+    <div class="add-card aq-advice">
+      <div class="aq-advice-title">💧 Water change recommended: ${a.percent}%</div>
+      <div class="aq-advice-why">${why}</div>
+      ${a.repeat ? `<div class="aq-advice-why">That's more than it's safe to change in one go — do ${a.percent}% now, then test again tomorrow.</div>` : ''}
+      <button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${a.litres} L</button>
+      <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. Assumes your fresh water has none of these.</div>
+    </div>`;
+}
+
 function _aqWaterHtml(tank) {
   const vol = aqVolumeLitres(tank);
   const wcRows = _aqLogSlice('waterChanges').map(e => `
@@ -319,14 +335,23 @@ function _aqWaterHtml(tank) {
       <button class="aq-remove" onclick="aqDeleteLog('params','${e.id}')" aria-label="Delete">✕</button>
     </div>`).join('');
 
+  const doseRows = _aqLogSlice('doses').map(e => `
+    <div class="aq-log-row">
+      <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.name)} · ${aqEsc(aqFmtDose(e.amount, e.unit))} for ${aqEsc(e.litres)} L</div>
+      <div class="aq-log-by">${aqEsc(e.by)}</div>
+      <button class="aq-remove" onclick="aqDeleteLog('doses','${e.id}')" aria-label="Delete">✕</button>
+    </div>`).join('');
+
   const last = tank.lastWaterChange;
   return `
+    ${_aqAdviceHtml(tank)}
     <div class="add-card">
       <div class="add-card-title">💧 Water changes</div>
       <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqEsc(last.litres)} L)` : 'No water changes logged yet'}</div>
       <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
       <div class="aq-log-list">${wcRows}</div>${_aqLogMore('waterChanges')}
     </div>
+    ${aqDosingCardHtml(tank, _aqLogs.doses, doseRows, _aqLogMore('doses'))}
 
     <div class="add-card">
       <div class="add-card-title">🧪 Water parameters</div>
@@ -781,10 +806,10 @@ async function aqGuideAdd(i) {
   aqRenderGuide();
 }
 
-function aqOpenWaterChangeSheet() {
+function aqOpenWaterChangeSheet(percent) {
   _aqOpenSheet('aquarium-wc', 'Log Water Change');
   document.getElementById('aq-wc-date').value = AQ_HOST.todayKey();
-  document.getElementById('aq-wc-percent').value = AQ_DEFAULT_WC_PERCENT;
+  document.getElementById('aq-wc-percent').value = percent || AQ_DEFAULT_WC_PERCENT;
   aqPreviewWaterChange();
 }
 
@@ -804,7 +829,11 @@ function aqSubmitWaterChange() {
   const notes = document.getElementById('aq-wc-notes').value.trim();
   AQ_HOST.closeSheet();
   aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
-    .then(() => AQ_HOST.toast('Water change logged 💧'))
+    .then(() => {
+      AQ_HOST.toast('Water change logged 💧');
+      const cond = aqConditioner();
+      if (cond && litres > 0) setTimeout(() => aqOpenDoseSheet(cond.id, litres), 350);
+    })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
@@ -829,8 +858,15 @@ function aqSubmitParams() {
   });
   if (!any) { AQ_HOST.toast('Enter at least one result'); return; }
   AQ_HOST.closeSheet();
-  aqAddParams(_aqOpenTankId, reading)
-    .then(() => AQ_HOST.toast('Test results logged 🧪'))
+  const tankId = _aqOpenTankId;
+  aqAddParams(tankId, reading)
+    .then(() => {
+      const t = aqTankById(tankId);
+      const a = t && aqWaterChangeAdvice({ ...t, lastParams: reading, lastWaterChange: null });
+      if (a) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} high — ${a.percent}% water change recommended`,
+        { label: 'Log it', onClick: () => aqOpenWaterChangeSheet(a.percent) });
+      else AQ_HOST.toast('Test results logged 🧪');
+    })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 

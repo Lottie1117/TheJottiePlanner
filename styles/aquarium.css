@@ -306,3 +306,39 @@ html.dark .aq-dash-cycle { color: #F0B65A; }
 .aq-cyc-latest b { color: var(--text); font-weight: 700; }
 .aq-cyc-tip { font-size: 13px; line-height: 1.45; background: var(--aq-blue-light); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .aq-cyc-card .aq-hint .aq-link { font-size: 12px; margin-left: 4px; }
+
+/* Water change advice */
+.aq-advice { border: 1.5px solid #F5B041; background: linear-gradient(0deg, rgba(245,176,65,0.08), rgba(245,176,65,0.08)), var(--card); }
+.aq-advice-title { font-size: 15px; font-weight: 800; color: #B26A00; margin-bottom: 4px; }
+html.dark .aq-advice-title { color: #F0B65A; }
+.aq-advice-why { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.4; }
+.aq-advice-why b { color: var(--text); }
+.aq-step-alert { box-shadow: 0 0 0 2px #F5B041; }
+.aq-wc-rec { box-shadow: 0 0 0 2px #F5B041; }
+.aq-rec-note { color: #B26A00; font-weight: 700; }
+html.dark .aq-rec-note { color: #F0B65A; }
+
+/* Dosing */
+.aq-prod-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.aq-prod-body { flex: 1; min-width: 0; cursor: pointer; }
+.aq-prod-name { font-size: 14px; font-weight: 700; }
+.aq-prod-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.aq-prod-tag { font-size: 10px; font-weight: 800; color: var(--aq-blue); background: var(--aq-blue-light); border-radius: 99px; padding: 2px 7px; vertical-align: 1px; }
+.aq-dose-go { border: none; background: var(--aq-blue); color: #fff; font-weight: 800; font-size: 13px; border-radius: 999px; padding: 7px 13px; cursor: pointer; font-family: inherit; }
+.aq-pr-dose { display: flex; align-items: center; gap: 7px; }
+.aq-pr-dose input, .aq-pr-dose select { flex: 1; min-width: 0; margin-bottom: 9px; }
+.aq-pr-dose span { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 9px; }
+.aq-dose-label { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.aq-dose-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+.aq-dose-choice {
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--text); border-radius: 12px; padding: 8px 4px;
+  font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px;
+}
+.aq-dose-choice b { font-size: 13px; }
+.aq-dose-choice span { font-size: 11px; color: var(--muted); }
+.aq-dose-choice.active { background: var(--aq-blue); border-color: var(--aq-blue); color: #fff; }
+.aq-dose-choice.active span { color: rgba(255,255,255,0.85); }
+.aq-dose-result { text-align: center; background: var(--aq-blue-light); border-radius: 14px; padding: 14px 10px; margin: 4px 0 10px; }
+.aq-dose-amount { font-size: 26px; font-weight: 800; color: var(--aq-blue); }
+.aq-dose-for { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.aq-dose-note { font-size: 13px; background: var(--bg); border-radius: 10px; padding: 8px 10px; }

@@ -134,6 +134,9 @@ await t('Plus: photo glimmer allowed', setDoc(doc(pat, 'households/PLUS/glimmers
 await t('Free: aquarium writes blocked', setDoc(doc(fran, 'households/FREE/aquariumTanks/t1'), { name: 'Tank' }), false);
 await t('Free: aquarium reads still fine', getDocs(collection(fran, 'households/FREE/aquariumTanks')), true);
 await t('Plus: aquarium writes allowed', setDoc(doc(pat, 'households/PLUS/aquariumTanks/t1'), { name: 'Tank' }), true);
+await t('Free: aquarium products blocked', setDoc(doc(fran, 'households/FREE/aquariumProducts/p1'), { name: 'Prime' }), false);
+await t('Plus: aquarium products allowed', setDoc(doc(pat, 'households/PLUS/aquariumProducts/p1'), { name: 'Prime' }), true);
+await t('Plus: products not visible to another household', getDocs(collection(fran, 'households/PLUS/aquariumProducts')), false);
 await t('Free: Home Sweet Home writes blocked', setDoc(doc(fran, 'households/FREE/homeRooms/r1'), { x: 1 }), false);
 {
   const gus = as('gus');
