@@ -18,6 +18,7 @@ const AQ_WC_CHOICES = [10, 25, 50];
 const _aqDashAnimating = new Set();   // tankIds mid-animation (don't re-render under them)
 let _aqDashWcOpen = null;             // tankId whose 10/25/50 picker is open
 const _aqDashDose = {};               // tankId → litres just changed (shows a conditioner bubble)
+const _aqDashOpen = new Set();        // tankIds with today's task bubbles expanded
 
 const AQ_HEALTH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true">
   <path class="aq-drop" d="M12 2.2C8.6 6.9 4.8 10.9 4.8 15a7.2 7.2 0 0 0 14.4 0c0-4.1-3.8-8.1-7.2-12.8z"/>
@@ -89,16 +90,61 @@ function _aqDashCardBody(tank) {
     </div>`).join('') + `</div>`;
 }
 
+/** Today's jobs for a tank: { done, total } — feeds, due maintenance, water change advice, water test. */
+function _aqDashTaskCounts(tank) {
+  const isToday = ms => ms && new Date(ms).toDateString() === new Date().toDateString();
+  const fishless = aqIsCycling(tank) && tank.cycle.method !== 'fish-in';
+  const target = fishless ? 0 : aqFeedTarget(tank), feeds = aqFeedsToday(tank);
+  let total = target, done = Math.min(feeds.count, target);
+  let wcDue = false;
+  aqTaskList(tank).forEach(t => {
+    if (t.link === 'params') return;   // the water test is counted below
+    if (t.lastDone && isToday(t.lastDone.toMillis())) { total++; done++; }
+    else if (aqTaskStatus(t).state === 'due') { total++; if (t.link === 'waterChange') wcDue = true; }
+  });
+  const advice = aqWaterChangeAdvice(tank);
+  if (advice && advice.percent && !wcDue) total++;
+  if (isToday(aqLastTestAt(tank))) { total++; done++; } else if (aqTestDue(tank)) total++;
+  return { done, total };
+}
+
+function _aqDashHealthShort(h) {
+  if (h.state === 'ok') return 'All in range';
+  if (h.state === 'warn' || h.state === 'bad') return `${h.out.slice(0, 2).join(', ')} out`;
+  return h.label;
+}
+
+function aqDashToggleTasks(tankId) {
+  if (_aqDashOpen.has(tankId)) _aqDashOpen.delete(tankId); else _aqDashOpen.add(tankId);
+  aqRenderDashWidget();
+}
+
 function _aqDashCard(tank) {
   const h = aqWaterHealth(tank);
+  const c = _aqDashTaskCounts(tank);
+  const open = _aqDashOpen.has(tank.id) || _aqDashWcOpen === tank.id;
+  const pending = c.total - c.done;
   return `
     <div class="dash-card-sm aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
       <div class="dash-hdr">
         <div class="dash-hdr-title">🐠 ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}</div>
-        <button class="aq-health aq-health-${h.state}" title="Water health: ${aqEsc(h.label)}" aria-label="Water health: ${aqEsc(h.label)}"
-          onclick="event.stopPropagation(); aqDashOpenTank('${tank.id}', '${h.label === 'Set ideal ranges' ? 'details' : 'water'}')">${AQ_HEALTH_SVG}</button>
       </div>
-      <div class="aq-dash-body">${_aqDashCardBody(tank)}</div>
+      <div class="aq-dash-split">
+        <div class="aq-dash-tank">${aqSceneHtml(tank, { compact: true })}</div>
+        <div class="aq-dash-side">
+          <button class="aq-dash-side-btn" title="Water health: ${aqEsc(h.label)}" aria-label="Water health: ${aqEsc(h.label)}"
+            onclick="event.stopPropagation(); aqDashOpenTank('${tank.id}', '${h.label === 'Set ideal ranges' ? 'details' : 'water'}')">
+            <span class="aq-health aq-health-${h.state}">${AQ_HEALTH_SVG}</span>
+            <span class="aq-dash-side-lbl">${aqEsc(_aqDashHealthShort(h))}</span>
+          </button>
+          <button class="aq-dash-side-btn aq-dash-tasks${pending ? ' has-pending' : ''}${open ? ' open' : ''}" aria-expanded="${open}"
+            onclick="event.stopPropagation(); aqDashToggleTasks('${tank.id}')">
+            <span class="aq-dash-count">${c.total ? `${c.done}/${c.total}` : '✨'}</span>
+            <span class="aq-dash-side-lbl">${c.total ? (pending ? 'tasks today ▾' : 'all done ✨') : 'nothing due'}</span>
+          </button>
+        </div>
+      </div>
+      ${open ? `<div class="aq-dash-body">${_aqDashCardBody(tank)}</div>` : ''}
     </div>`;
 }
 
@@ -109,8 +155,12 @@ function aqRenderDashWidget() {
     const tank = aqTankById(tankId);
     const holder = slot.querySelector('.aq-dash-holder');
     if (!holder) return;
+    const oldScene = holder.querySelector('.aq-scene');
     holder.innerHTML = tank ? _aqDashCard(tank)
       : `<div class="dash-card-sm"><div class="dash-empty">${AQ_STATE.loaded ? 'Tank removed' : 'Loading…'}</div></div>`;
+    // Keep the little tank's fish mid-swim when nothing in it changed
+    const newScene = holder.querySelector('.aq-scene');
+    if (oldScene && newScene && oldScene.dataset.key === newScene.dataset.key) newScene.replaceWith(oldScene);
   });
 }
 
@@ -196,5 +246,5 @@ aqOnUpdate(() => {
 });
 
 Object.assign(window, {
-  aqDashWidgetIds, aqRenderDashWidget, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc,
+  aqDashWidgetIds, aqRenderDashWidget, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc, aqDashToggleTasks,
 });

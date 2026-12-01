@@ -464,3 +464,32 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .aq-fame-art img { max-width: 100%; max-height: 100%; object-fit: contain; filter: saturate(0.75); }
 .aq-fame-name { font-size: 14px; font-weight: 700; }
 .aq-fame-meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+/* Fish on the glass: a slow glide with pauses, no flipping */
+.aq-glass { z-index: 4; animation: aq-glide var(--dur) ease-in-out infinite; animation-delay: var(--delay); }
+.aq-glass-img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; opacity: 0.96; }
+@keyframes aq-glide {
+  0%, 12% { transform: translate(0, 0); }
+  42%, 58% { transform: translate(var(--gx), var(--gy)); }
+  88%, 100% { transform: translate(0, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .aq-glass { animation: none !important; } }
+
+/* Dashboard tank card: little living tank (2/3) + health and today's tasks (1/3) */
+.aq-dash-split { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; align-items: stretch; }
+.aq-dash-tank .aq-scene { margin: 0; height: 100%; min-height: 104px; border-width: 2px; border-radius: 14px; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.35); }
+.aq-scene-compact .aq-swimmer { pointer-events: none; cursor: default; }
+.aq-scene-compact .aq-scene-bubbles i { width: 6px; height: 6px; }
+.aq-dash-side { display: flex; flex-direction: column; gap: 8px; }
+.aq-dash-side-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 6px 4px;
+  font-family: inherit; color: var(--text); cursor: pointer; min-height: 48px;
+}
+.aq-dash-side-btn .aq-health { width: 26px; height: 26px; }
+.aq-dash-side-btn .aq-health svg { width: 24px; height: 24px; }
+.aq-dash-side-lbl { font-size: 10.5px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.2; }
+.aq-dash-count { font-size: 17px; font-weight: 800; color: var(--aq-blue); line-height: 1.1; }
+.aq-dash-tasks.has-pending { border-color: var(--aq-blue); }
+.aq-dash-tasks.open { background: var(--aq-blue-light); }
+.aq-dash-card .aq-dash-body { margin-top: 10px; }
