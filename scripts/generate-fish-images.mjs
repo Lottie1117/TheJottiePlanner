@@ -50,7 +50,7 @@ ART STYLE (copy the reference):
   SMILE; a soft round rose-pink cheek blush just behind the eye; the gill line as one soft curve.
 - Soft even lighting. No cast shadow, no drop shadow.
 
-BACKGROUND: plain solid pure white (#FFFFFF) only. No checkerboard, no transparency grid, no water, no plants,
+BACKGROUND: plain solid pure WHITE (#FFFFFF) only — never black, never dark, never coloured. No checkerboard, no transparency grid, no water, no plants,
 no gravel, no bubbles, no border, no frame, no text, no labels, no watermark.
 
 ACCURACY: the species' real body shape, fin shapes, fin count, markings and colours must still be correct and
@@ -66,17 +66,17 @@ const FISH = [
   ['guppy', 'Male fancy guppy (Poecilia reticulata)',
     'Small slender male guppy with a large fan/delta tail that is longer than the body, patterned in orange, blue and black; body pale silvery-olive with iridescent blue and orange spots; small colourful dorsal fin.'],
   ['corydoras', 'Bronze corydoras catfish (Corydoras aeneus)',
-    'A SHORT, STOCKY, deep-bodied little armoured catfish — body only about 2.5 times as long as it is tall, with a high arched back, a flat underside and a steep rounded forehead sloping down to a small downward-pointing mouth with two short pairs of whisker barbels underneath. A tall triangular dorsal fin with a stiff first spine, a small adipose fin, a forked tail, short sturdy pectoral fins. Metallic bronze-tan body with a broad iridescent green-teal sheen along the flank, the two rows of overlapping bony plates shown as neat vertical seams along the side, pinkish-cream belly.'],
+    'A SHORT, CHUNKY, ROUNDED little armoured catfish — NOT long or slim: the body is only about twice as long as it is tall (similar proportions to a small pebble), with a strongly arched back rising to a tall dorsal fin, a flat underside, a big blunt rounded head and a steep forehead, with a high arched back, a flat underside and a steep rounded forehead sloping down to a small downward-pointing mouth with two short pairs of whisker barbels underneath. A tall triangular dorsal fin with a stiff first spine, a small adipose fin, a forked tail, short sturdy pectoral fins. Metallic bronze-tan body with a broad iridescent green-teal sheen along the flank, the two rows of overlapping bony plates shown as neat vertical seams along the side, pinkish-cream belly.'],
   ['cherry-shrimp', 'Red cherry shrimp (Neocaridina davidi)',
     'A small freshwater SHRIMP, not a fish (give it the same big friendly eye and smile style, adapted to a shrimp): bright cherry-red body that is slightly see-through, with a few paler speckles, curved segmented abdomen and fan tail, long thin antennae swept back, small walking legs and swimmerets underneath, small dark eyes on short stalks. Keep the same painted style and outline.'],
   ['zebra-danio', 'Zebra danio (Danio rerio)',
-    'Slim, elongated small fish with five even horizontal stripes of deep blue-black alternating with silvery-gold, running from the gill to the tail and continuing into the tail fin; the anal fin is also striped; two pairs of tiny barbels.'],
+    'Slim, long, torpedo-shaped little fish. Its pattern is ONLY HORIZONTAL stripes running lengthways from the gill to the tail — about five thin, even, parallel lines of deep blue alternating with pale silvery-gold, like a pin-striped zebra lying on its side. There are NO vertical bars or bands at all. The stripes continue straight along into the middle of the tail fin, and the anal fin is striped lengthways too. Small dorsal fin, forked tail.'],
   ['goldfish', 'Fancy goldfish, fantail (Carassius auratus)',
     'Fantail goldfish: short, round, egg-shaped body in rich glowing orange. Its tail is a DOUBLE tail — two separate tail fins side by side, so you clearly see a large split, fanned tail with four rounded flowing lobes spreading out behind it. Tall dorsal fin; paired pelvic fins and a DOUBLE anal fin; all fins orange fading to paler translucent edges.'],
   ['opaline-gourami', 'Opaline gourami (three-spot gourami colour form, Trichogaster trichopterus)',
     'Oval, laterally compressed gourami. Silvery powder-blue body marbled with darker steel-blue/indigo irregular blotches; long thread-like pelvic "feeler" fins trailing under the body; small pointed dorsal; very long anal fin running from belly to tail; anal and tail fins with tiny pale spots.'],
   ['black-phantom-tetra', 'Black phantom tetra (Hyphessobrycon megalopterus), male',
-    'Deep-bodied, diamond-shaped tetra with a translucent smoky silvery-grey body. Just behind the gill cover there is ONE small upright OVAL black patch (about the size of the eye, NOT a full-height stripe), ringed with a thin bright silver-white halo. Tall sail-like jet-black dorsal fin; black anal fin and black pelvic fins; small adipose fin; clear grey forked tail.'],
+    'Deep-bodied, diamond-shaped tetra with a translucent smoky silvery-grey body. Just behind the gill cover there is ONE SMALL upright oval black spot — no bigger than the eye, covering less than a quarter of the body height, NOT a large blotch or a stripe — ringed with a thin bright silver-white halo. The rest of the body is plain silvery-grey. Tall sail-like jet-black dorsal fin; black anal fin and black pelvic fins; small adipose fin; clear grey forked tail.'],
   ['bristlenose-pleco', 'Bristlenose pleco (Ancistrus sp.)',
     'Armoured suckermouth catfish with a broad flattened head and a flat belly; dark olive-brown body covered in small pale cream spots; fleshy branching bristles on the snout; underslung round sucker mouth; large spiny sail-like dorsal fin; wide spiny pectoral fins; small adipose fin; tail fin with a pale edge.'],
 ];
@@ -91,7 +91,8 @@ const refs = ['reference.webp'].map(f => ({
 const outDir = path.join(ROOT, 'images/fish');
 fs.mkdirSync(outDir, { recursive: true });
 
-const list = FISH.filter(([file]) => !ONLY || file === ONLY);
+const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
+const list = FISH.filter(([file]) => !only || only.includes(file));
 if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map(f => f[0]).join(', ')}`); process.exit(1); }
 
 for (const [file, species, look] of list) {
