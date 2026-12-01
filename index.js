@@ -1568,275 +1568,7 @@ async function taskMenuDelete() {
     .catch(() => showToast('⚠️ Delete failed'));
 }
 
-// ── Luna's daily routine ───────────────────────────────────────────
-// One Firestore doc holds the whole day's state. Whoever's app first
-// notices the date has rolled over overwrites it with a fresh default —
-// none of this needs to be kept long-term.
-// Starting routine — used until you edit it in the app (then it's stored in
-// Firestore at luna-routine/config and shared between both phones).
-const LUNA_ROUTINE_DEFAULTS = [
-  { id: 'walk1',  icon: '🦮', title: 'Morning walk',              time: '08:00', sub: 'Quick one round the block' },
-  { id: 'bfast',  icon: '🍳', title: 'Breakfast + YuMove vitamin', time: '08:30', sub: 'Joint vitamin tucked in her bowl' },
-  { id: 'chew1',  icon: '🥨', title: 'Twisty chew',                time: '13:00', sub: 'Lunchtime treat' },
-  { id: 'walk2',  icon: '🐾', title: 'Afternoon walk',             time: '17:30', sub: 'The long loop round the park' },
-  { id: 'dinner', icon: '🍽️', title: 'Dinner',                     time: '18:00', sub: '' },
-  { id: 'chew2',  icon: '🦷', title: 'Chompy chew',                time: '19:00', sub: 'Evening dental chew' },
-  { id: 'wee',    icon: '🌙', title: 'Night-time wee',              time: '22:30', sub: 'Last garden trip before bed' },
-];
-let LUNA_ROUTINE_DEFS = LUNA_ROUTINE_DEFAULTS.slice();
-const LUNA_MAX_TREATS = 14;
-
-let _lunaRoutine = null; // { dateKey, items: { [id]: {done, by, at} }, treats }
-
-function lunaDateKey(d) {
-  d = d || new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function lunaDefaultItemsMap() {
-  const map = {};
-  LUNA_ROUTINE_DEFS.forEach(d => { map[d.id] = { done: false, by: null, at: null }; });
-  return map;
-}
-
-function lunaFmtSchedTime(t) {
-  const [h, m] = t.split(':').map(Number);
-  const ap = h >= 12 ? 'pm' : 'am';
-  const hh = h % 12 || 12;
-  return hh + ':' + String(m).padStart(2, '0') + ap;
-}
-
-function lunaFmtLoggedTime(ts) {
-  if (!ts || !ts.toDate) return '';
-  const d = ts.toDate();
-  let h = d.getHours();
-  const m = d.getMinutes();
-  const ap = h >= 12 ? 'pm' : 'am';
-  h = h % 12 || 12;
-  return h + ':' + String(m).padStart(2, '0') + ap;
-}
-
-let _lunaSavedItems = null;   // the routine as edited in the app (null = use the pet's defaults)
-
-/** Recompute the routine — e.g. after the pet (and so its default routine) changes. */
-function lunaRefreshDefs() {
-  LUNA_ROUTINE_DEFS = _lunaSortDefs(_lunaSavedItems || (typeof hhDefaultRoutine === 'function' ? hhDefaultRoutine() : LUNA_ROUTINE_DEFAULTS));
-  if (_lunaRoutine) { renderLunaRoutine(); renderToday(); }
-}
-
-function _lunaSortDefs(list) {
-  return list.slice().sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
-}
-
-function listenLunaRoutine() {
-  if (!db) return;
-  // Editable routine steps (falls back to the built-in defaults)
-  db.collection('luna-routine').doc('config').onSnapshot(snap => {
-    _lunaSavedItems = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : null;
-    lunaRefreshDefs();
-  });
-  db.collection('luna-routine').doc('current').onSnapshot(snap => {
-    const today = lunaDateKey();
-    if (!snap.exists || snap.data().dateKey !== today) {
-      db.collection('luna-routine').doc('current').set({
-        dateKey: today,
-        items: lunaDefaultItemsMap(),
-        treats: 0,
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-      return; // onSnapshot fires again once the fresh doc lands
-    }
-    _lunaRoutine = snap.data();
-    renderLunaRoutine();
-    renderToday();
-  });
-  // The doc only refreshes for a new day when *some* client writes to it —
-  // if the app is just left open on the dashboard overnight nothing triggers
-  // that write. Poll every 30s so the dashboard card resets itself right
-  // after midnight without needing a manual tick/untick elsewhere first.
-  if (!window._lunaRolloverInterval) {
-    window._lunaRolloverInterval = setInterval(() => {
-      if (_lunaRoutine && _lunaRoutine.dateKey !== lunaDateKey()) {
-        db.collection('luna-routine').doc('current').set({
-          dateKey: lunaDateKey(),
-          items: lunaDefaultItemsMap(),
-          treats: 0,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-      }
-    }, 30000);
-  }
-}
-
-function lunaToggleItem(id) {
-  if (!db || !_lunaRoutine) return;
-  const cur = _lunaRoutine.items[id] || {};
-  const def = LUNA_ROUTINE_DEFS.find(d => d.id === id);
-  const wasDone = cur.done;
-  const next = wasDone
-    ? { done: false, by: null, at: null }
-    : { done: true, by: me, at: firebase.firestore.FieldValue.serverTimestamp() };
-  db.collection('luna-routine').doc('current').update({ ['items.' + id]: next }).then(() => {
-    if (!wasDone && def) {
-      const _p = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
-      sendNotification(`🐾 ${_p}`, `${me} logged: ${def.title}`);
-      writeNotif({ type: 'luna_update', icon: (typeof hhPetEmoji === 'function' ? hhPetEmoji() : '🐾'), title: `${_p}: ${def.title}`, subtitle: `Logged by ${me}`, deepLink: { section: 'luna' } });
-    }
-  });
-}
-
-function lunaAddTreat() {
-  if (!db || !_lunaRoutine) return;
-  db.collection('luna-routine').doc('current').update({ treats: Math.min((_lunaRoutine.treats || 0) + 1, LUNA_MAX_TREATS) });
-}
-
-function lunaRemoveTreat() {
-  if (!db || !_lunaRoutine) return;
-  db.collection('luna-routine').doc('current').update({ treats: Math.max((_lunaRoutine.treats || 0) - 1, 0) });
-}
-
-function lunaMergedItems() {
-  if (!_lunaRoutine) return [];
-  return LUNA_ROUTINE_DEFS.map(d => ({ ...d, ...(_lunaRoutine.items[d.id] || { done: false, by: null, at: null }) }));
-}
-
-// ── Luna dashboard card — tap-to-complete animation ─────────────────
-// Steps that are mid-animation are tracked here so a Firestore snapshot
-// landing mid-flight doesn't wipe the animation out from under it
-// (renderToday's Luna block checks this set before rebuilding the row).
-const _lunaDashAnimating = new Set();
-
-function lunaDashToggleStep(id, el) {
-  if (_lunaDashAnimating.has(id) || !el) return;
-  _lunaDashAnimating.add(id);
-  el.classList.add('luna-dash-step-done');
-  const circle = el.querySelector('.luna-dash-step-circle');
-  if (circle) circle.textContent = '✓';
-  setTimeout(() => {
-    el.classList.add('luna-dash-step-leaving');
-    setTimeout(() => {
-      lunaToggleItem(id); // Firestore write → onSnapshot → renderToday rebuilds the row
-      _lunaDashAnimating.delete(id);
-    }, 300);
-  }, 650);
-}
-
-function renderLunaRoutine() {
-  const timelineEl = document.getElementById('luna-timeline');
-  if (!timelineEl) return; // not on the Luna screen
-  const _p = (typeof SETTINGS !== 'undefined' && SETTINGS.petName) || 'Luna';
-  const items = lunaMergedItems();
-  const total = items.length;
-  const doneCount = items.filter(i => i.done).length;
-  const pct = total ? Math.round((doneCount / total) * 100) : 0;
-  const next = items.find(i => !i.done);
-  const allDone = doneCount === total;
-
-  document.getElementById('luna-hero-ring').style.background =
-    `conic-gradient(#fff ${pct}%, rgba(255,255,255,.30) 0)`;
-  document.getElementById('luna-hero-bar-fill').style.width = pct + '%';
-  document.getElementById('luna-hero-count').textContent = `${doneCount}/${total}`;
-  document.getElementById('luna-routine-chip').textContent = `${doneCount}/${total} done`;
-
-  let headline, sub;
-  if (allDone) {
-    headline = `${_p}'s all set for today!`;
-    sub = (typeof hhPet === 'function' && hhPet() && hhPet().praise) || 'Everything done for today 🐾';
-  } else if (doneCount === 0) {
-    headline = `${_p}'s day awaits 🐾`;
-    sub = 'Nothing logged yet · first up: ' + next.title;
-  } else {
-    headline = `${_p}'s having a lovely day`;
-    sub = `${doneCount} of ${total} done · next: ${next.title} at ${lunaFmtSchedTime(next.time)}`;
-  }
-  document.getElementById('luna-hero-headline').textContent = headline;
-  document.getElementById('luna-hero-sub').textContent = sub;
-
-  const editBtn = document.getElementById('luna-routine-edit');
-  if (editBtn) editBtn.textContent = _lunaEditing ? 'Done' : 'Edit';
-  timelineEl.classList.toggle('editing', _lunaEditing);
-  timelineEl.innerHTML = items.map((it, idx) => `
-    <div class="luna-tl-row" onclick="${_lunaEditing ? `lunaOpenStepEditor('${it.id}')` : `lunaToggleItem('${it.id}')`}">
-      <div class="luna-tl-time">${lunaFmtSchedTime(it.time)}</div>
-      <div class="luna-tl-icon-col">
-        <div class="luna-tl-line" style="top:${idx === 0 ? '25px' : '0'};bottom:${idx === total - 1 ? 'calc(100% - 25px)' : '0'}"></div>
-        <div class="luna-tl-icon">
-          ${it.icon}
-          ${it.done ? '<span class="luna-tl-badge">✓</span>' : ''}
-        </div>
-      </div>
-      <div class="luna-tl-body">
-        <div class="luna-tl-info">
-          <div class="luna-tl-title${it.done ? ' done' : ''}">${esc(it.title)}</div>
-          ${it.sub ? `<div class="luna-tl-sub">${esc(it.sub)}</div>` : ''}
-        </div>
-        ${_lunaEditing ? '<div class="luna-tl-edit">✎</div>' : `<div class="luna-tl-check${it.done ? ' done' : ''}">✓</div>`}
-      </div>
-    </div>`).join('') + (_lunaEditing
-      ? '<button class="luna-add-step" onclick="lunaOpenStepEditor()">+ Add a step</button>'
-      : (total ? '' : '<div class="dash-empty">No routine steps yet — tap Edit to add some</div>'));
-
-  const treats = _lunaRoutine.treats || 0;
-  document.getElementById('luna-biscuits-count').textContent = treats;
-  document.getElementById('luna-biscuits-dots').innerHTML =
-    Array.from({ length: treats }).map(() => '<span class="luna-biscuit-dot">🦴</span>').join('');
-}
-
-// ── Editing the routine ─────────────────────────────────────────────
-let _lunaEditing = false;
-let _lunaEditingId = null;
-
-function lunaToggleEditRoutine() {
-  _lunaEditing = !_lunaEditing;
-  renderLunaRoutine();
-}
-
-function lunaOpenStepEditor(id) {
-  _lunaEditingId = id || null;
-  openBottomSheet('luna-step');
-  const step = id && LUNA_ROUTINE_DEFS.find(d => d.id === id);
-  document.getElementById('bs-title').textContent = step ? 'Edit step' : 'Add a step';
-  document.getElementById('ls-icon').value  = step ? step.icon : '🐾';
-  document.getElementById('ls-title').value = step ? step.title : '';
-  document.getElementById('ls-time').value  = step ? step.time : '';
-  document.getElementById('ls-sub').value   = step ? (step.sub || '') : '';
-  document.getElementById('ls-delete').style.display = step ? '' : 'none';
-  if (!step) setTimeout(() => document.getElementById('ls-title').focus(), 250);
-}
-
-function _lunaSaveDefs(list) {
-  return db.collection('luna-routine').doc('config').set({
-    items: _lunaSortDefs(list).map(({ id, icon, title, time, sub }) => ({ id, icon, title, time, sub: sub || '' })),
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-    updatedBy: me || null,
-  });
-}
-
-async function lunaSaveStep() {
-  const icon  = document.getElementById('ls-icon').value.trim() || '🐾';
-  const title = document.getElementById('ls-title').value.trim();
-  const time  = document.getElementById('ls-time').value;
-  const sub   = document.getElementById('ls-sub').value.trim();
-  if (!title || !time) { showToast('Add a name and a time'); return; }
-  const list = LUNA_ROUTINE_DEFS.slice();
-  const i = list.findIndex(d => d.id === _lunaEditingId);
-  const step = { id: i >= 0 ? list[i].id : 's' + Date.now().toString(36), icon, title, time, sub };
-  if (i >= 0) list[i] = step; else list.push(step);
-  closeBottomSheet();
-  try { await _lunaSaveDefs(list); } catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
-}
-
-async function lunaDeleteStep() {
-  const step = LUNA_ROUTINE_DEFS.find(d => d.id === _lunaEditingId);
-  if (!step) return;
-  if (!(await appConfirm(`Remove "${step.title}" from the routine?`))) return;
-  closeBottomSheet();
-  try { await _lunaSaveDefs(LUNA_ROUTINE_DEFS.filter(d => d.id !== step.id)); }
-  catch (e) { showToast('⚠️ Couldn\'t save — try again'); }
-}
+// Pet routines, treats and the pet page live in js/pets/pets.js
 
 // ── Luna memories (glimmers tagged #Luna) ──────────────────────────
 let _lunaMemoriesUnsub = null;
@@ -4989,6 +4721,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 
   // Expose to outer scope — called by listenLunaMemories, renderDashGlimmers, loadGlimmersList
   window.buildGlimmerCard = buildGlimmerCard;
+  window.compressImage = compressImage;   // also used for pet photos (js/pets/pets.js)
 
 })(); // end IIFE
 
@@ -5155,9 +4888,12 @@ let _dashDragSrc = null;
 
 // 'aquarium' in the defaults stands for one card per tank (aq-tank-<id>), which
 // come and go with the tanks themselves.
+// …and 'luna' stands for one card per pet (pet-<id>).
 function _dashExpand(list) {
   const tanks = typeof aqDashWidgetIds === 'function' ? aqDashWidgetIds() : [];
-  return list.flatMap(id => id === 'aquarium' ? tanks.filter(t => !list.includes(t)) : [id]);
+  const pets = typeof petDashWidgetIds === 'function' ? petDashWidgetIds() : [];
+  return list.flatMap(id => id === 'aquarium' ? tanks.filter(t => !list.includes(t))
+    : id === 'luna' ? pets.filter(t => !list.includes(t)) : [id]);
 }
 
 function dashGetOrder() {
@@ -5205,7 +4941,8 @@ function dashSaveSizes() {
 
 function dashGetWidgetSize(id) {
   if (DASH_ALWAYS_FULL.has(id)) return 'full';
-  return (dashGetSizes()[id] || (id.startsWith('aq-tank-') ? 'full' : 'half'));
+  const sizes = dashGetSizes();
+  return (sizes[id] || (id.startsWith('aq-tank-') ? 'full' : id.startsWith('pet-') ? (sizes.luna || 'half') : 'half'));
 }
 
 function dashSetWidgetSize(id, size) {
@@ -5235,8 +4972,10 @@ function dashBuildGrid() {
   order.forEach(id => {
     const isTank = id.startsWith('aq-tank-');
     if (isTank && typeof aqTankById === 'function' && !aqTankById(id.slice(8))) return; // tank deleted
+    const isPet = id.startsWith('pet-');
+    if (isPet && (typeof petById !== 'function' || !petById(id.slice(4)))) return;      // pet removed
     if (typeof hhWidgetOn === 'function' && !hhWidgetOn(id)) return;                  // section switched off
-    const tpl = document.getElementById(isTank ? 'widget-tpl-aq-tank' : 'widget-tpl-' + id);
+    const tpl = document.getElementById(isTank ? 'widget-tpl-aq-tank' : isPet ? 'widget-tpl-pet' : 'widget-tpl-' + id);
     if (!tpl) return;
     const slot = document.createElement('div');
     slot.className = 'dash-widget-slot';

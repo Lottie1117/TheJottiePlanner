@@ -316,17 +316,9 @@
   <div id="dash-widget-grid"></div>
 
   <!-- Widget templates (hidden, cloned by JS) -->
-  <template id="widget-tpl-luna">
-    <div class="dash-card-sm">
-      <div class="dash-hdr">
-        <div class="dash-hdr-title dash-hdr-title-luna">
-          <img class="dash-luna-face pet-face" src="images/lunaface.png" alt="">
-          <span id="dash-luna-title-text"><span class="pet-name">Pet</span>'s routine</span>
-        </div>
-        <span class="dash-count dash-count-link" id="dash-luna-count" onclick="navTo('luna'); event.stopPropagation()">-</span>
-      </div>
-      <div id="dash-luna-summary"><div class="dash-empty">Loading…</div></div>
-    </div>
+  <!-- One per pet (widget id pet-<petId>), filled by js/pets/pets.js -->
+  <template id="widget-tpl-pet">
+    <div class="pet-dash-holder"><div class="dash-card-sm"><div class="dash-empty">Loading…</div></div></div>
   </template>
   <template id="widget-tpl-thinking">
     <div id="dash-thinking-card" onclick="sendThinkingOf()">
@@ -698,8 +690,11 @@
 <!-- ── Luna ───────────────────────────────────────────────── -->
 <div id="luna-section" class="section">
 
+  <!-- Pet switcher (one avatar per pet + add) -->
+  <div class="pet-switcher" id="pet-switcher"></div>
   <!-- Hero status -->
   <div class="luna-hero" id="luna-hero">
+    <button class="pet-edit-btn" onclick="petOpenEditor()" aria-label="Edit pet">✎</button>
     <div class="luna-hero-top">
       <div class="luna-hero-ring" id="luna-hero-ring">
         <img class="luna-hero-img pet-face" src="images/lunaface.png" alt="">
@@ -1045,6 +1040,21 @@
   <button class="btn-primary" id="glimmer-save-btn" onclick="saveGlimmer()">✨ Save Glimmer</button>
 </template>
 
+<template id="bs-tpl-pet-edit">
+  <div class="pe-photo-row">
+    <div id="pe-face" class="pe-face"></div>
+    <div class="pe-photo-actions">
+      <button type="button" class="aq-btn-ghost" onclick="petPickPhoto()"><span id="pe-photo-label">Add a photo</span></button>
+      <button type="button" class="aq-link-btn" id="pe-photo-remove" onclick="petRemovePhoto()" style="display:none">Remove photo</button>
+    </div>
+    <input type="file" id="pe-photo-input" accept="image/*" style="display:none" onchange="petPhotoChosen(this)">
+  </div>
+  <div class="aq-form-label">Name</div>
+  <input type="text" id="pe-name" placeholder="Name">
+  <button class="btn-primary" onclick="petSaveEditor()">Save</button>
+  <button class="aq-btn-ghost" onclick="petRemove()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Remove pet</button>
+</template>
+
 <template id="bs-tpl-luna-step">
   <div class="row">
     <input type="text" id="ls-icon" maxlength="4" aria-label="Emoji" style="flex:0 0 64px;text-align:center;font-size:20px">
@@ -1107,6 +1117,7 @@
 <script src="js/household/household.js"></script>
 <script src="firebase.js"></script>
 <script src="index.js"></script>
+<script src="js/pets/pets.js"></script>
 
 <!-- Home Sweet Home (order matters: config → state → UI helpers → entry) -->
 <script src="js/homeSweetHome/roomConfig.js"></script>
