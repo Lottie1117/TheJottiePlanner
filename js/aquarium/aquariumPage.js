@@ -6,7 +6,7 @@
  * aquariumState.js. Forms open in the shared bottom sheet using the
  * `bs-tpl-aquarium*` templates in index.html.
  *
- * Entry point: aqInit(), called by navTo('aquarium') in index.js.
+ * Entry point: aqInit(), called by AQ_HOST.goTo('aquarium') in index.js.
  */
 
 let _aqOpenTankId = null;
@@ -16,9 +16,11 @@ let _aqMenuTaskId = null;
 let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
 let _aqLogUnsubs = [];
 const _aqLogs = { waterChanges: [], params: [] };
+const AQ_LOG_PREVIEW = 5;                 // log rows shown before "Show all"
+const _aqLogsAll = { waterChanges: false, params: false };
 
 // ── Formatting helpers ───────────────────────────────────────────
-function aqEsc(v) { return esc(v == null ? '' : String(v)); }
+function aqEsc(v) { return AQ_HOST.esc(v == null ? '' : String(v)); }
 
 function aqDaysAgo(ts) {
   if (!ts || !ts.toDate) return '';
@@ -52,9 +54,9 @@ function aqDueCount(tank) {
 
 /** Date input value → Timestamp (now if today, otherwise midday on that date). */
 function aqTimestampFromInput(val) {
-  const todayStr = lunaDateKey();
-  if (!val || val === todayStr) return firebase.firestore.Timestamp.now();
-  return firebase.firestore.Timestamp.fromDate(new Date(val + 'T12:00:00'));
+  const todayStr = AQ_HOST.todayKey();
+  if (!val || val === todayStr) return AQ_HOST.now();
+  return AQ_HOST.fromDate(new Date(val + 'T12:00:00'));
 }
 
 // ── Entry / view switching ───────────────────────────────────────
@@ -75,7 +77,7 @@ function aqOpenTank(id) {
   _aqStockRemoved.fish = []; _aqStockRemoved.plants = [];
   document.getElementById('aq-list-view').style.display = 'none';
   document.getElementById('aq-tank-view').style.display = '';
-  if (typeof updateFabForSection === 'function') updateFabForSection('aquarium-detail');
+  AQ_HOST.setFab('aquarium-detail');
   _aqListenLogs(id);
   aqRenderTank();
   window.scrollTo(0, 0);
@@ -90,15 +92,16 @@ function aqCloseTank() {
   const tank = document.getElementById('aq-tank-view');
   if (list) list.style.display = '';
   if (tank) tank.style.display = 'none';
-  if (typeof updateFabForSection === 'function') updateFabForSection('aquarium');
+  AQ_HOST.setFab('aquarium');
   aqRenderList();
 }
 
 function _aqListenLogs(id) {
   _aqLogUnsubs.forEach(u => u());
   _aqLogs.waterChanges = []; _aqLogs.params = [];
+  _aqLogsAll.waterChanges = false; _aqLogsAll.params = false;
   _aqLogUnsubs = ['waterChanges', 'params'].map(kind =>
-    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water') aqRenderTank(); }));
+    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
 }
 
 function aqSetTab(tab) {
@@ -130,6 +133,7 @@ function aqRenderList() {
           <div class="aq-tank-card-meta">${aqVolumeLitres(t)} L · 🐟 ${fishCount} · 🌿 ${plantCount}</div>
           <div class="aq-chip-row">
             <span class="dash-chip chip-far">💧 ${wc ? aqDaysAgo(wc) : 'No water change yet'}</span>
+            ${aqIsCycling(t) ? `<span class="dash-chip aq-chip-cycle">🔄 Cycling · day ${aqCycleDay(t)}</span>` : ''}
             ${due ? `<span class="dash-chip aq-chip-due">${due} due</span>` : ''}
           </div>
         </div>
@@ -168,6 +172,7 @@ function _aqOverviewHtml(tank) {
     ? `Fed ${feeds.count}/${target} today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
     : `Not fed yet today (0/${target})`;
   return `
+    ${aqCycleCardHtml(tank, _aqLogs.params)}
     <div class="add-card">
       <div class="aq-card-hdr">
         <div class="add-card-title">🍤 Feeding</div>
@@ -279,9 +284,19 @@ function _aqCareHtml(tank) {
     </div>`;
 }
 
+function _aqLogSlice(kind) {
+  return _aqLogsAll[kind] ? _aqLogs[kind] : _aqLogs[kind].slice(0, AQ_LOG_PREVIEW);
+}
+function _aqLogMore(kind) {
+  const n = _aqLogs[kind].length;
+  if (n <= AQ_LOG_PREVIEW) return '';
+  return `<button class="aq-link-btn aq-log-more" onclick="aqToggleLogAll('${kind}')">${_aqLogsAll[kind] ? 'Show less' : `Show all ${n}`}</button>`;
+}
+function aqToggleLogAll(kind) { _aqLogsAll[kind] = !_aqLogsAll[kind]; aqRenderTank(); }
+
 function _aqWaterHtml(tank) {
   const vol = aqVolumeLitres(tank);
-  const wcRows = _aqLogs.waterChanges.map(e => `
+  const wcRows = _aqLogSlice('waterChanges').map(e => `
     <div class="aq-log-row">
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.percent)}% · ${aqEsc(e.litres)} L
         ${e.notes ? `<div class="aq-log-notes">${aqEsc(e.notes)}</div>` : ''}</div>
@@ -295,7 +310,7 @@ function _aqWaterHtml(tank) {
       <div class="aq-param-val aq-param-${aqParamStatus(tank, p, latest[p.id]) || 'none'}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
       <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
     </div>`).join('') : '';
-  const pRows = _aqLogs.params.map(e => `
+  const pRows = _aqLogSlice('params').map(e => `
     <div class="aq-log-row">
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b>
         <div class="aq-log-notes">${AQ_PARAMS.filter(p => e[p.id] != null && e[p.id] !== '')
@@ -310,7 +325,7 @@ function _aqWaterHtml(tank) {
       <div class="add-card-title">💧 Water changes</div>
       <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqEsc(last.litres)} L)` : 'No water changes logged yet'}</div>
       <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
-      <div class="aq-log-list">${wcRows}</div>
+      <div class="aq-log-list">${wcRows}</div>${_aqLogMore('waterChanges')}
     </div>
 
     <div class="add-card">
@@ -318,7 +333,7 @@ function _aqWaterHtml(tank) {
       ${latest ? `<div class="aq-hint" style="margin-top:0">Latest test · ${aqFmtDay(latest.at)}</div><div class="aq-param-grid">${tiles}</div>`
                : '<div class="aq-feed-line">No tests logged yet</div>'}
       <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
-      <div class="aq-log-list">${pRows}</div>
+      <div class="aq-log-list">${pRows}</div>${_aqLogMore('params')}
     </div>
     ${_aqChartCardHtml(tank)}
     ${_aqIdealCardHtml(tank)}`;
@@ -326,8 +341,14 @@ function _aqWaterHtml(tank) {
 
 // ── Water readings chart ─────────────────────────────────────────
 let _aqChartParam = null;
+let _aqChartPeriod = 90;            // days shown; 0 = all
+const AQ_CHART_PERIODS = [[30, '1M'], [90, '3M'], [180, '6M'], [0, 'All']];
 
 function aqSetChartParam(id) { _aqChartParam = id; aqRenderTank(); }
+function aqSetChartPeriod(days) {
+  if (days !== 30 && !AQ_HOST.has('fullHistory')) { AQ_HOST.toast('🔒 Full history is a paid feature'); return; }
+  _aqChartPeriod = days; aqRenderTank();
+}
 
 function _aqChartCardHtml(tank) {
   const has = p => _aqLogs.params.some(e => e[p.id] != null && e[p.id] !== '' && !isNaN(Number(e[p.id])));
@@ -336,53 +357,75 @@ function _aqChartCardHtml(tank) {
   if (!withData.some(p => p.id === _aqChartParam)) {
     _aqChartParam = (withData.find(p => p.id === 'nitrate') || withData[0]).id;
   }
+  if (!AQ_HOST.has('fullHistory')) _aqChartPeriod = 30;
   const param = AQ_PARAMS.find(p => p.id === _aqChartParam);
   const pills = withData.map(p => `
     <button class="aq-chart-pill${p.id === param.id ? ' active' : ''}" onclick="aqSetChartParam('${p.id}')">${p.label}</button>`).join('');
+  const periods = AQ_CHART_PERIODS.map(([d, l]) => `
+    <button class="${_aqChartPeriod === d ? 'active' : ''}" onclick="aqSetChartPeriod(${d})">${l}</button>`).join('');
+
+  const since = _aqChartPeriod ? Date.now() - _aqChartPeriod * 86400000 : 0;
+  const pts = _aqLogs.params
+    .filter(e => e.at && e.at.toMillis() >= since && e[param.id] != null && e[param.id] !== '' && !isNaN(Number(e[param.id])))
+    .map(e => ({ t: e.at.toMillis(), v: Number(e[param.id]), bad: aqOutOfRange(tank, param, e[param.id]) }))
+    .sort((a, b) => a.t - b.t);
+  const ideal = aqIdeal(tank, param.id);
+  const chart = pts.length
+    ? aqLineChart({ series: [{ name: param.label, cls: '', pts }], band: ideal, unit: param.unit, label: `${param.label} readings over time` })
+    : `<div class="dash-empty" style="padding:22px 0">No ${param.label} readings in this period</div>`;
   return `
     <div class="add-card">
-      <div class="add-card-title">📈 Readings over time</div>
+      <div class="aq-card-hdr">
+        <div class="add-card-title">📈 Readings over time</div>
+        <div class="aq-feed-sched aq-period" role="group" aria-label="Period">${periods}</div>
+      </div>
       <div class="aq-chart-pills">${pills}</div>
-      ${_aqChartSvg(tank, param)}
-      <div class="aq-hint">${(r => r ? `Shaded band = this tank's ideal range (${r[0]}–${r[1]}${param.unit ? ' ' + param.unit : ''}).` : `Set an ideal range for ${param.label} below to shade it here.`)(aqIdeal(tank, param.id))}</div>
+      ${chart}
+      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${ideal[0]}–${ideal[1]}${param.unit ? ' ' + param.unit : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} below to shade it here.`}</div>
     </div>`;
 }
 
-function _aqChartSvg(tank, param) {
-  const ideal = aqIdeal(tank, param.id);
-  const pts = _aqLogs.params
-    .filter(e => e.at && e[param.id] != null && e[param.id] !== '' && !isNaN(Number(e[param.id])))
-    .map(e => ({ t: e.at.toMillis(), v: Number(e[param.id]) }))
-    .sort((a, b) => a.t - b.t);
-  if (!pts.length) return '';
-
-  const W = 320, H = 150, L = 34, R = 10, T = 10, B = 22;
-  const vals = pts.map(p => p.v);
-  let lo = Math.min(...vals, ...(ideal || [])), hi = Math.max(...vals, ...(ideal || []));
+/**
+ * Small SVG line chart, shared by the readings chart and the cycle tracker.
+ *   series: [{ name, cls, pts: [{ t, v, bad? }] }] (pts oldest first)
+ *   band:   optional [lo, hi] shaded as the ideal range
+ * With more than one series a legend is drawn underneath.
+ */
+function aqLineChart({ series, band, unit, label }) {
+  const all = series.flatMap(s => s.pts);
+  if (!all.length) return '';
+  const W = 320, H = 160, L = 34, R = 10, T = 10, B = 22;
+  let lo = Math.min(...all.map(p => p.v), ...(band || [])), hi = Math.max(...all.map(p => p.v), ...(band || []));
   const pad = (hi - lo) * 0.1 || 1; lo = Math.max(0, lo - pad); hi += pad;
-  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
-  const x = t => pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R);
+  const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(...all.map(p => p.t));
+  const x = t => t1 === t0 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R);
   const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   const fmt = v => Math.round(v * 100) / 100;
   const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const u = unit ? ' ' + unit : '';
 
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const dots = pts.map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"
-      class="${aqOutOfRange(tank, param, p.v) ? 'aq-dot-bad' : 'aq-dot'}"><title>${day(p.t)}: ${p.v}${param.unit ? ' ' + param.unit : ''}</title></circle>`).join('');
-  const bandTop = ideal ? y(Math.min(ideal[1], hi)) : 0, bandBot = ideal ? y(Math.max(ideal[0], lo)) : 0;
+  const grid = [hi, (hi + lo) / 2, lo].map(v => `
+      <line x1="${L}" y1="${y(v).toFixed(1)}" x2="${W - R}" y2="${y(v).toFixed(1)}" class="aq-grid"/>
+      <text x="${L - 5}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="aq-tick">${fmt(v)}</text>`).join('');
+  const lines = series.map(s => {
+    const d = s.pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+    const dots = s.pts.map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"
+      class="${p.bad ? 'aq-dot-bad' : 'aq-dot'} ${s.cls}"><title>${s.name} · ${day(p.t)}: ${p.v}${u}</title></circle>`).join('');
+    return `<path d="${d}" class="aq-line ${s.cls}"/>${dots}`;
+  }).join('');
+  const bandTop = band ? y(Math.min(band[1], hi)) : 0, bandBot = band ? y(Math.max(band[0], lo)) : 0;
+  const legend = series.length > 1
+    ? `<div class="aq-legend">${series.map(s => `<span class="${s.cls}"><i></i>${s.name}</span>`).join('')}</div>` : '';
 
   return `
-    <svg class="aq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${param.label} readings over time">
-      ${ideal ? `<rect x="${L}" y="${bandTop.toFixed(1)}" width="${W - L - R}" height="${Math.max(0, bandBot - bandTop).toFixed(1)}" class="aq-band"/>` : ''}
-      <line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="aq-axis"/>
+    <svg class="aq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
+      ${band ? `<rect x="${L}" y="${bandTop.toFixed(1)}" width="${W - L - R}" height="${Math.max(0, bandBot - bandTop).toFixed(1)}" class="aq-band"/>` : ''}
+      ${grid}
       <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="aq-axis"/>
-      <text x="${L - 5}" y="${T + 4}" text-anchor="end" class="aq-tick">${fmt(hi)}</text>
-      <text x="${L - 5}" y="${H - B}" text-anchor="end" class="aq-tick">${fmt(lo)}</text>
       <text x="${L}" y="${H - 6}" class="aq-tick">${day(t0)}</text>
-      ${pts.length > 1 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" class="aq-tick">${day(t1)}</text>` : ''}
-      <path d="${line}" class="aq-line"/>
-      ${dots}
-    </svg>`;
+      ${t1 > t0 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end" class="aq-tick">${day(t1)}</text>` : ''}
+      ${lines}
+    </svg>${legend}`;
 }
 
 // ── Ideal ranges (per tank, set by hand) ─────────────────────────
@@ -455,13 +498,13 @@ async function aqApplySuggested(tankId) {
   AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]).forEach(p => {
     const param = AQ_PARAMS.find(x => x.id === p.id);
     const [lo, hi] = s.ranges[p.id];
-    prev[`ideal.${p.id}`] = aqIdeal(tank, p.id) || firebase.firestore.FieldValue.delete();
+    prev[`ideal.${p.id}`] = aqIdeal(tank, p.id) || AQ_HOST.deleteField();
     // Keep within the slider's scale (e.g. goldfish down to 10°C → 15°C)
     upd[`ideal.${p.id}`] = [Math.max(param.scale[0], Math.min(lo, param.scale[1])), Math.min(param.scale[1], Math.max(hi, param.scale[0]))];
   });
   if (!Object.keys(upd).length) return;
   await aqUpdateTank(tankId, upd);
-  showToast('🎯 Suggested ranges applied', { label: 'Undo', onClick: () => aqUpdateTank(tankId, prev) });
+  AQ_HOST.toast('🎯 Suggested ranges applied', { label: 'Undo', onClick: () => aqUpdateTank(tankId, prev) });
 }
 
 /** Live update while dragging (keeps min ≤ max, updates the label and track fill). */
@@ -487,12 +530,12 @@ function aqIdealCommit(tankId, paramId) {
 }
 
 function aqSetIdeal(tankId, paramId, range) {
-  return aqUpdateTank(tankId, { [`ideal.${paramId}`]: range ? range : firebase.firestore.FieldValue.delete() });
+  return aqUpdateTank(tankId, { [`ideal.${paramId}`]: range ? range : AQ_HOST.deleteField() });
 }
 
 // ── Bottom sheet forms ───────────────────────────────────────────
 function _aqOpenSheet(section, title) {
-  openBottomSheet(section);
+  AQ_HOST.openSheet(section);
   const t = document.getElementById('bs-title');
   if (t && title) t.textContent = title;
 }
@@ -508,6 +551,7 @@ function aqOpenTankSheet(editId) {
     const save = document.getElementById('aq-f-save');
     save.textContent = 'Save Changes';
     save.dataset.editId = editId; // a fresh sheet (e.g. from the FAB) never has this
+    document.getElementById('aq-f-cycle-row').style.display = 'none';
   }
   aqPreviewVolume();
 }
@@ -529,15 +573,20 @@ function aqSubmitTankForm() {
     widthCm: Number(document.getElementById('aq-f-width').value) || 0,
     heightCm: Number(document.getElementById('aq-f-height').value) || 0,
   };
-  if (!name) { showToast('Give your tank a name'); return; }
-  if (!aqVolumeLitres(data)) { showToast('Add all three measurements'); return; }
+  if (!name) { AQ_HOST.toast('Give your tank a name'); return; }
+  if (!aqVolumeLitres(data)) { AQ_HOST.toast('Add all three measurements'); return; }
   const editId = document.getElementById('aq-f-save').dataset.editId;
-  closeBottomSheet();
+  AQ_HOST.closeSheet();
   if (editId) {
-    aqUpdateTank(editId, data).then(() => showToast('Tank updated'));
+    aqUpdateTank(editId, data).then(() => AQ_HOST.toast('Tank updated'));
   } else {
-    aqCreateTank(data).then(ref => { showToast('Tank added 🐠'); aqOpenTank(ref.id); })
-      .catch(() => showToast('⚠️ Could not add tank'));
+    const cycle = document.getElementById('aq-f-cycle').checked;
+    aqCreateTank(data).then(async ref => {
+      if (cycle) await aqCycleStart(ref.id, 'fishless');
+      AQ_HOST.toast(cycle ? 'Tank added 🐠 — cycle tracker on' : 'Tank added 🐠');
+      aqOpenTank(ref.id);
+    })
+      .catch(() => AQ_HOST.toast('⚠️ Could not add tank'));
   }
 }
 
@@ -563,15 +612,15 @@ function aqSubmitStockForm() {
   const tank = aqTankById(_aqOpenTankId);
   const name = document.getElementById('aq-s-name').value.trim();
   const qty = Math.max(1, parseInt(document.getElementById('aq-s-qty').value, 10) || 1);
-  if (!tank || !name) { showToast('Add a name first'); return; }
-  closeBottomSheet();
+  if (!tank || !name) { AQ_HOST.toast('Add a name first'); return; }
+  AQ_HOST.closeSheet();
   // Adding something that's already listed just adds to its count
   const list = [...(tank[_aqStockKind] || [])];
   const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase());
   if (i >= 0) list[i] = { ...list[i], qty: (Number(list[i].qty) || 1) + qty };
   else list.push({ name, qty });
   aqSetLivestock(tank.id, _aqStockKind, list);
-  if (i >= 0) showToast(`${list[i].name}: now ${list[i].qty}`);
+  if (i >= 0) AQ_HOST.toast(`${list[i].name}: now ${list[i].qty}`);
 }
 
 function aqStockQty(kind, idx, delta) {
@@ -719,7 +768,7 @@ async function aqGuideAdd(i) {
   if (!sp || !tank) return;
   const input = document.getElementById('app-dialog-input');
   if (input) input.inputMode = 'numeric';
-  const val = await appPrompt(`How many ${sp[0]}?`, { title: `Add ${sp[0]}`, defaultValue: '1', confirmLabel: 'Add' });
+  const val = await AQ_HOST.prompt(`How many ${sp[0]}?`, { title: `Add ${sp[0]}`, defaultValue: '1', confirmLabel: 'Add' });
   if (input) input.inputMode = '';
   if (val === null) return;
   const qty = Math.max(1, parseInt(val, 10) || 1);
@@ -728,13 +777,13 @@ async function aqGuideAdd(i) {
   if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
   else list.push({ name: sp[0], qty });
   await aqSetLivestock(tank.id, 'fish', list);
-  showToast(`🐟 ${qty} ${sp[0]} added`);
+  AQ_HOST.toast(`🐟 ${qty} ${sp[0]} added`);
   aqRenderGuide();
 }
 
 function aqOpenWaterChangeSheet() {
   _aqOpenSheet('aquarium-wc', 'Log Water Change');
-  document.getElementById('aq-wc-date').value = lunaDateKey();
+  document.getElementById('aq-wc-date').value = AQ_HOST.todayKey();
   document.getElementById('aq-wc-percent').value = AQ_DEFAULT_WC_PERCENT;
   aqPreviewWaterChange();
 }
@@ -749,19 +798,19 @@ function aqPreviewWaterChange() {
 
 function aqSubmitWaterChange() {
   const percent = Number(document.getElementById('aq-wc-percent').value);
-  if (!percent || percent <= 0 || percent > 100) { showToast('Enter a % between 1 and 100'); return; }
+  if (!percent || percent <= 0 || percent > 100) { AQ_HOST.toast('Enter a % between 1 and 100'); return; }
   const litres = aqPreviewWaterChange();
   const at = aqTimestampFromInput(document.getElementById('aq-wc-date').value);
   const notes = document.getElementById('aq-wc-notes').value.trim();
-  closeBottomSheet();
+  AQ_HOST.closeSheet();
   aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
-    .then(() => showToast('Water change logged 💧'))
-    .catch(() => showToast('⚠️ Could not save'));
+    .then(() => AQ_HOST.toast('Water change logged 💧'))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
 function aqOpenParamsSheet() {
   _aqOpenSheet('aquarium-params', 'Log Test Results');
-  document.getElementById('aq-p-date').value = lunaDateKey();
+  document.getElementById('aq-p-date').value = AQ_HOST.todayKey();
   document.getElementById('aq-p-fields').innerHTML = AQ_PARAMS.map(p => `
     <label class="aq-p-field">
       <span>${p.label}${p.unit ? ' <em>' + p.unit + '</em>' : ''}</span>
@@ -778,18 +827,18 @@ function aqSubmitParams() {
     reading[p.id] = v === '' ? null : Number(v);
     if (v !== '') any = true;
   });
-  if (!any) { showToast('Enter at least one result'); return; }
-  closeBottomSheet();
+  if (!any) { AQ_HOST.toast('Enter at least one result'); return; }
+  AQ_HOST.closeSheet();
   aqAddParams(_aqOpenTankId, reading)
-    .then(() => showToast('Test results logged 🧪'))
-    .catch(() => showToast('⚠️ Could not save'));
+    .then(() => AQ_HOST.toast('Test results logged 🧪'))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
 function aqDeleteLog(kind, entryId) {
   const tankId = _aqOpenTankId;
   aqDeleteLogEntry(tankId, kind, entryId)
-    .then(restore => showToast('Entry deleted', { label: 'Undo', onClick: () => restore().then(() => showToast('Entry restored')) }))
-    .catch(() => showToast('⚠️ Delete failed'));
+    .then(restore => AQ_HOST.toast('Entry deleted', { label: 'Undo', onClick: () => restore().then(() => AQ_HOST.toast('Entry restored')) }))
+    .catch(() => AQ_HOST.toast('⚠️ Delete failed'));
 }
 
 // ── Maintenance tasks ────────────────────────────────────────────
@@ -798,7 +847,7 @@ function aqTickTask(taskId) {
   const task = tank && tank.tasks && tank.tasks[taskId];
   if (!task) return;
   const prev = { lastDone: task.lastDone || null, lastDoneBy: task.lastDoneBy || null };
-  aqCompleteTask(tank.id, taskId).then(() => showToast(`${task.label} done ✓`, {
+  aqCompleteTask(tank.id, taskId).then(() => AQ_HOST.toast(`${task.label} done ✓`, {
     label: 'Undo', onClick: () => aqSetTaskField(tank.id, taskId, prev),
   }));
 }
@@ -819,7 +868,7 @@ async function aqTaskMenuFrequency() {
   const tank = aqTankById(_aqOpenTankId);
   const task = tank && tank.tasks[_aqMenuTaskId];
   if (!task) return;
-  const val = await appPrompt('Every how many days? Enter 0 to turn off the schedule.', {
+  const val = await AQ_HOST.prompt('Every how many days? Enter 0 to turn off the schedule.', {
     title: `${task.label} frequency`, defaultValue: task.freqDays ? String(task.freqDays) : '', placeholder: 'e.g. 7',
   });
   if (val === null) return; // cancelled
@@ -832,7 +881,7 @@ async function aqTaskMenuRename() {
   const tank = aqTankById(_aqOpenTankId);
   const task = tank && tank.tasks[_aqMenuTaskId];
   if (!task) return;
-  const label = await appPrompt('Task name', { title: 'Rename task', defaultValue: task.label });
+  const label = await AQ_HOST.prompt('Task name', { title: 'Rename task', defaultValue: task.label });
   if (label) aqSetTaskField(tank.id, _aqMenuTaskId, { label });
 }
 
@@ -842,18 +891,20 @@ async function aqTaskMenuDelete() {
   const task = tank && tank.tasks[_aqMenuTaskId];
   if (!task) return;
   const id = _aqMenuTaskId;
-  aqDeleteTask(tank.id, id).then(() => showToast('Task deleted', {
+  aqDeleteTask(tank.id, id).then(() => AQ_HOST.toast('Task deleted', {
     label: 'Undo', onClick: () => aqUpdateTank(tank.id, { [`tasks.${id}`]: task }),
   }));
 }
 
 async function aqAddTaskPrompt() {
-  const label = await appPrompt('What needs doing?', { title: 'New maintenance task', placeholder: 'e.g. Clean heater' });
+  const label = await AQ_HOST.prompt('What needs doing?', { title: 'New maintenance task', placeholder: 'e.g. Clean heater' });
   if (label && _aqOpenTankId) aqAddTask(_aqOpenTankId, label);
 }
 
 // ── Tank options menu ────────────────────────────────────────────
 function aqOpenTankMenu() {
+  const btn = document.getElementById('aq-tank-menu-cycle');
+  if (btn) btn.textContent = aqIsCycling(aqTankById(_aqOpenTankId)) ? '🔄 Stop Cycle Tracker' : '🔄 Track Tank Cycle';
   document.getElementById('aq-tank-menu-overlay').classList.add('open');
   document.getElementById('aq-tank-menu').classList.add('open');
 }
@@ -861,6 +912,14 @@ function aqOpenTankMenu() {
 function aqCloseTankMenu() {
   document.getElementById('aq-tank-menu-overlay').classList.remove('open');
   document.getElementById('aq-tank-menu').classList.remove('open');
+}
+
+function aqTankMenuCycle() {
+  aqCloseTankMenu();
+  const tank = aqTankById(_aqOpenTankId);
+  if (!tank) return;
+  if (aqIsCycling(tank)) aqCycleStop(tank.id);
+  else aqCycleStart(tank.id).then(() => aqSetTab('overview'));
 }
 
 function aqTankMenuEdit() {
@@ -872,12 +931,12 @@ async function aqTankMenuDelete() {
   aqCloseTankMenu();
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) return;
-  const ok = await appConfirm(`Delete ${tank.name} and all of its logs?`, { title: 'Delete Tank', confirmLabel: 'Delete', danger: true });
+  const ok = await AQ_HOST.confirm(`Delete ${tank.name} and all of its logs?`, { title: 'Delete Tank', confirmLabel: 'Delete', danger: true });
   if (!ok) return;
   aqCloseTank();
   aqDeleteTank(tank.id)
-    .then(restore => showToast('Tank deleted', { label: 'Undo', onClick: () => restore().then(() => showToast('Tank restored')) }))
-    .catch(() => showToast('⚠️ Delete failed'));
+    .then(restore => AQ_HOST.toast('Tank deleted', { label: 'Undo', onClick: () => restore().then(() => AQ_HOST.toast('Tank restored')) }))
+    .catch(() => AQ_HOST.toast('⚠️ Delete failed'));
 }
 
 aqOnUpdate(() => {
@@ -897,6 +956,7 @@ Object.assign(window, {
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
-  aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete,
+  aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle,
+  aqSetChartPeriod, aqToggleLogAll, aqLineChart,
   aqDaysAgo, aqDueCount,
 });

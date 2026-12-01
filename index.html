@@ -588,6 +588,7 @@
 <!-- Aquarium tank options menu -->
 <div class="note-menu-overlay" id="aq-tank-menu-overlay" onclick="aqCloseTankMenu()"></div>
 <div class="note-menu" id="aq-tank-menu">
+  <button onclick="aqTankMenuCycle()" id="aq-tank-menu-cycle">🔄 Track Tank Cycle</button>
   <button onclick="aqTankMenuEdit()">✏️ Edit Tank</button>
   <button onclick="aqTankMenuDelete()" class="note-menu-danger">🗑️ Delete Tank</button>
 </div>
@@ -984,6 +985,10 @@
     <input type="number" inputmode="decimal" min="0" id="aq-f-height" placeholder="Height" oninput="aqPreviewVolume()">
   </div>
   <div class="aq-form-preview" id="aq-f-volume">Enter measurements to calculate volume</div>
+  <label class="aq-check-row" id="aq-f-cycle-row">
+    <input type="checkbox" id="aq-f-cycle">
+    <span>🔄 It's a new tank — track its cycle<small>Guides you from setup to safe-for-fish, step by step, from your test results.</small></span>
+  </label>
   <button class="btn-primary" id="aq-f-save" onclick="aqSubmitTankForm()">Save Tank</button>
 </template>
 
@@ -1130,10 +1135,12 @@
 <script src="js/homeSweetHome/homeSweetHome.js"></script>
 
 <!-- Aquarium module (config → state → reminders → page → widget) -->
+<script src="js/aquarium/aquariumHost.js"></script>
 <script src="js/aquarium/aquariumConfig.js"></script>
 <script src="js/aquarium/aquariumSpecies.js"></script>
 <script src="js/aquarium/aquariumState.js"></script>
 <script src="js/aquarium/aquariumReminders.js"></script>
+<script src="js/aquarium/aquariumCycle.js"></script>
 <script src="js/aquarium/aquariumPage.js"></script>
 <script src="js/aquarium/aquariumWidget.js"></script>
 

@@ -21,13 +21,13 @@ function aqOnUpdate(fn) { _aqListeners.add(fn); }
 function _aqNotify() { _aqListeners.forEach(fn => { try { fn(); } catch (e) { console.warn('aq render:', e); } }); }
 
 function aqTankById(id) { return AQ_STATE.tanks.find(t => t.id === id) || null; }
-function _aqRef(id) { return db.collection('aquariumTanks').doc(id); }
-function _aqNow() { return firebase.firestore.Timestamp.now(); }
+function _aqRef(id) { return AQ_HOST.db().collection('aquariumTanks').doc(id); }
+function _aqNow() { return AQ_HOST.now(); }
 
 /** Start the shared tank listener. Idempotent — called from initFirebase. */
 function aqListenTanks() {
-  if (typeof db === 'undefined' || !db || _aqTanksUnsub) return;
-  _aqTanksUnsub = db.collection('aquariumTanks').orderBy('createdAt', 'asc').onSnapshot(snap => {
+  if (!AQ_HOST.db() || _aqTanksUnsub) return;
+  _aqTanksUnsub = AQ_HOST.db().collection('aquariumTanks').orderBy('createdAt', 'asc').onSnapshot(snap => {
     AQ_STATE.tanks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     AQ_STATE.loaded = true;
     _aqNotify();
@@ -38,14 +38,14 @@ function aqListenTanks() {
 
 // ── Tanks ────────────────────────────────────────────────────────
 function aqCreateTank(data) {
-  return db.collection('aquariumTanks').add({
+  return AQ_HOST.db().collection('aquariumTanks').add({
     ...data,
     fish: [], plants: [], notes: '',
     tasks: aqDefaultTasksMap(),
     feeds: null,
     lastWaterChange: null,
     createdAt: _aqNow(),
-    createdBy: me || null,
+    createdBy: AQ_HOST.me(),
   });
 }
 
@@ -62,13 +62,13 @@ async function aqDeleteTank(id) {
     waterChanges: wcSnap.docs.map(d => ({ id: d.id, data: d.data() })),
     params: pSnap.docs.map(d => ({ id: d.id, data: d.data() })),
   };
-  const batch = db.batch();
+  const batch = AQ_HOST.db().batch();
   wcSnap.docs.forEach(d => batch.delete(d.ref));
   pSnap.docs.forEach(d => batch.delete(d.ref));
   batch.delete(ref);
   await batch.commit();
   return function restore() {
-    const b = db.batch();
+    const b = AQ_HOST.db().batch();
     b.set(ref, saved.tank);
     saved.waterChanges.forEach(e => b.set(ref.collection('waterChanges').doc(e.id), e.data));
     saved.params.forEach(e => b.set(ref.collection('params').doc(e.id), e.data));
@@ -89,7 +89,7 @@ function aqSetTaskField(tankId, taskId, fields) {
 }
 
 function aqCompleteTask(tankId, taskId, at) {
-  return aqSetTaskField(tankId, taskId, { lastDone: at || _aqNow(), lastDoneBy: me || null });
+  return aqSetTaskField(tankId, taskId, { lastDone: at || _aqNow(), lastDoneBy: AQ_HOST.me() });
 }
 
 function aqUncompleteTask(tankId, taskId) {
@@ -107,7 +107,7 @@ function aqAddTask(tankId, label) {
 }
 
 function aqDeleteTask(tankId, taskId) {
-  return aqUpdateTank(tankId, { [`tasks.${taskId}`]: firebase.firestore.FieldValue.delete() });
+  return aqUpdateTank(tankId, { [`tasks.${taskId}`]: AQ_HOST.deleteField() });
 }
 
 /** Sorted task list for a tank, each with its id. */
@@ -144,12 +144,12 @@ function aqFeedTarget(tank) { return tank && tank.feedPerDay === 2 ? 2 : 1; }
 
 function aqFeedsToday(tank) {
   const f = tank && tank.feeds;
-  return f && f.dateKey === lunaDateKey() ? f : { dateKey: lunaDateKey(), count: 0, lastAt: null, lastBy: null };
+  return f && f.dateKey === AQ_HOST.todayKey() ? f : { dateKey: AQ_HOST.todayKey(), count: 0, lastAt: null, lastBy: null };
 }
 
 function aqLogFeed(tankId) {
   const f = aqFeedsToday(aqTankById(tankId));
-  return aqUpdateTank(tankId, { feeds: { dateKey: f.dateKey, count: f.count + 1, lastAt: _aqNow(), lastBy: me || null } });
+  return aqUpdateTank(tankId, { feeds: { dateKey: f.dateKey, count: f.count + 1, lastAt: _aqNow(), lastBy: AQ_HOST.me() } });
 }
 
 function aqUndoFeed(tankId) {
@@ -159,18 +159,19 @@ function aqUndoFeed(tankId) {
 }
 
 // ── Logs (water changes + parameter readings) ────────────────────
+const AQ_LOG_LIMIT = 200;   // newest entries loaded per log (enough for ~6 months of charts)
 function aqListenLog(tankId, kind, onData) {
-  return _aqRef(tankId).collection(kind).orderBy('at', 'desc').limit(30)
+  return _aqRef(tankId).collection(kind).orderBy('at', 'desc').limit(AQ_LOG_LIMIT)
     .onSnapshot(snap => onData(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
                 e => console.warn('aqListenLog:', e));
 }
 
 async function aqAddWaterChange(tankId, { at, percent, litres, notes }) {
-  const ref = await _aqRef(tankId).collection('waterChanges').add({ at, percent, litres, notes: notes || '', by: me || null });
+  const ref = await _aqRef(tankId).collection('waterChanges').add({ at, percent, litres, notes: notes || '', by: AQ_HOST.me() });
   const tank = aqTankById(tankId);
   const last = tank && tank.lastWaterChange;
   if (!last || !last.at || last.at.toMillis() <= at.toMillis()) {
-    await aqUpdateTank(tankId, { lastWaterChange: { at, percent, litres, by: me || null } });
+    await aqUpdateTank(tankId, { lastWaterChange: { at, percent, litres, by: AQ_HOST.me() } });
   }
   _aqCompleteLinked(tankId, 'waterChange', at);
   return ref.id;
@@ -189,7 +190,7 @@ async function aqQuickWaterChange(tankId, percent) {
 }
 
 async function aqAddParams(tankId, reading) {
-  await _aqRef(tankId).collection('params').add({ ...reading, by: me || null });
+  await _aqRef(tankId).collection('params').add({ ...reading, by: AQ_HOST.me() });
   const tank = aqTankById(tankId);
   const last = tank && tank.lastParams;
   if (!last || !last.at || last.at.toMillis() <= reading.at.toMillis()) {
@@ -224,7 +225,7 @@ async function aqCompleteCleaning(tankId) {
   const due = aqDueCleaningTasks(aqTankById(tankId));
   const before = due.map(t => ({ id: t.id, lastDone: t.lastDone || null, lastDoneBy: t.lastDoneBy || null }));
   const update = {};
-  due.forEach(t => { update[`tasks.${t.id}.lastDone`] = _aqNow(); update[`tasks.${t.id}.lastDoneBy`] = me || null; });
+  due.forEach(t => { update[`tasks.${t.id}.lastDone`] = _aqNow(); update[`tasks.${t.id}.lastDoneBy`] = AQ_HOST.me(); });
   if (due.length) await aqUpdateTank(tankId, update);
   return {
     labels: due.map(t => t.label),
@@ -245,9 +246,14 @@ function aqLastTestAt(tank) {
   return Math.max(a, b) || null;
 }
 
+/** Days between water tests: more often while the tank is cycling. */
+function aqTestEveryDays(tank) {
+  return typeof aqIsCycling === 'function' && aqIsCycling(tank) ? AQ_CYCLE_TEST_EVERY_DAYS : AQ_TEST_EVERY_DAYS;
+}
+
 function aqTestDue(tank) {
   const last = aqLastTestAt(tank);
-  return !last || Date.now() - last >= AQ_TEST_EVERY_DAYS * 86400000;
+  return !last || Date.now() - last >= aqTestEveryDays(tank) * 86400000;
 }
 
 /**
@@ -257,6 +263,7 @@ function aqTestDue(tank) {
 function aqWaterHealth(tank) {
   const lp = tank && tank.lastParams;
   const hasRanges = tank && tank.ideal && Object.keys(tank.ideal).length;
+  if (typeof aqIsCycling === 'function' && aqIsCycling(tank)) return { state: 'unknown', label: `Cycling · day ${aqCycleDay(tank)}`, out: [] };
   if (!lp) return { state: 'unknown', label: 'No tests yet', out: [] };
   if (aqTestDue(tank)) return { state: 'unknown', label: 'Test due', out: [] };
   if (!hasRanges) return { state: 'unknown', label: 'Set ideal ranges', out: [] };
@@ -310,6 +317,7 @@ window.aqDueCleaningTasks = aqDueCleaningTasks;
 window.aqCompleteCleaning = aqCompleteCleaning;
 window.aqLastTestAt = aqLastTestAt;
 window.aqTestDue = aqTestDue;
+window.aqTestEveryDays = aqTestEveryDays;
 window.aqWaterHealth = aqWaterHealth;
 window.aqLogFeed = aqLogFeed;
 window.aqUndoFeed = aqUndoFeed;
