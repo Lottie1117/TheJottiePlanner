@@ -175,6 +175,7 @@ const AQ_FISH_ART = {
   'Black neon tetra': 'black-neon-tetra', 'Black skirt tetra': 'black-skirt-tetra', 'Bloodfin tetra': 'bloodfin-tetra',
   'Lemon tetra': 'lemon-tetra', 'Serpae tetra': 'serpae-tetra', 'Tiger barb': 'tiger-barb', 'Rosy barb': 'rosy-barb', 'Endler': 'endler', 'X-ray tetra': 'x-ray-tetra',
   'Clown loach': 'clown-loach', 'German blue ram': 'german-blue-ram', 'Kuhli loach': 'kuhli-loach',
+  'Angelfish': 'angelfish', 'Pea puffer': 'pea-puffer',
 
 };
 
