@@ -79,6 +79,9 @@ function _aqRenderGuideShell() {
       </label>` : ''}
       <div class="aq-chart-pills aq-guide-chips" id="aq-guide-chips"></div>
       <div id="aq-guide-list" class="aq-guide-list"></div>
+      <div class="aq-disclaimer">${_aqGuideKind === 'fish'
+        ? 'Care info is a general hobby guide. Fish vary, and so does advice — check with your fish shop or a vet for your own fish, especially if they seem unwell.'
+        : 'Care info is a general hobby guide. Plants adapt to your tank, and light, CO₂ and fertiliser all change how they grow.'}</div>
     </div>`;
   aqRenderGuide();
 }
@@ -176,6 +179,7 @@ function aqShowPlant(i, opts) {
         ${row('pH', `${info.ph[0]}–${info.ph[1]}${mark(info.ph, phIdeal)}`)}
       </div>
       <div class="aq-sp-tip">💡 ${aqEsc(info.tip)}</div>
+      <div class="aq-sp-note">A general guide — plants vary from tank to tank.</div>
       ${have ? `<div class="aq-sp-have">🌿 ${have} in ${aqEsc(tank.name)}</div>` : ''}
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>

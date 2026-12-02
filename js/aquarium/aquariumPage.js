@@ -302,7 +302,7 @@ function _aqAdviceHtml(tank) {
       ${stuck}
       ${a.repeat ? `<div class="aq-advice-why">That's more than it's safe to change in one go — do ${a.percent}% now, then test again tomorrow.</div>` : ''}
       ${a.percent ? `<button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${a.litres} L</button>` : ''}
-      <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. ${tapNote}</div>
+      <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. ${tapNote} A guide only — keep an eye on your fish and ask your fish shop if you're unsure.</div>
     </div>`;
 }
 
@@ -792,6 +792,7 @@ function aqShowSpecies(i, opts) {
       <div class="aq-sp-rows">${rows}</div>
       ${fits}
       ${have ? `<div class="aq-sp-have">🐟 ${have} in ${aqEsc(tank.name)}</div>` : ''}
+      <div class="aq-sp-note">A general guide — check your own fish's needs with your fish shop.</div>
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
         ${fromTank || !tank ? '' : `<button class="btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to ${aqEsc(tank.name)}</button>`}
