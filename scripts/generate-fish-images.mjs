@@ -7,7 +7,7 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
- *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
@@ -122,9 +122,31 @@ FISH.push(
   ['molly', 'Black molly (Poecilia sphenops)',
     'Livebearer with a sturdy body, solid velvety black all over with a soft blue-grey sheen, a medium dorsal fin, a rounded tail fin and a small upturned mouth.', { batch: 3 }],
   ['swordtail', 'Red swordtail, male (Xiphophorus hellerii)',
-    'Slim livebearer, bright red-orange body. The bottom edge of the tail fin grows into a long, straight, pointed "sword" extension edged in black, about half the body length.', { batch: 3 }],
+    'Slim livebearer with a bright red-orange body and a normal fan-shaped tail fin. The SWORD is PART OF THE TAIL FIN ITSELF: the lowest rays of the tail fin carry straight on backwards into one long, pointed extension (about half the body length), joined to the tail with no gap — red-orange inside, edged in black above and below, like a thin pointed blade continuing from the bottom corner of the tail. It is NOT a separate line or stick under the fish.', { batch: 4 }],
   ['glowlight-tetra', 'Glowlight tetra (Hemigrammus erythrozonus)',
     'Slim, translucent silvery-peach tetra with one glowing orange-red line running along the side from the snout, through the eye, to the tail base. A red spot at the front of the dorsal fin; fins clear with white tips.', { batch: 3 }],
+);
+
+// Batch 4: the swordtail redo + 9 more simple species. Run: --batch 4
+FISH.push(
+  ['black-neon-tetra', 'Black neon tetra (Hyphessobrycon herbertaxelrodi)',
+    'Small slim tetra: a thin bright pale-green/white iridescent line along the upper side, with a broad black band directly below it from the gill to the tail; olive-grey back, pale belly; the top half of the eye is red. Clear fins.', { batch: 4 }],
+  ['lemon-tetra', 'Lemon tetra (Hyphessobrycon pulchripinnis)',
+    'Deep-bodied, translucent pale lemon-yellow tetra. The front edge of the anal fin is bright yellow with a black edge; the dorsal fin has a yellow and black tip; the top half of the eye is red. Other fins clear.', { batch: 4 }],
+  ['bloodfin-tetra', 'Bloodfin tetra (Aphyocharax anisitsi)',
+    'Slim, silvery tetra with a faint blue-green sheen. ALL its fins (tail, dorsal, anal, pelvic) are bright blood-red, the red strongest near the body.', { batch: 4 }],
+  ['x-ray-tetra', 'X-ray tetra (Pristella maxillaris)',
+    'Small, see-through silvery-yellow tetra (you can faintly see the backbone). Dorsal and anal fins each have a bold yellow, black and white band; a small black spot behind the gill; a pinkish-red tail fin.', { batch: 4 }],
+  ['black-skirt-tetra', 'Black skirt tetra (Gymnocorymbus ternetzi)',
+    'Deep-bodied, flat-sided tetra, silvery-grey at the front fading to black at the back, with two vertical dark bars behind the gill. A large black "skirt" — the big flowing anal fin — and a black dorsal fin. Clear tail fin.', { batch: 4 }],
+  ['serpae-tetra', 'Serpae tetra (Hyphessobrycon eques)',
+    'Deep-bodied, bright red-orange tetra with a small black comma-shaped spot behind the gill; a black dorsal fin with a white tip; the anal fin red with a black edge.', { batch: 4 }],
+  ['tiger-barb', 'Tiger barb (Puntigrus tetrazona)',
+    'Deep, diamond-shaped golden-yellow barb with FOUR bold vertical black stripes: one through the eye, one behind the gill, one in the middle of the body, one at the tail base. Red snout and red edges on the fins; the dorsal fin black with a red edge.', { batch: 4 }],
+  ['rosy-barb', 'Rosy barb, male (Pethia conchonius)',
+    'Torpedo-shaped barb with a bright rosy pink-red body, silvery-gold back, a black spot near the tail base, and dark-tipped dorsal and pelvic fins.', { batch: 4 }],
+  ['endler', "Endler's livebearer, male (Poecilia wingei)",
+    'A tiny, slim livebearer like a small guppy: a patchwork of bright orange, neon green, black and blue patches on the body, a black "sword" edge on the lower part of the tail fin and an orange tail.', { batch: 4 }],
 );
 
 // ── Run ─────────────────────────────────────────────────────────────
