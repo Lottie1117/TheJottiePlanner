@@ -172,6 +172,8 @@ const AQ_FISH_ART = {
   'Cardinal tetra': 'cardinal-tetra', 'Ember tetra': 'ember-tetra', 'Harlequin rasbora': 'harlequin-rasbora',
   'Rummy nose tetra': 'rummy-nose-tetra', 'Cherry barb': 'cherry-barb', 'White cloud mountain minnow': 'white-cloud-minnow',
   'Platy': 'platy', 'Molly': 'molly', 'Glowlight tetra': 'glowlight-tetra', 'Swordtail': 'swordtail',
+  'Black neon tetra': 'black-neon-tetra', 'Black skirt tetra': 'black-skirt-tetra', 'Bloodfin tetra': 'bloodfin-tetra',
+  'Lemon tetra': 'lemon-tetra', 'Serpae tetra': 'serpae-tetra', 'Tiger barb': 'tiger-barb', 'Rosy barb': 'rosy-barb', 'Endler': 'endler',
 
 };
 
