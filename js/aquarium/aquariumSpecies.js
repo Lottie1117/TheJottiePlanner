@@ -180,7 +180,7 @@ const AQ_FISH_ART = {
 // Colour variants (same drawing, recoloured): [id, label]. The first is the default picture;
 // the others are images/fish/<file>--<id>.webp. Only list ones whose pictures exist.
 const AQ_FISH_VARIANTS = {
-  'Betta': [['red', 'Red']],
+  'Betta': [['red', 'Red'], ['blue', 'Blue'], ['black', 'Black'], ['white', 'White'], ['yellow', 'Yellow'], ['koi', 'Koi'], ['mustard', 'Mustard gas'], ['pink', 'Pastel pink']],
 };
 
 /** A species' colour variants ([[id, label], …]), or [] when it has just the one picture. */
