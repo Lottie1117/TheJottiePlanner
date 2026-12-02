@@ -172,18 +172,43 @@ const AQ_FISH_ART = {
   'Cardinal tetra': 'cardinal-tetra', 'Ember tetra': 'ember-tetra', 'Harlequin rasbora': 'harlequin-rasbora',
   'Rummy nose tetra': 'rummy-nose-tetra', 'Cherry barb': 'cherry-barb', 'White cloud mountain minnow': 'white-cloud-minnow',
   'Platy': 'platy', 'Molly': 'molly', 'Glowlight tetra': 'glowlight-tetra', 'Swordtail': 'swordtail',
+  'Black neon tetra': 'black-neon-tetra', 'Black skirt tetra': 'black-skirt-tetra', 'Bloodfin tetra': 'bloodfin-tetra',
+  'Lemon tetra': 'lemon-tetra', 'Serpae tetra': 'serpae-tetra', 'Tiger barb': 'tiger-barb', 'Rosy barb': 'rosy-barb', 'Endler': 'endler', 'X-ray tetra': 'x-ray-tetra',
 
 };
 
-/** Image path for a guide entry (or a fish name the user typed), or null. */
-function aqSpeciesArt(spOrName) {
+// Colour variants (same drawing, recoloured): [id, label]. The first is the default picture;
+// the others are images/fish/<file>--<id>.webp. Only list ones whose pictures exist.
+const AQ_FISH_VARIANTS = {
+  'Betta': [['red', 'Red']],
+};
+
+/** A species' colour variants ([[id, label], …]), or [] when it has just the one picture. */
+function aqSpeciesVariants(spOrName) {
+  const sp = typeof spOrName === 'string' ? aqMatchSpecies(spOrName) : spOrName;
+  const v = sp && AQ_FISH_VARIANTS[sp[0]];
+  return v && v.length > 1 ? v : [];
+}
+function aqVariantLabel(spOrName, variant) {
+  const v = aqSpeciesVariants(spOrName);
+  return (v.find(x => x[0] === variant) || v[0] || [])[1] || '';
+}
+
+/** Image path for a guide entry (or a fish name the user typed), in a colour variant if given; or null. */
+function aqSpeciesArt(spOrName, variant) {
   const sp = typeof spOrName === 'string' ? aqMatchSpecies(spOrName) : spOrName;
   const file = sp && AQ_FISH_ART[sp[0]];
-  return file ? `images/fish/${file}.webp` : null;
+  if (!file) return null;
+  const v = aqSpeciesVariants(sp);
+  return variant && v.some(x => x[0] === variant) && variant !== v[0][0]
+    ? `images/fish/${file}--${variant}.webp` : `images/fish/${file}.webp`;
 }
 
 window.AQ_SPECIES = AQ_SPECIES;
 window.aqSpeciesArt = aqSpeciesArt;
+window.aqSpeciesVariants = aqSpeciesVariants;
+window.aqVariantLabel = aqVariantLabel;
+window.AQ_FISH_VARIANTS = AQ_FISH_VARIANTS;
 window.AQ_SUGGEST_PARAMS = AQ_SUGGEST_PARAMS;
 window.aqMatchSpecies = aqMatchSpecies;
 window.aqSuggestRanges = aqSuggestRanges;

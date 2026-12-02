@@ -45,7 +45,8 @@ function aqRenderFishSheet() {
   if (!el || !f) return;
   const tank = aqTankById(_aqOpenTankId);
   const qty = Number(f.qty) || 1;
-  const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp);
+  const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp, f.variant);
+  const variants = sp ? aqSpeciesVariants(sp) : [];
   const names = f.names || [];
   const others = AQ_STATE.tanks.filter(t => t.id !== tank.id);
   const nameBlock = qty === 1 ? `
@@ -62,8 +63,15 @@ function aqRenderFishSheet() {
         </div>`).join('')}
       ${names.length < qty ? `<button class="aq-link-btn" onclick="aqFishAddName()">+ Name one</button>` : ''}`;
   el.innerHTML = `
+    ${variants.length ? `
+    <div class="aq-fs-variant">
+      <button class="aq-fs-arrow" onclick="aqFishVariant(-1)" aria-label="Previous colour">‹</button>
+      <div class="aq-fs-variant-pic"><img src="${art}" alt=""><div class="aq-fs-variant-name">${aqEsc(aqVariantLabel(sp, f.variant))}</div></div>
+      <button class="aq-fs-arrow" onclick="aqFishVariant(1)" aria-label="Next colour">›</button>
+    </div>
+    ${qty > 1 ? `<div class="aq-fs-split"><button class="aq-link-btn" onclick="aqFishSplit()">Not all the same colour? Split some off</button></div>` : ''}` : ''}
     <div class="aq-fs-head">
-      ${art ? `<img src="${art}" alt="">` : '<span class="aq-fish-tile-none">🐟</span>'}
+      ${variants.length ? '' : art ? `<img src="${art}" alt="">` : '<span class="aq-fish-tile-none">🐟</span>'}
       <div>
         <div class="aq-fs-title">${aqEsc(f.nick || f.name)}</div>
         <div class="aq-fs-sub">${f.nick ? aqEsc(f.name) + ' · ' : ''}${qty} in ${aqEsc(tank.name)}${f.since ? ` · since ${aqFmtDay(f.since)} ${f.since.toDate().getFullYear()}` : ''}</div>
@@ -76,6 +84,34 @@ function aqRenderFishSheet() {
       <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">👋 Say goodbye</button>
     </div>
     <div id="aq-fs-step"></div>`;
+}
+
+/** ‹ › on the sheet: pick the colour variant closest to your fish. */
+function aqFishVariant(dir) {
+  const f = _aqFishEntry(); if (!f) return;
+  const v = aqSpeciesVariants(f.name); if (!v.length) return;
+  const i = Math.max(0, v.findIndex(x => x[0] === f.variant));
+  const next = v[(i + dir + v.length) % v.length][0];
+  _aqSaveFish({ variant: next === v[0][0] ? null : next }).then(aqRenderFishSheet);
+}
+
+/** Split some of a group off into their own entry, so they can be a different colour. */
+async function aqFishSplit() {
+  const tank = aqTankById(_aqOpenTankId), f = _aqFishEntry(); if (!tank || !f) return;
+  const qty = Number(f.qty) || 1;
+  const val = await AQ_HOST.prompt(`How many of your ${qty} ${f.name} are a different colour?`, { title: 'Split off a colour', defaultValue: '1', confirmLabel: 'Split' });
+  const n = Math.min(qty - 1, Math.max(0, parseInt(val, 10) || 0));
+  if (!n) return;
+  const v = aqSpeciesVariants(f.name);
+  const i = Math.max(0, v.findIndex(x => x[0] === f.variant));
+  const other = v[(i + 1) % v.length][0];
+  const list = [...(tank.fish || [])];
+  list[_aqFishIdx] = { ...f, qty: qty - n };
+  list.splice(_aqFishIdx + 1, 0, { name: f.name, qty: n, since: f.since || AQ_HOST.now(), variant: other === v[0][0] ? null : other });
+  await aqSetLivestock(tank.id, 'fish', list);
+  _aqFishIdx = _aqFishIdx + 1;   // show the new group so its colour can be picked
+  aqRenderFishSheet();
+  AQ_HOST.toast(`Split off ${n} — pick their colour with ‹ ›`);
 }
 
 function aqFishSetNick(v) { _aqSaveFish({ nick: v.trim() || null }); }
@@ -188,14 +224,14 @@ async function aqFishMove() {
   const past = [...(tank.pastFish || []), ..._aqPastEntries(f, picked, leavingNames, 'moved', to.name)];
   // Join the other tank: add to the same species there (names come along), or a new entry
   const dest = [...(to.fish || [])];
-  const j = dest.findIndex(x => String(x.name).trim().toLowerCase() === String(f.name).trim().toLowerCase());
+  const j = dest.findIndex(x => String(x.name).trim().toLowerCase() === String(f.name).trim().toLowerCase() && (x.variant || null) === (f.variant || null));
   const movedNames = leavingNames.filter(n => n !== f.nick || (Number(f.qty) || 1) > 1);
   const soloNick = (Number(f.qty) || 1) === 1 && f.nick ? f.nick : null;
   if (j >= 0) {
     const d = dest[j];
     dest[j] = { ...d, qty: (Number(d.qty) || 1) + picked.total, names: [...(d.names || []), ...movedNames, ...(soloNick ? [soloNick] : [])] };
   } else {
-    dest.push({ name: f.name, qty: picked.total, since: AQ_HOST.now(),
+    dest.push({ name: f.name, qty: picked.total, since: AQ_HOST.now(), ...(f.variant ? { variant: f.variant } : {}),
       ...(picked.total === 1 && leavingNames[0] ? { nick: leavingNames[0] } : movedNames.length ? { names: movedNames } : {}) });
   }
   const prevFrom = { fish: tank.fish || [], pastFish: tank.pastFish || [] }, prevTo = { fish: to.fish || [] };
@@ -232,6 +268,6 @@ function aqFameCardHtml(tank) {
 }
 
 Object.assign(window, {
-  aqFishTitle, aqOpenFishSheet, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
+  aqFishTitle, aqOpenFishSheet, aqFishVariant, aqFishSplit, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
   aqFishGoodbyeStart, aqFishGoodbye, aqFishMoveStart, aqFishMove, aqToggleFame, aqFameCardHtml,
 });

@@ -11,6 +11,7 @@
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
+ *   node scripts/generate-fish-images.mjs --variants betta (colour variants of an existing picture)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
  * For a fish that keeps coming out wrong, put a real photo of it in
@@ -133,22 +134,42 @@ FISH.push(
   ['black-neon-tetra', 'Black neon tetra (Hyphessobrycon herbertaxelrodi)',
     'Small slim tetra: a thin bright pale-green/white iridescent line along the upper side, with a broad black band directly below it from the gill to the tail; olive-grey back, pale belly; the top half of the eye is red. Clear fins.', { batch: 4 }],
   ['lemon-tetra', 'Lemon tetra (Hyphessobrycon pulchripinnis)',
-    'Deep-bodied, translucent pale lemon-yellow tetra. The front edge of the anal fin is bright yellow with a black edge; the dorsal fin has a yellow and black tip; the top half of the eye is red. Other fins clear.', { batch: 4 }],
+    'Deep-bodied, diamond-shaped tetra with a translucent yellow-olive body and a soft golden shimmer, slightly greenish along the back. A bright RED ring around the top of the eye. The DORSAL fin is pointed and mostly black with a bright yellow front edge and tip. The long ANAL fin (along the belly towards the tail) has a bright LEMON-YELLOW front edge and a thick BLACK band along its outer edge. The forked tail fin is clear and see-through with a faint pale-blue tint. Small clear pelvic fins.', { batch: 4 }],
   ['bloodfin-tetra', 'Bloodfin tetra (Aphyocharax anisitsi)',
     'Slim, silvery tetra with a faint blue-green sheen. ALL its fins (tail, dorsal, anal, pelvic) are bright blood-red, the red strongest near the body.', { batch: 4 }],
-  ['x-ray-tetra', 'X-ray tetra (Pristella maxillaris)',
-    'Small, see-through silvery-yellow tetra (you can faintly see the backbone). Dorsal and anal fins each have a bold yellow, black and white band; a small black spot behind the gill; a pinkish-red tail fin.', { batch: 4 }],
+  ['x-ray-tetra', 'Pristella tetra (also called X-ray tetra, Pristella maxillaris)',
+    'Small, slim, glassy tetra: a translucent silvery body with a soft golden shimmer on the back and a little rainbow sparkle behind the gill. The DORSAL, ANAL and PELVIC fins all share the same bold pattern: yellow at the base, then a solid BLACK band, then clear WHITE tips. The forked TAIL fin is bright ORANGE-RED in the middle, fading to white at the tips. Pectoral fins clear.', { batch: 4 }],
   ['black-skirt-tetra', 'Black skirt tetra (Gymnocorymbus ternetzi)',
     'Deep-bodied, flat-sided tetra, silvery-grey at the front fading to black at the back, with two vertical dark bars behind the gill. A large black "skirt" — the big flowing anal fin — and a black dorsal fin. Clear tail fin.', { batch: 4 }],
   ['serpae-tetra', 'Serpae tetra (Hyphessobrycon eques)',
-    'Deep-bodied, bright red-orange tetra with a small black comma-shaped spot behind the gill; a black dorsal fin with a white tip; the anal fin red with a black edge.', { batch: 4 }],
+    'Deep-bodied, diamond-shaped tetra with a warm ORANGE-RED body (slightly pinkish-orange, not deep red). Just behind the gill there is ONE upright black SHOULDER SMUDGE shaped like a tall bean or comma, about the height of the eye, in the upper-middle of the body. The DORSAL fin is pointed, BLACK with a WHITE tip. The long ANAL fin is bright red with a BLACK outer edge and a white tip. The pelvic fins are red with white tips. The forked TAIL fin is red-orange at the base fading to pale, white-ish tips.', { batch: 4 }],
   ['tiger-barb', 'Tiger barb (Puntigrus tetrazona)',
-    'Deep, diamond-shaped golden-yellow barb with FOUR bold vertical black stripes: one through the eye, one behind the gill, one in the middle of the body, one at the tail base. Red snout and red edges on the fins; the dorsal fin black with a red edge.', { batch: 4 }],
+    'Deep, diamond-shaped golden-yellow barb with EXACTLY FOUR bold vertical black stripes — count them: 1) one through the EYE, 2) one just behind the gill cover, 3) one in the middle of the body under the dorsal fin, 4) one at the base of the tail. No other stripes. Red snout; the dorsal fin is black with a red edge; the pelvic fins and tail edges are red.', { batch: 4 }],
   ['rosy-barb', 'Rosy barb, male (Pethia conchonius)',
     'Torpedo-shaped barb with a bright rosy pink-red body, silvery-gold back, a black spot near the tail base, and dark-tipped dorsal and pelvic fins.', { batch: 4 }],
   ['endler', "Endler's livebearer, male (Poecilia wingei)",
     'A tiny, slim livebearer like a small guppy: a patchwork of bright orange, neon green, black and blue patches on the body, a black "sword" edge on the lower part of the tail fin and an orange tail.', { batch: 4 }],
 );
+
+// Colour variants: the same picture recoloured, so they line up when flipping between them.
+// Saved as images/fish/<base>--<variant>.png. Run: --variants betta
+const VARIANTS = {
+  betta: [
+    ['blue', 'BLUE with red fins: the body and the big flowing tail, dorsal and anal fins are a rich royal blue with lighter blue highlights on the scales; the HEAD/FACE is darker — a dusky grey-blue; the long pelvic fins hanging underneath are bright RED.'],
+    ['black', 'BLACK: a deep velvety black body and fins (black orchid / melano), with a faint dark-blue sheen on the scales and slightly lighter fin edges so the shape still reads.'],
+    ['white', 'WHITE / PLATINUM: a pearly white body and fins with a soft silvery-opal shimmer and faintly see-through fin edges.'],
+    ['yellow', 'YELLOW / PINEAPPLE: a soft lemon-yellow body and fins, with fine darker yellow-ochre edges on the scales (pineapple pattern) and pale yellow fin edges.'],
+    ['koi', 'KOI: a white body and fins with bold, irregular patches of orange-red and black (like a koi carp), the patches different sizes and scattered over body and fins.'],
+    ['mustard', 'MUSTARD GAS: the body is a deep blue-green (teal), and the big fins are bright mustard yellow-orange with a thin blue band where they join the body.'],
+    ['pink', 'PASTEL PINK: a soft pastel candy-pink body and fins, lighter towards the fin edges, with a gentle pearly shimmer.'],
+  ],
+};
+const VARIANT_OF = arg('variants', null);
+if (VARIANT_OF) {
+  FISH.length = 0;
+  (VARIANTS[VARIANT_OF] || []).forEach(([id, colours]) => FISH.push([`${VARIANT_OF}--${id}`, VARIANT_OF, colours, { base: VARIANT_OF }]));
+  if (!FISH.length) { console.error(`No variants for "${VARIANT_OF}". Options: ${Object.keys(VARIANTS).join(', ')}`); process.exit(1); }
+}
 
 // ── Run ─────────────────────────────────────────────────────────────
 const token = execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim();
@@ -167,7 +188,7 @@ if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map
 const made = [];   // images created in this run (zipped at the end)
 const PARALLEL = Math.max(1, Math.min(4, parseInt(arg('parallel', '3'), 10) || 3));   // drawn at the same time
 
-async function draw([file, species, look]) {
+async function draw([file, species, look, opts]) {
   const out = path.join(outDir, file + '.png');
   if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); return; }
   const log = m => console.log(`${file}: ${m}`);
@@ -179,7 +200,17 @@ async function draw([file, species, look]) {
     { inlineData: { mimeType: photoExt === 'jpg' ? 'image/jpeg' : `image/${photoExt}`, data: fs.readFileSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`)).toString('base64') } },
   ] : [];
   if (photo.length) log('using your photo');
-  const body = {
+  // Variant: recolour the existing picture of this fish (keeps the exact same drawing)
+  const basePath = opts && opts.base ? path.join(outDir, `${opts.base}.png`) : null;
+  if (basePath && !fs.existsSync(basePath)) { log(`✗ needs images/fish/${opts.base}.png first`); return; }
+  const body = basePath ? {
+    contents: [{ role: 'user', parts: [
+      { text: 'Here is an existing illustration of a fish:' },
+      { inlineData: { mimeType: 'image/png', data: fs.readFileSync(basePath).toString('base64') } },
+      { text: `Redraw EXACTLY this same illustration — the same pose, body shape, every fin shape and position, the same face, big eye, smile and cheek blush, the same outline, coloured-pencil texture and white background — changing ONLY the colours of the body and fins to this colour variety: ${look}\nKeep the eye, blush and outline as they are. Plain pure white background. Reply with the finished image only.` },
+    ] }],
+    generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 },
+  } : {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
       { text: `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },

@@ -27,6 +27,15 @@ const AQ_FISH_LIFE = {
   'Platy':               { zone: 'mid',    w: 10 },
   'Molly':               { zone: 'mid',    w: 12 },
   'Swordtail':           { zone: 'mid',    w: 15 },
+  'Black neon tetra':    { zone: 'mid',    w: 9 },
+  'Black skirt tetra':   { zone: 'mid',    w: 11 },
+  'Bloodfin tetra':      { zone: 'mid',    w: 9 },
+  'Lemon tetra':         { zone: 'mid',    w: 9 },
+  'X-ray tetra':         { zone: 'mid',    w: 9 },
+  'Serpae tetra':        { zone: 'mid',    w: 9 },
+  'Tiger barb':          { zone: 'mid',    w: 11 },
+  'Rosy barb':           { zone: 'mid',    w: 12 },
+  'Endler':              { zone: 'top',    w: 7 },
   'Black phantom tetra': { zone: 'mid',    w: 10 },
   'Guppy':               { zone: 'top',    w: 10 },
   'Zebra danio':         { zone: 'top',    w: 10 },
@@ -148,7 +157,7 @@ function aqSceneFish(tank) {
   const out = [];
   const scale = Math.sqrt(1.8 / _aqSceneAspect(tank));   // narrower tanks → each fish takes more of the width
   (tank.fish || []).forEach(f => {
-    const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp), life = sp && AQ_FISH_LIFE[sp[0]];
+    const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp, f.variant), life = sp && AQ_FISH_LIFE[sp[0]];
     if (!art || !life) return;
     const n = Math.min(AQ_SCENE_MAX_EACH, Math.max(1, Number(f.qty) || 1));
     // Named fish swim first, so a tap shows their name
@@ -194,7 +203,7 @@ function aqSceneHtml(tank, opts) {
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '') + f.art).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
       ${compact ? '' : '<button class="aq-scene-edit" onclick="event.stopPropagation(); aqOpenLookSheet()" aria-label="Change the tank\'s look"><span class="aq-pencil">✎</span></button>'}
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
