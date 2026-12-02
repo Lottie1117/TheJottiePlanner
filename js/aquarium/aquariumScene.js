@@ -31,6 +31,7 @@ const AQ_FISH_LIFE = {
   'Black skirt tetra':   { zone: 'mid',    w: 11 },
   'Bloodfin tetra':      { zone: 'mid',    w: 9 },
   'Lemon tetra':         { zone: 'mid',    w: 9 },
+  'X-ray tetra':         { zone: 'mid',    w: 9 },
   'Serpae tetra':        { zone: 'mid',    w: 9 },
   'Tiger barb':          { zone: 'mid',    w: 11 },
   'Rosy barb':           { zone: 'mid',    w: 12 },
