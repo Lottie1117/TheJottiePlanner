@@ -545,7 +545,7 @@
 </div>
 
 <!-- ── Aquarium ─────────────────────────────────────────────────────
-     Tank list → Tank detail (Overview · Maintenance · Water). See /js/aquarium/ -->
+     Tank list → Tank detail (Tank · Residents · Water · History, ⚙ Setup). See /js/aquarium/ -->
 <div id="aquarium-section" class="section">
   <div id="aq-list-view"></div>
   <div id="aq-tank-view" style="display:none">
@@ -553,13 +553,13 @@
       <button class="note-back-btn" onclick="aqCloseTank()" aria-label="Back to tanks">‹ Tanks</button>
       <div class="note-detail-title" id="aq-tank-title"></div>
       <div class="aq-title-volume" id="aq-tank-volume"></div>
-      <button class="note-menu-btn" onclick="aqOpenTankMenu()" aria-label="Tank options">⋮</button>
+      <button class="note-menu-btn aq-setup-btn" onclick="aqSetTab('setup')" aria-label="Tank setup">⚙</button>
     </div>
     <div class="aq-tabs">
-      <button class="aq-tab active" data-tab="overview" onclick="aqSetTab('overview')">Overview</button>
-      <button class="aq-tab" data-tab="care" onclick="aqSetTab('care')">Maintenance</button>
+      <button class="aq-tab active" data-tab="tank" onclick="aqSetTab('tank')">Tank</button>
+      <button class="aq-tab" data-tab="residents" onclick="aqSetTab('residents')">Residents</button>
       <button class="aq-tab" data-tab="water" onclick="aqSetTab('water')">Water</button>
-      <button class="aq-tab" data-tab="details" onclick="aqSetTab('details')">Details</button>
+      <button class="aq-tab" data-tab="history" onclick="aqSetTab('history')">History</button>
     </div>
     <div id="aq-tank-body"></div>
   </div>
@@ -1050,6 +1050,10 @@
   <div id="aq-fish-sheet"></div>
 </template>
 
+<template id="bs-tpl-aquarium-equip">
+  <div id="aq-equip-sheet"></div>
+</template>
+
 <template id="bs-tpl-aquarium-fame">
   <div id="aq-fame-sheet"></div>
 </template>
@@ -1203,6 +1207,7 @@
 <script src="js/aquarium/aquariumTap.js"></script>
 <script src="js/aquarium/aquariumScene.js"></script>
 <script src="js/aquarium/aquariumResidents.js"></script>
+<script src="js/aquarium/aquariumLayout.js"></script>
 <script src="js/aquarium/aquariumPage.js"></script>
 <script src="js/aquarium/aquariumWidget.js"></script>
 

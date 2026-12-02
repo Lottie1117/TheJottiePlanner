@@ -561,3 +561,130 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-sp-variants button span { font-size: 10px; font-weight: 700; }
 .aq-sp-variants button.active { border-color: var(--aq-blue); background: var(--aq-blue-light); }
 .aq-btn-danger { color: var(--danger, #c0392b); }
+
+/* ── Tank tab: health line, nudge, today's task buttons ───────────── */
+.aq-health-line { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 8px 12px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; font: inherit; font-size: 14px; color: var(--text); cursor: pointer; text-align: left; }
+.aq-health-line .aq-health svg { width: 24px; height: 24px; }
+.aq-health-line > span:nth-child(2) { flex: 1; }
+.aq-health-go { color: var(--muted); font-size: 18px; margin-left: auto; }
+.aq-nudge { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; cursor: pointer;
+  background: var(--aq-blue-light); color: var(--text); font-size: 14px; }
+.aq-nudge-icon { font-size: 20px; }
+.aq-nudge-text { flex: 1; }
+.aq-nudge-btn { background: var(--aq-blue); color: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.aq-acts-title { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 4px 2px 8px; }
+.aq-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.aq-act { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px 10px; min-height: 92px;
+  background: var(--card); border: 1.5px solid var(--border); border-radius: 16px; font: inherit; color: var(--text); cursor: pointer;
+  transition: transform .12s ease; }
+.aq-act:active { transform: scale(0.95); }
+.aq-act-icon { font-size: 26px; line-height: 1.1; }
+.aq-act-label { font-size: 13px; font-weight: 700; text-align: center; line-height: 1.2; }
+.aq-act-sub { font-size: 11px; color: var(--muted); text-align: center; min-height: 13px; }
+.aq-act.due { border-color: #F0A35E; }
+.aq-act.due .aq-act-sub { color: #C9691A; font-weight: 700; }
+.aq-act.done { background: #EEF8EE; border-color: #A5D6A7; }
+.aq-act.done .aq-act-sub { color: #2E7D32; font-weight: 700; }
+.aq-acts-hint { text-align: center; margin-top: 10px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-act.done { background: #1F3322; border-color: #3C6E40; } :root:not([data-theme="light"]) .aq-act.done .aq-act-sub { color: #8BD18F; } :root:not([data-theme="light"]) .aq-nudge { background: #1E3446; } }
+:root[data-theme="dark"] .aq-act.done { background: #1F3322; border-color: #3C6E40; }
+:root[data-theme="dark"] .aq-act.done .aq-act-sub { color: #8BD18F; }
+:root[data-theme="dark"] .aq-nudge { background: #1E3446; }
+
+/* ── History tab ─────────────────────────────────────────────────── */
+.aq-hist-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px 10px; padding: 0 2px; }
+.aq-hist-pills::-webkit-scrollbar { display: none; }
+.aq-hist-pills .aq-chart-pill { white-space: nowrap; flex-shrink: 0; }
+.aq-hist-day { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 4px; }
+.aq-hist-day:first-child { margin-top: 0; }
+.aq-hist-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.aq-hist-row:last-child, .aq-hist-row:has(+ .aq-hist-day) { border-bottom: none; }
+.aq-hist-icon { width: 30px; text-align: center; font-size: 20px; flex-shrink: 0; }
+.aq-hist-main { flex: 1; min-width: 0; }
+.aq-hist-title { font-size: 14px; font-weight: 600; }
+.aq-hist-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.aq-hist-p { white-space: nowrap; margin-right: 4px; }
+.aq-hist-p.aq-param-warn { color: #C9691A; font-weight: 700; }
+.aq-hist-p.aq-param-bad { color: #D32F2F; font-weight: 700; }
+
+/* ── Setup (⚙) ───────────────────────────────────────────────────── */
+.aq-setup-btn { font-size: 20px; }
+.aq-setup-hdr { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.aq-setup-title { font-size: 17px; font-weight: 800; }
+.aq-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.aq-setting:first-of-type { margin-top: 6px; }
+.aq-setting b { display: block; font-size: 14px; }
+.aq-setting-hint { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.aq-setting input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; flex-shrink: 0; border-radius: 999px;
+  background: var(--border); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+.aq-setting input[type="checkbox"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.aq-setting input[type="checkbox"]:checked { background: var(--aq-blue); }
+.aq-setting input[type="checkbox"]:checked::after { transform: translateX(18px); }
+.aq-setup-actions { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 24px; }
+.aq-equip-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.aq-equip-row:last-child { border-bottom: none; }
+.aq-equip-icon { font-size: 22px; width: 30px; text-align: center; flex-shrink: 0; }
+.aq-equip-main { flex: 1; min-width: 0; }
+.aq-equip-name { font-size: 14px; font-weight: 700; }
+.aq-equip-meta { font-size: 12px; color: var(--muted); }
+.aq-equip-notes { font-size: 12px; margin-top: 2px; }
+.aq-equip-types { display: flex; flex-wrap: wrap; gap: 6px; }
+#aq-equip-sheet textarea, #aq-equip-sheet input { width: 100%; box-sizing: border-box; }
+#aq-equip-sheet .btn-primary { margin-top: 14px; }
+#aq-equip-sheet .aq-btn-ghost { width: 100%; margin-top: 8px; }
+
+/* ── Living tank off: dashboard tile ─────────────────────────────── */
+.aq-noscene { height: 100%; min-height: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 12px; background: linear-gradient(180deg, var(--aq-blue-light), var(--card)); font-size: 12px; color: var(--muted); }
+.aq-noscene-icon { font-size: 34px; }
+
+/* ── Task animations in the living tank ──────────────────────────── */
+.aq-fx { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; border-radius: inherit; }
+/* Feed: flakes drift down, fish rise to meet them */
+.aq-fx-feed i { position: absolute; top: -4%; width: 6px; height: 4px; border-radius: 2px; background: #D9822B; opacity: 0;
+  animation: aq-fx-flake 2.3s ease-in var(--d) forwards; }
+.aq-fx-feed i:nth-child(3n) { background: #B5562E; width: 5px; }
+.aq-fx-feed i:nth-child(4n) { background: #E8B04A; height: 5px; }
+@keyframes aq-fx-flake { 0% { top: -4%; opacity: 0; transform: translateX(0) rotate(0); } 10% { opacity: 1; }
+  80% { opacity: 1; } 100% { top: var(--to); opacity: 0; transform: translateX(var(--sx)) rotate(140deg); } }
+.aq-scene.aq-feeding .aq-swimmer:not(.aq-swimmer-bottom):not(.aq-glass) { translate: 0 -14px; transition: translate 1s ease-out; }
+.aq-scene .aq-swimmer { transition: translate 1.2s ease-in-out; }
+/* Water change: the level dips, then refills */
+.aq-fx-air { position: absolute; left: 0; right: 0; top: 0; height: 0; background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.6));
+  border-bottom: 2px solid rgba(255,255,255,.95); animation: aq-fx-air 2.4s ease-in-out forwards; }
+@keyframes aq-fx-air { 0% { height: 0; } 40%, 55% { height: 28%; } 100% { height: 0; } }
+/* Test: a tube pops in, then a tick */
+.aq-fx-tube, .aq-fx-tick { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0); font-size: 42px; }
+.aq-fx-tube { animation: aq-fx-pop 1.3s ease-out forwards; }
+.aq-fx-tick { color: #2E7D32; font-weight: 900; font-size: 36px; background: rgba(255,255,255,.9); border-radius: 50%; width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center; animation: aq-fx-pop 1s ease-out 1.25s forwards; }
+@keyframes aq-fx-pop { 0% { transform: translate(-50%, -50%) scale(0) rotate(-15deg); opacity: 0; } 30% { transform: translate(-50%, -50%) scale(1.15) rotate(8deg); opacity: 1; }
+  45% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); } 80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 0; } }
+/* Dose: drops fall in one spot and ripple */
+.aq-fx-dose i { position: absolute; left: 30%; top: -6%; width: 9px; height: 12px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #4FC3F7; opacity: 0;
+  animation: aq-fx-drop .7s ease-in var(--d) forwards; }
+@keyframes aq-fx-drop { 0% { top: -6%; opacity: 1; } 100% { top: 22%; opacity: 0; } }
+.aq-fx-dose b { position: absolute; left: 30%; top: 22%; width: 10px; height: 4px; margin-left: -1px; border: 2px solid rgba(255,255,255,.9); border-radius: 50%;
+  opacity: 0; animation: aq-fx-ripple 1.3s ease-out .55s 2 forwards; }
+@keyframes aq-fx-ripple { 0% { transform: scale(0.5); opacity: .9; } 100% { transform: scale(7); opacity: 0; } }
+/* Clean glass: a wipe sweeps across, then a sparkle */
+.aq-fx-wipe { position: absolute; top: -20%; bottom: -20%; width: 35%; left: -40%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation: aq-fx-wipe 1.1s ease-in-out forwards; }
+@keyframes aq-fx-wipe { to { left: 110%; } }
+.aq-fx s { position: absolute; text-decoration: none; font-size: 18px; opacity: 0; animation: aq-fx-twinkle .9s ease-out var(--d) forwards; }
+@keyframes aq-fx-twinkle { 0% { opacity: 0; transform: scale(.3); } 40% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(.8); } }
+/* Gravel vac: sand puffs up off the bottom */
+.aq-fx-gravel i { position: absolute; bottom: 8%; width: 12px; height: 12px; border-radius: 50%; background: rgba(214, 180, 120, .85); opacity: 0;
+  animation: aq-fx-puff 1.4s ease-out var(--d) forwards; }
+@keyframes aq-fx-puff { 0% { opacity: .9; bottom: 8%; transform: scale(.4); } 100% { opacity: 0; bottom: calc(8% + var(--up)); transform: scale(2.2); } }
+/* Rinse filter: a stream of bubbles */
+.aq-fx-filter i { position: absolute; bottom: 10%; width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(255,255,255,.9);
+  background: rgba(255,255,255,.25); opacity: 0; animation: aq-fx-rise 1.6s ease-out var(--d) forwards; }
+@keyframes aq-fx-rise { 0% { opacity: 1; bottom: 10%; transform: translateX(0); } 90% { opacity: 1; } 100% { opacity: 0; bottom: 88%; transform: translateX(var(--sx)); } }
+/* Trim plants: leaves drift down */
+.aq-fx-plants s { top: -8%; animation: aq-fx-leaf 2.2s ease-in-out var(--d) forwards; font-size: 16px; }
+@keyframes aq-fx-leaf { 0% { opacity: 0; top: -8%; transform: translateX(0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; top: 70%; transform: translateX(var(--sx)) rotate(200deg); } }
+@media (prefers-reduced-motion: reduce) { .aq-fx { display: none; } }
+.aq-setup-actions .aq-btn-ghost { height: auto; min-height: 44px; padding: 10px 14px; width: 100%; }

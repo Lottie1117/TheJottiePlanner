@@ -186,7 +186,7 @@ function aqFishGoodbyeStart() {
         <button class="btn-primary" onclick="aqFishGoodbye('died')">🌈 Passed away</button>
         <button class="btn-primary aq-btn-alt" onclick="aqFishGoodbye('rehomed')">🏡 Rehomed</button>
       </div>
-      <div class="aq-hint">They'll be remembered in the 🌟 Hall of fame on the Details tab.</div>
+      <div class="aq-hint">They'll be remembered in the 🌟 Hall of fame on the Residents tab.</div>
     </div>`;
 }
 
