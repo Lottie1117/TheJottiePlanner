@@ -11,6 +11,7 @@
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
+ *   node scripts/generate-fish-images.mjs --variants betta (colour variants of an existing picture)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
  * For a fish that keeps coming out wrong, put a real photo of it in
@@ -150,6 +151,26 @@ FISH.push(
     'A tiny, slim livebearer like a small guppy: a patchwork of bright orange, neon green, black and blue patches on the body, a black "sword" edge on the lower part of the tail fin and an orange tail.', { batch: 4 }],
 );
 
+// Colour variants: the same picture recoloured, so they line up when flipping between them.
+// Saved as images/fish/<base>--<variant>.png. Run: --variants betta
+const VARIANTS = {
+  betta: [
+    ['blue', 'BLUE with red fins: the body and the big flowing tail, dorsal and anal fins are a rich royal blue with lighter blue highlights on the scales; the HEAD/FACE is darker — a dusky grey-blue; the long pelvic fins hanging underneath are bright RED.'],
+    ['black', 'BLACK: a deep velvety black body and fins (black orchid / melano), with a faint dark-blue sheen on the scales and slightly lighter fin edges so the shape still reads.'],
+    ['white', 'WHITE / PLATINUM: a pearly white body and fins with a soft silvery-opal shimmer and faintly see-through fin edges.'],
+    ['yellow', 'YELLOW / PINEAPPLE: a soft lemon-yellow body and fins, with fine darker yellow-ochre edges on the scales (pineapple pattern) and pale yellow fin edges.'],
+    ['koi', 'KOI: a white body and fins with bold, irregular patches of orange-red and black (like a koi carp), the patches different sizes and scattered over body and fins.'],
+    ['mustard', 'MUSTARD GAS: the body is a deep blue-green (teal), and the big fins are bright mustard yellow-orange with a thin blue band where they join the body.'],
+    ['pink', 'PASTEL PINK: a soft pastel candy-pink body and fins, lighter towards the fin edges, with a gentle pearly shimmer.'],
+  ],
+};
+const VARIANT_OF = arg('variants', null);
+if (VARIANT_OF) {
+  FISH.length = 0;
+  (VARIANTS[VARIANT_OF] || []).forEach(([id, colours]) => FISH.push([`${VARIANT_OF}--${id}`, VARIANT_OF, colours, { base: VARIANT_OF }]));
+  if (!FISH.length) { console.error(`No variants for "${VARIANT_OF}". Options: ${Object.keys(VARIANTS).join(', ')}`); process.exit(1); }
+}
+
 // ── Run ─────────────────────────────────────────────────────────────
 const token = execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim();
 const host = LOCATION === 'global' ? 'aiplatform.googleapis.com' : `${LOCATION}-aiplatform.googleapis.com`;
@@ -167,7 +188,7 @@ if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map
 const made = [];   // images created in this run (zipped at the end)
 const PARALLEL = Math.max(1, Math.min(4, parseInt(arg('parallel', '3'), 10) || 3));   // drawn at the same time
 
-async function draw([file, species, look]) {
+async function draw([file, species, look, opts]) {
   const out = path.join(outDir, file + '.png');
   if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); return; }
   const log = m => console.log(`${file}: ${m}`);
@@ -179,7 +200,17 @@ async function draw([file, species, look]) {
     { inlineData: { mimeType: photoExt === 'jpg' ? 'image/jpeg' : `image/${photoExt}`, data: fs.readFileSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`)).toString('base64') } },
   ] : [];
   if (photo.length) log('using your photo');
-  const body = {
+  // Variant: recolour the existing picture of this fish (keeps the exact same drawing)
+  const basePath = opts && opts.base ? path.join(outDir, `${opts.base}.png`) : null;
+  if (basePath && !fs.existsSync(basePath)) { log(`✗ needs images/fish/${opts.base}.png first`); return; }
+  const body = basePath ? {
+    contents: [{ role: 'user', parts: [
+      { text: 'Here is an existing illustration of a fish:' },
+      { inlineData: { mimeType: 'image/png', data: fs.readFileSync(basePath).toString('base64') } },
+      { text: `Redraw EXACTLY this same illustration — the same pose, body shape, every fin shape and position, the same face, big eye, smile and cheek blush, the same outline, coloured-pencil texture and white background — changing ONLY the colours of the body and fins to this colour variety: ${look}\nKeep the eye, blush and outline as they are. Plain pure white background. Reply with the finished image only.` },
+    ] }],
+    generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 },
+  } : {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
       { text: `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },

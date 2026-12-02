@@ -233,13 +233,14 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
     }
     if (kind === 'fish') {
       // Tiles: the fish's picture, its name, and the count in the corner. Tap → guide card.
-      const sp = aqMatchSpecies(s.name), art = sp && aqSpeciesArt(sp);
+      const sp = aqMatchSpecies(s.name), art = sp && aqSpeciesArt(sp, s.variant);
+      const vLabel = sp && aqSpeciesVariants(sp).length ? aqVariantLabel(sp, s.variant) : '';
       return `
       <div class="aq-fish-tile" onclick="aqOpenFishSheet(${i})" role="button" tabindex="0">
         <span class="aq-fish-tile-count">${qty}</span>
         <div class="aq-fish-tile-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🐟</span>'}</div>
         <div class="aq-fish-tile-name">${aqEsc(s.nick || s.name)}</div>
-        ${s.nick ? `<div class="aq-fish-tile-species">${aqEsc(s.name)}</div>` : ''}
+        ${s.nick || vLabel ? `<div class="aq-fish-tile-species">${aqEsc([vLabel, s.nick ? s.name : ''].filter(Boolean).join(' · '))}</div>` : ''}
       </div>`;
     }
     // Plants only show a count when there's more than one
@@ -733,7 +734,7 @@ function aqSubmitStockForm() {
   AQ_HOST.closeSheet();
   // Adding something that's already listed just adds to its count
   const list = [...(tank[_aqStockKind] || [])];
-  const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase());
+  const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase() && !s.variant);
   if (i >= 0) list[i] = { ...list[i], qty: (Number(list[i].qty) || 1) + qty };
   else list.push(_aqStockKind === 'fish' ? { name, qty, since: AQ_HOST.now() } : { name, qty });
   aqSetLivestock(tank.id, _aqStockKind, list);
@@ -860,7 +861,10 @@ function aqShowSpecies(i, opts) {
   }
   pop.innerHTML = `
     <div class="aq-sp-card" role="dialog" aria-modal="true" aria-label="${aqEsc(sp[0])}">
-      ${aqSpeciesArt(sp) ? `<img class="aq-sp-art" src="${aqSpeciesArt(sp)}" alt="${aqEsc(sp[0])} illustration">` : ''}
+      ${aqSpeciesArt(sp) ? `<img class="aq-sp-art" id="aq-sp-art" src="${aqSpeciesArt(sp)}" alt="${aqEsc(sp[0])} illustration">` : ''}
+      ${aqSpeciesVariants(sp).length ? `<div class="aq-sp-variants">${aqSpeciesVariants(sp).map(([id, label]) => `
+        <button onclick="document.getElementById('aq-sp-art').src='${aqSpeciesArt(sp, id)}'; this.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('active')); this.classList.add('active')" class="${id === aqSpeciesVariants(sp)[0][0] ? 'active' : ''}">
+          <img src="${aqSpeciesArt(sp, id)}" alt="" loading="lazy"><span>${aqEsc(label)}</span></button>`).join('')}</div>` : ''}
       <div class="aq-sp-head">
         <div class="aq-sp-name">${aqEsc(sp[0])}</div>
         ${_aqTempPill(sp[5])}
@@ -893,7 +897,7 @@ async function aqGuideAdd(i) {
   if (val === null) return;
   const qty = Math.max(1, parseInt(val, 10) || 1);
   const list = [...(tank.fish || [])];
-  const j = list.findIndex(f => aqMatchSpecies(f.name) === sp || String(f.name).trim().toLowerCase() === sp[0].toLowerCase());
+  const j = list.findIndex(f => !f.variant && (aqMatchSpecies(f.name) === sp || String(f.name).trim().toLowerCase() === sp[0].toLowerCase()));
   if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
   else list.push({ name: sp[0], qty, since: AQ_HOST.now() });
   await aqSetLivestock(tank.id, 'fish', list);
