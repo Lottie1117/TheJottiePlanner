@@ -51,6 +51,11 @@ const AQ_FISH_LIFE = {
   'German blue ram':     { zone: 'mid',    w: 10 },
   'Angelfish':           { zone: 'mid',    w: 12 },
   'Pea puffer':          { zone: 'mid',    w: 6 },
+  'Dwarf gourami':       { zone: 'mid',    w: 11 },
+  'Honey gourami':       { zone: 'mid',    w: 10 },
+  'Chili rasbora':       { zone: 'mid',    w: 6 },
+  'Otocinclus':          { zone: 'bottom', w: 8 },
+  'Nerite snail':        { zone: 'bottom', w: 7,  crawl: true },
 };
 const AQ_SCENE_MAX_EACH = 3;
 
