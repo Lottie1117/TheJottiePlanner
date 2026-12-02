@@ -26,6 +26,7 @@ const AQ_FISH_LIFE = {
   'White cloud mountain minnow': { zone: 'top', w: 8 },
   'Platy':               { zone: 'mid',    w: 10 },
   'Molly':               { zone: 'mid',    w: 12 },
+  'Swordtail':           { zone: 'mid',    w: 15 },
   'Black phantom tetra': { zone: 'mid',    w: 10 },
   'Guppy':               { zone: 'top',    w: 10 },
   'Zebra danio':         { zone: 'top',    w: 10 },
