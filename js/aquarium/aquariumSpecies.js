@@ -169,6 +169,10 @@ const AQ_FISH_ART = {
   'Corydoras': 'corydoras', 'Zebra danio': 'zebra-danio', 'Goldfish': 'goldfish', 'Bristlenose pleco': 'bristlenose-pleco',
   'Blue gourami': 'opaline-gourami', 'Cherry shrimp': 'cherry-shrimp', 'Celestial pearl danio': 'celestial-pearl-danio',
   'Amano shrimp': 'amano-shrimp',
+  'Cardinal tetra': 'cardinal-tetra', 'Ember tetra': 'ember-tetra', 'Harlequin rasbora': 'harlequin-rasbora',
+  'Rummy nose tetra': 'rummy-nose-tetra', 'Cherry barb': 'cherry-barb', 'White cloud mountain minnow': 'white-cloud-minnow',
+  'Platy': 'platy', 'Molly': 'molly', 'Glowlight tetra': 'glowlight-tetra',
+
 };
 
 /** Image path for a guide entry (or a fish name the user typed), or null. */

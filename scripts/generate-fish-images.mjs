@@ -7,7 +7,7 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
- *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
@@ -106,25 +106,47 @@ FISH.push(
 // Batch 3: simple species — side-on, no unusual features. Run: --batch 3
 FISH.push(
   ['cardinal-tetra', 'Cardinal tetra (Paracheirodon axelrodi)',
-    'Small slim tetra like a neon tetra, but the bright red covers the WHOLE lower half of the body from just behind the gill all the way to the tail; above it a vivid iridescent electric-blue stripe from the eye to the tail base. Silvery-white belly line. Clear fins.', { batch: 3 }],
+    'Small slim tetra. The BACK above the blue stripe is a dark olive-brown, slightly see-through — NO red above the blue. A vivid iridescent electric-blue stripe runs from the eye to the tail base. BELOW the blue stripe, bright red covers the whole lower half of the body from just behind the gill all the way to the tail. A thin silvery-white belly line at the very bottom. Clear fins.', { batch: 3 }],
   ['ember-tetra', 'Ember tetra (Hyphessobrycon amandae)',
-    'Tiny, slightly deep-bodied tetra, glowing translucent orange-red all over like an ember, a little brighter towards the back. Fins orange with clear edges; small adipose fin.', { batch: 3 }],
+    'Tiny, slightly deep-bodied tetra, glowing translucent orange-red all over like an ember, a little brighter towards the back. A tall, POINTED triangular dorsal fin (a sharp peak, not rounded). Fins orange with clear edges; small adipose fin; forked tail.', { batch: 3 }],
   ['harlequin-rasbora', 'Harlequin rasbora (Trigonostigma heteromorpha)',
-    'Deep-bodied, flat-sided little fish with a peachy copper-orange body and pink-orange fins. On the rear half of the body a bold black TRIANGLE patch (wide under the dorsal fin, narrowing to a point at the tail base). Reddish forked tail.', { batch: 3 }],
+    'Flat-sided, diamond-ish little fish with a shiny copper-orange body and a soft lavender-pink sheen on the front half of the flank. On the REAR half there is a bold black TRIANGLE: its wide, straight vertical front edge sits directly under the dorsal fin, reaching from near the back down to the belly line, and it narrows to a sharp point at the base of the tail — a thin orange strip stays visible above the black along the back. Tall pointed dorsal fin and deeply forked tail, both orange-red with see-through edges; orange-red anal and pelvic fins.', { batch: 3 }],
   ['rummy-nose-tetra', 'Rummy nose tetra (Hemigrammus rhodostomus)',
     'Slim, silvery tetra with a bright cherry-red head and nose. Its tail fin has bold HORIZONTAL stripes: three black bars with white between them. Other fins clear.', { batch: 3 }],
   ['cherry-barb', 'Cherry barb, male (Puntius titteya)',
     'Small torpedo-shaped barb, deep cherry-red all over, darker along the back, with a faint darker line along the side. Red fins. A tiny pair of barbels at the corners of the mouth.', { batch: 3 }],
   ['white-cloud-minnow', 'White cloud mountain minnow (Tanichthys albonubes)',
-    'Slim little fish with an olive-bronze back, a shiny gold-and-turquoise stripe along the side, and a pale belly. Bright red fins: the dorsal and tail fins red with white edges, a red patch at the tail base.', { batch: 3 }],
+    'Slim little fish. Stripes from top to bottom: an olive-green back; a thin dark line; a bright iridescent TURQUOISE-BLUE stripe from the eye to the tail base; directly under it a thin RED stripe; then the lower body and belly are GOLDEN YELLOW (the yellow is BELOW the blue, never above it). Fins: the dorsal fin is red with pale yellow-white tips; the tail fin has a red centre with a small black spot at its base and pale see-through outer lobes; anal and pelvic fins pale and see-through.', { batch: 3 }],
   ['platy', 'Red platy (Xiphophorus maculatus)',
     'Short, chunky livebearer with a rounded belly, solid bright red-orange all over, a small rounded dorsal fin and a round fan-shaped tail.', { batch: 3 }],
   ['molly', 'Black molly (Poecilia sphenops)',
-    'Livebearer with a sturdy body, solid velvety black all over with a soft blue-grey sheen, a medium dorsal fin, a rounded tail fin and a small upturned mouth.', { batch: 3 }],
+    'Livebearer with a sturdy body that narrows to a thick tail base, solid velvety black all over with a faint dark-blue sheen. The TAIL FIN is a big, broad, ROUNDED FAN (spade-shaped, wider at the end, with a smoothly rounded edge — NOT forked and NOT pointed). A medium rounded fan-shaped dorsal fin, small rounded pelvic and anal fins. A small pointed snout with a slightly upturned mouth.', { batch: 3 }],
   ['swordtail', 'Red swordtail, male (Xiphophorus hellerii)',
-    'Slim livebearer, bright red-orange body. The bottom edge of the tail fin grows into a long, straight, pointed "sword" extension edged in black, about half the body length.', { batch: 3 }],
+    'Slim livebearer with a bright red-orange body and a normal fan-shaped tail fin. The SWORD is PART OF THE TAIL FIN ITSELF: the lowest rays of the tail fin carry straight on backwards into one long, pointed extension (about half the body length), joined to the tail with no gap — red-orange inside, edged in black above and below, like a thin pointed blade continuing from the bottom corner of the tail. It is NOT a separate line or stick under the fish.', { batch: 4 }],
   ['glowlight-tetra', 'Glowlight tetra (Hemigrammus erythrozonus)',
     'Slim, translucent silvery-peach tetra with one glowing orange-red line running along the side from the snout, through the eye, to the tail base. A red spot at the front of the dorsal fin; fins clear with white tips.', { batch: 3 }],
+);
+
+// Batch 4: the swordtail redo + 9 more simple species. Run: --batch 4
+FISH.push(
+  ['black-neon-tetra', 'Black neon tetra (Hyphessobrycon herbertaxelrodi)',
+    'Small slim tetra: a thin bright pale-green/white iridescent line along the upper side, with a broad black band directly below it from the gill to the tail; olive-grey back, pale belly; the top half of the eye is red. Clear fins.', { batch: 4 }],
+  ['lemon-tetra', 'Lemon tetra (Hyphessobrycon pulchripinnis)',
+    'Deep-bodied, translucent pale lemon-yellow tetra. The front edge of the anal fin is bright yellow with a black edge; the dorsal fin has a yellow and black tip; the top half of the eye is red. Other fins clear.', { batch: 4 }],
+  ['bloodfin-tetra', 'Bloodfin tetra (Aphyocharax anisitsi)',
+    'Slim, silvery tetra with a faint blue-green sheen. ALL its fins (tail, dorsal, anal, pelvic) are bright blood-red, the red strongest near the body.', { batch: 4 }],
+  ['x-ray-tetra', 'X-ray tetra (Pristella maxillaris)',
+    'Small, see-through silvery-yellow tetra (you can faintly see the backbone). Dorsal and anal fins each have a bold yellow, black and white band; a small black spot behind the gill; a pinkish-red tail fin.', { batch: 4 }],
+  ['black-skirt-tetra', 'Black skirt tetra (Gymnocorymbus ternetzi)',
+    'Deep-bodied, flat-sided tetra, silvery-grey at the front fading to black at the back, with two vertical dark bars behind the gill. A large black "skirt" — the big flowing anal fin — and a black dorsal fin. Clear tail fin.', { batch: 4 }],
+  ['serpae-tetra', 'Serpae tetra (Hyphessobrycon eques)',
+    'Deep-bodied, bright red-orange tetra with a small black comma-shaped spot behind the gill; a black dorsal fin with a white tip; the anal fin red with a black edge.', { batch: 4 }],
+  ['tiger-barb', 'Tiger barb (Puntigrus tetrazona)',
+    'Deep, diamond-shaped golden-yellow barb with FOUR bold vertical black stripes: one through the eye, one behind the gill, one in the middle of the body, one at the tail base. Red snout and red edges on the fins; the dorsal fin black with a red edge.', { batch: 4 }],
+  ['rosy-barb', 'Rosy barb, male (Pethia conchonius)',
+    'Torpedo-shaped barb with a bright rosy pink-red body, silvery-gold back, a black spot near the tail base, and dark-tipped dorsal and pelvic fins.', { batch: 4 }],
+  ['endler', "Endler's livebearer, male (Poecilia wingei)",
+    'A tiny, slim livebearer like a small guppy: a patchwork of bright orange, neon green, black and blue patches on the body, a black "sword" edge on the lower part of the tail fin and an orange tail.', { batch: 4 }],
 );
 
 // ── Run ─────────────────────────────────────────────────────────────
