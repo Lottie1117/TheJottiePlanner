@@ -2,7 +2,7 @@
  * Aquarium — Page
  * ────────────────
  * Renders the Aquarium section: the tank list and a tank's detail view
- * (Overview · Maintenance · Water · Details tabs). All writes go through
+ * (Tank · Residents · Water · History tabs and ⚙ Setup — see aquariumLayout.js). All writes go through
  * aquariumState.js. Forms open in the shared bottom sheet using the
  * `bs-tpl-aquarium*` templates in index.html.
  *
@@ -10,12 +10,12 @@
  */
 
 let _aqOpenTankId = null;
-let _aqTab = 'overview';
+let _aqTab = 'tank';
 let _aqStockKind = null;       // 'fish' | 'plants' while the stock sheet is open
 let _aqMenuTaskId = null;
 let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
 let _aqLogUnsubs = [];
-const _aqLogs = { waterChanges: [], params: [], doses: [] };
+const _aqLogs = { waterChanges: [], params: [], doses: [], activity: [] };
 const AQ_LOG_PREVIEW = 5;                 // log rows shown before "Show all"
 const _aqLogsAll = { waterChanges: false, params: false, doses: false };
 
@@ -72,7 +72,7 @@ function aqOpenTank(id) {
   if (!aqTankById(id)) { _aqPendingOpenId = id; return; }
   _aqPendingOpenId = null;
   _aqOpenTankId = id;
-  _aqTab = 'overview';
+  _aqTab = 'tank';
   _aqStockEdit.fish = false; _aqStockEdit.plants = false;
   _aqStockRemoved.fish = []; _aqStockRemoved.plants = [];
   document.getElementById('aq-list-view').style.display = 'none';
@@ -98,15 +98,16 @@ function aqCloseTank() {
 
 function _aqListenLogs(id) {
   _aqLogUnsubs.forEach(u => u());
-  _aqLogs.waterChanges = []; _aqLogs.params = []; _aqLogs.doses = [];
+  Object.keys(_aqLogs).forEach(k => { _aqLogs[k] = []; });
   _aqLogsAll.waterChanges = false; _aqLogsAll.params = false; _aqLogsAll.doses = false;
-  _aqLogUnsubs = ['waterChanges', 'params', 'doses'].map(kind =>
-    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
+  _aqLogUnsubs = Object.keys(_aqLogs).map(kind =>
+    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || _aqTab === 'history' || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
 }
 
 function aqSetTab(tab) {
-  _aqTab = tab;
+  _aqTab = AQ_TAB_ALIASES[tab] || tab;
   aqRenderTank();
+  if (_aqTab === 'setup') window.scrollTo(0, 0);
 }
 
 // ── Tank list ────────────────────────────────────────────────────
@@ -155,51 +156,17 @@ function aqRenderTank() {
   body.querySelectorAll('textarea[id], input[id]').forEach(i => { kept[i.id] = i.value; });
 
   const oldScene = body.querySelector('.aq-scene');
-  body.innerHTML = _aqTab === 'care' ? _aqCareHtml(tank)
+  body.innerHTML = _aqTab === 'residents' ? _aqResidentsTabHtml(tank)
                  : _aqTab === 'water' ? _aqWaterHtml(tank)
-                 : _aqTab === 'details' ? _aqDetailsHtml(tank)
-                 : _aqOverviewHtml(tank);
+                 : _aqTab === 'history' ? _aqHistoryTabHtml(tank)
+                 : _aqTab === 'setup' ? _aqSetupHtml(tank)
+                 : _aqTankTabHtml(tank);
 
   // Keep the living tank's swimmers mid-swim when nothing in it changed
   const newScene = body.querySelector('.aq-scene');
   if (oldScene && newScene && oldScene.dataset.key === newScene.dataset.key) newScene.replaceWith(oldScene);
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
   if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
-}
-
-function _aqOverviewHtml(tank) {
-  const feeds = aqFeedsToday(tank);
-  const target = aqFeedTarget(tank);
-  const fedLine = feeds.count
-    ? `Fed ${feeds.count}/${target} today · last ${aqFmtTime(feeds.lastAt)}${feeds.lastBy ? ' by ' + aqEsc(feeds.lastBy) : ''}`
-    : `Not fed yet today (0/${target})`;
-  return `
-    ${aqSceneHtml(tank)}
-    ${aqCycleCardHtml(tank, _aqLogs.params)}
-    ${_aqAdviceHtml(tank)}
-    <div class="add-card">
-      <div class="aq-card-hdr">
-        <div class="add-card-title">🍤 Feeding</div>
-        <div class="aq-feed-sched" role="radiogroup" aria-label="Feeding schedule">
-          ${[[1, 'Once a day'], [2, 'Twice a day']].map(([n, l]) =>
-            `<button role="radio" aria-checked="${target === n}" class="${target === n ? 'active' : ''}" onclick="aqUpdateTank('${tank.id}', { feedPerDay: ${n} })">${l}</button>`).join('')}
-        </div>
-      </div>
-      <div class="aq-feed-line${feeds.count >= target ? ' fed' : ''}">${fedLine}</div>
-      <div class="row">
-        <button class="btn-primary" onclick="aqLogFeed('${tank.id}')">Log a feed</button>
-        ${feeds.count ? `<button class="aq-btn-ghost" onclick="aqUndoFeed('${tank.id}')">Undo</button>` : ''}
-      </div>
-    </div>
-
-    ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
-    ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
-
-    <div class="add-card">
-      <div class="add-card-title">📝 Notes</div>
-      <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
-        onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
-    </div>`;
 }
 
 // Fish / plant cards: a tidy list with count badges; ✎ switches to edit mode (− / +).
@@ -315,7 +282,7 @@ function _aqAdviceHtml(tank) {
   const stuck = a.reasons.filter(r => r.stuck).map(r => `
       <div class="aq-suggest-warn">⚠️ <b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> is above your ideal max (${_aqFmtNum(r.max)}), but your tap water is ${_aqFmtNum(r.tap)}${u(r)} — water changes alone can't bring it into range. More live plants, mixing in RO water, or a higher range (if your fish are happy) can help.</div>`).join('');
   const tapNote = a.tap ? `Allows for your tap water (${a.reasons.filter(r => r.tap != null).map(r => `${r.param.label} ${_aqFmtNum(r.tap)}${u(r)}`).join(', ')}).`
-                        : 'Assumes your fresh water has none of these — log a tap test on the Details tab to include it.';
+                        : 'Assumes your fresh water has none of these — log a tap test below to include it.';
   return `
     <div class="add-card aq-advice">
       <div class="aq-advice-title">💧 ${a.percent ? `Water change recommended: ${a.percent}%` : `${a.reasons.map(r => r.param.label).join(' & ')} above range`}</div>
@@ -329,52 +296,37 @@ function _aqAdviceHtml(tank) {
 
 function _aqWaterHtml(tank) {
   const vol = aqVolumeLitres(tank);
-  const wcRows = _aqLogSlice('waterChanges').map(e => `
-    <div class="aq-log-row">
-      <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.percent)}% · ${aqEsc(e.litres)} L
-        ${e.notes ? `<div class="aq-log-notes">${aqEsc(e.notes)}</div>` : ''}</div>
-      <button class="aq-log-edit" onclick="aqEditLog('waterChanges','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
-    </div>`).join('');
-
   const latest = _aqLogs.params[0];
   const tiles = latest ? AQ_PARAMS.map(p => `
     <div class="aq-param-tile">
       <div class="aq-param-val aq-param-${aqParamStatus(tank, p, latest[p.id]) || 'none'}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
       <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
     </div>`).join('') : '';
-  const pRows = _aqLogSlice('params').map(e => `
-    <div class="aq-log-row">
-      <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b>
-        <div class="aq-log-notes">${AQ_PARAMS.filter(p => e[p.id] != null && e[p.id] !== '')
-          .map(p => `${p.label} ${aqEsc(e[p.id])}`).join(' · ')}${e.notes ? ' — ' + aqEsc(e.notes) : ''}</div></div>
-      <button class="aq-log-edit" onclick="aqEditLog('params','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
-    </div>`).join('');
-
-  const doseRows = _aqLogSlice('doses').map(e => `
-    <div class="aq-log-row">
-      <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b> · ${aqEsc(e.name)} · ${aqEsc(aqFmtDose(e.amount, e.unit))} for ${aqEsc(e.litres)} L</div>
-      <button class="aq-log-edit" onclick="aqEditLog('doses','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
-    </div>`).join('');
-
   const last = tank.lastWaterChange;
   return `
+    ${aqCycleCardHtml(tank, _aqLogs.params)}
     ${_aqAdviceHtml(tank)}
     <div class="add-card">
-      <div class="add-card-title">💧 Water changes</div>
-      <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqEsc(last.litres)} L)` : 'No water changes logged yet'}</div>
-      <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
-      <div class="aq-log-list">${wcRows}</div>${_aqLogMore('waterChanges')}
-    </div>
-    ${aqDosingCardHtml(tank, _aqLogs.doses, doseRows, _aqLogMore('doses'))}
-
-    <div class="add-card">
-      <div class="add-card-title">🧪 Water parameters</div>
-      ${latest ? `<div class="aq-hint" style="margin-top:0">Latest test · ${aqFmtDay(latest.at)}</div><div class="aq-param-grid">${tiles}</div>`
+      <div class="aq-card-hdr">
+        <div class="add-card-title">🧪 Water parameters</div>
+        ${_aqLogs.params.length ? `<span class="aq-link" onclick="aqHistoryFilter('test')">All tests ›</span>` : ''}
+      </div>
+      ${latest ? `<div class="aq-hint" style="margin-top:0">Latest test · ${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div><div class="aq-param-grid">${tiles}</div>`
                : '<div class="aq-feed-line">No tests logged yet</div>'}
       <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
-      <div class="aq-log-list">${pRows}</div>${_aqLogMore('params')}
     </div>
-    ${_aqChartCardHtml(tank)}`;
+    ${_aqChartCardHtml(tank)}
+    ${_aqIdealSummaryHtml(tank)}
+    <div class="add-card">
+      <div class="aq-card-hdr">
+        <div class="add-card-title">💧 Water changes</div>
+        ${_aqLogs.waterChanges.length ? `<span class="aq-link" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
+      </div>
+      <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqEsc(last.litres)} L)` : 'No water changes logged yet'}</div>
+      <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
+    </div>
+    <div id="aq-dosing-card">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>
+    ${aqTapCardHtml(tank)}`;
 }
 
 // ── Water readings chart ─────────────────────────────────────────
@@ -419,7 +371,7 @@ function _aqChartCardHtml(tank) {
       </div>
       <div class="aq-chart-pills">${pills}</div>
       ${chart}
-      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${ideal[0]}–${ideal[1]}${param.unit ? ' ' + param.unit : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} on the <span class="aq-link" onclick="aqSetTab('details')">Details</span> tab to shade it here.`}</div>
+      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${ideal[0]}–${ideal[1]}${param.unit ? ' ' + param.unit : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} below to shade it here.`}</div>
     </div>`;
 }
 
@@ -558,22 +510,6 @@ function aqRenderIdealSheet() {
 }
 
 /** Details tab: tank size + ideal ranges (equipment will live here too). */
-function _aqDetailsHtml(tank) {
-  const vol = aqVolumeLitres(tank);
-  return `
-    <div class="add-card">
-      <div class="aq-card-hdr">
-        <div class="add-card-title">📐 Dimensions</div>
-        <span class="aq-link" onclick="aqOpenTankSheet('${tank.id}')">Edit</span>
-      </div>
-      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
-      ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
-    </div>
-    ${_aqIdealSummaryHtml(tank)}
-    ${aqTapCardHtml(tank)}
-    ${aqFameCardHtml(tank)}`;
-}
-
 /** "Suggested for your fish" — from the species guide (aquariumSpecies.js). */
 function _aqSuggestHtml(tank) {
   if (!(tank.fish || []).length) return '';
@@ -997,6 +933,7 @@ function aqSubmitWaterChange() {
   aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
     .then(() => {
       AQ_HOST.toast('Water change logged 💧');
+      aqPlayAnim('waterChange', _aqOpenTankId);
       const cond = aqConditioner(aqTankById(_aqOpenTankId));
       if (cond && litres > 0) setTimeout(() => aqOpenDoseSheet(cond.id, litres), 350);
     })
@@ -1046,6 +983,7 @@ function aqSubmitParams() {
   const tankId = _aqOpenTankId;
   aqAddParams(tankId, reading)
     .then(() => {
+      aqPlayAnim('test', tankId);
       const t = aqTankById(tankId);
       const a = t && aqWaterChangeAdvice({ ...t, lastParams: reading, lastWaterChange: null });
       if (a && a.percent) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} high — ${a.percent}% water change recommended`,
@@ -1069,9 +1007,13 @@ function aqTickTask(taskId) {
   const task = tank && tank.tasks && tank.tasks[taskId];
   if (!task) return;
   const prev = { lastDone: task.lastDone || null, lastDoneBy: task.lastDoneBy || null };
-  aqCompleteTask(tank.id, taskId).then(() => AQ_HOST.toast(`${task.label} done ✓`, {
-    label: 'Undo', onClick: () => aqSetTaskField(tank.id, taskId, prev),
-  }));
+  let ref = null;
+  aqCompleteTask(tank.id, taskId)
+    .then(() => aqLogActivity(tank.id, { kind: 'task', taskId, label: task.label, icon: task.icon || '✅' }).then(r => { ref = r; }).catch(() => {}))
+    .then(() => {
+      aqPlayAnim(AQ_ACTION_ANIM[taskId] || 'sparkle', tank.id);
+      AQ_HOST.toast(`${task.label} done ✓`, { label: 'Undo', onClick: () => { aqSetTaskField(tank.id, taskId, prev); if (ref) ref.delete(); } });
+    });
 }
 
 function aqOpenTaskMenu(taskId) {
@@ -1141,7 +1083,7 @@ function aqTankMenuCycle() {
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) return;
   if (aqIsCycling(tank)) aqCycleStop(tank.id);
-  else aqCycleStart(tank.id).then(() => aqSetTab('overview'));
+  else aqCycleStart(tank.id).then(() => aqSetTab('water'));
 }
 
 function aqTankMenuEdit() {

@@ -56,27 +56,18 @@ function aqUpdateTank(id, data) { return _aqRef(id).update(data); }
 /** Deletes a tank and its logs; resolves with a restore() for the undo toast. */
 async function aqDeleteTank(id) {
   const ref = _aqRef(id);
-  const [tankSnap, wcSnap, pSnap, dSnap] = await Promise.all([
-    ref.get(), ref.collection('waterChanges').get(), ref.collection('params').get(), ref.collection('doses').get(),
-  ]);
-  const saved = {
-    tank: tankSnap.data(),
-    waterChanges: wcSnap.docs.map(d => ({ id: d.id, data: d.data() })),
-    params: pSnap.docs.map(d => ({ id: d.id, data: d.data() })),
-    doses: dSnap.docs.map(d => ({ id: d.id, data: d.data() })),
-  };
+  const kinds = ['waterChanges', 'params', 'doses', 'activity'];
+  const [tankSnap, ...snaps] = await Promise.all([ref.get(), ...kinds.map(k => ref.collection(k).get())]);
+  const saved = { tank: tankSnap.data() };
+  kinds.forEach((k, i) => { saved[k] = snaps[i].docs.map(d => ({ id: d.id, data: d.data() })); });
   const batch = AQ_HOST.db().batch();
-  wcSnap.docs.forEach(d => batch.delete(d.ref));
-  pSnap.docs.forEach(d => batch.delete(d.ref));
-  dSnap.docs.forEach(d => batch.delete(d.ref));
+  snaps.forEach(sn => sn.docs.forEach(d => batch.delete(d.ref)));
   batch.delete(ref);
   await batch.commit();
   return function restore() {
     const b = AQ_HOST.db().batch();
     b.set(ref, saved.tank);
-    saved.waterChanges.forEach(e => b.set(ref.collection('waterChanges').doc(e.id), e.data));
-    saved.params.forEach(e => b.set(ref.collection('params').doc(e.id), e.data));
-    saved.doses.forEach(e => b.set(ref.collection('doses').doc(e.id), e.data));
+    kinds.forEach(k => saved[k].forEach(e => b.set(ref.collection(k).doc(e.id), e.data)));
     return b.commit();
   };
 }
@@ -161,6 +152,14 @@ function aqUndoFeed(tankId) {
   const f = aqFeedsToday(aqTankById(tankId));
   if (!f.count) return Promise.resolve();
   return aqUpdateTank(tankId, { feeds: { ...f, count: f.count - 1, lastAt: f.count > 1 ? f.lastAt : null, lastBy: f.count > 1 ? f.lastBy : null } });
+}
+
+/**
+ * Activity log — things done that have no log of their own (task ticks, feeds),
+ * for the History tab: aquariumTanks/{id}/activity/{doc} = { at, kind: 'task'|'feed', taskId?, label, icon, by }
+ */
+function aqLogActivity(tankId, entry) {
+  return _aqRef(tankId).collection('activity').add({ at: _aqNow(), by: AQ_HOST.me(), ...entry });
 }
 
 // ── Logs (water changes + parameter readings) ────────────────────
@@ -388,3 +387,4 @@ window.aqAddWaterChange = aqAddWaterChange;
 window.aqAddParams = aqAddParams;
 window.aqDeleteLogEntry = aqDeleteLogEntry;
 window.aqUpdateLogEntry = aqUpdateLogEntry;
+window.aqLogActivity = aqLogActivity;

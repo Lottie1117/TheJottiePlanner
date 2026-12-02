@@ -47,6 +47,13 @@ const AQ_HOST = {
   /** Local YYYY-MM-DD for today (feeding resets, date inputs). */
   todayKey: () => lunaDateKey(),
 
+  // ── Per-device settings ──────────────────────────────────────────
+  /** Small key/value store on this device (aquarium settings, "played today" marks). Never throws. */
+  local: {
+    get: k => { try { return localStorage.getItem('aq:' + k); } catch (e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem('aq:' + k, v); } catch (e) {} },
+  },
+
   // ── Navigation ───────────────────────────────────────────────────
   goTo: section => navTo(section),
   /** Tell the host which floating "+" button context we're in. */

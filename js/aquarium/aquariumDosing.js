@@ -245,6 +245,7 @@ function aqSubmitDose() {
   if (!p || !(litres > 0)) return;
   AQ_HOST.closeSheet();
   aqLogDose(tank.id, p, litres)
+    .then(ref => { aqPlayAnim('dose', tank.id); return ref; })
     .then(ref => AQ_HOST.toast(`🧴 ${p.name} dosed`, { label: 'Undo', onClick: () => ref.delete() }))
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
