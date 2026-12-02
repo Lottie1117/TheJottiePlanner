@@ -6,7 +6,7 @@
  *   temperament  'peaceful' | 'semi' (semi-aggressive) | 'aggressive'
  *   swims        'top' | 'mid' | 'bottom' | 'all'
  *   flags        n = nips fins · l = long fins (a target) · s = eats shrimp · k = eats snails
- *                L = labyrinth fish (bettas, gouramis) · i = shrimp · z = snail
+ *                L = labyrinth fish (bettas, gouramis) · i = shrimp · z = snail · p = eats or uproots plants
  *   note         when it matters (e.g. "one male per tank"), shown on the card and when there's more than one
  *
  * From this: warnings for a tank's fish (who may eat or bully whom, group sizes,
@@ -46,7 +46,7 @@ const AQ_FISH_INFO = {
   'Cherry barb':              [5, 54, 6, 'peaceful', 'mid', 0, ''],
   'Tiger barb':               [7, 100, 6, 'semi', 'mid', 0, 'n', 'Nips less in bigger groups (8 or more).'],
   'Gold barb':                [7, 100, 6, 'peaceful', 'mid', 0, ''],
-  'Rosy barb':                [14, 150, 6, 'semi', 'mid', 0, 'ns'],
+  'Rosy barb':                [14, 150, 6, 'semi', 'mid', 0, 'nsp'],
   'Odessa barb':              [6, 80, 6, 'peaceful', 'mid', 0, ''],
   'Denison barb':             [15, 250, 6, 'peaceful', 'mid', 0, 's'],
   // Livebearers
@@ -62,7 +62,7 @@ const AQ_FISH_INFO = {
   'Pearl gourami':            [12, 120, 1, 'peaceful', 'top', 0, 'Ls'],
   'Sparkling gourami':        [4, 30, 3, 'peaceful', 'mid', 0, 'L'],
   'Blue gourami':             [13, 120, 1, 'semi', 'top', 2, 'Ls', 'Males can be territorial.'],
-  'Kissing gourami':          [25, 250, 1, 'semi', 'mid', 3, 'Ls'],
+  'Kissing gourami':          [25, 250, 1, 'semi', 'mid', 3, 'Lsp'],
   'Paradise fish':            [9, 80, 1, 'aggressive', 'top', 2, 'Ls', 'Males fight — one male per tank. Happy in cooler water.'],
   // Catfish & loaches
   'Corydoras':                [7, 60, 6, 'peaceful', 'bottom', 0, ''],
@@ -86,12 +86,12 @@ const AQ_FISH_INFO = {
   'Bolivian ram':             [8, 80, 1, 'peaceful', 'bottom', 0, 's'],
   'Apistogramma':             [7, 60, 1, 'semi', 'bottom', 0, 's', 'Territorial when breeding.'],
   'Kribensis':                [10, 80, 1, 'semi', 'bottom', 0, 's', 'Very territorial when breeding.'],
-  'Convict cichlid':          [15, 150, 1, 'aggressive', 'mid', 4, 'sk'],
+  'Convict cichlid':          [15, 150, 1, 'aggressive', 'mid', 4, 'skp'],
   'Firemouth cichlid':        [15, 150, 1, 'semi', 'mid', 3, 's'],
-  'Oscar':                    [35, 400, 1, 'aggressive', 'mid', 12, 'sk', 'Eats any fish that fits in its mouth.'],
-  'African cichlid':          [12, 200, 6, 'aggressive', 'mid', 4, 'sk', 'Best kept with other African cichlids only.'],
+  'Oscar':                    [35, 400, 1, 'aggressive', 'mid', 12, 'skp', 'Eats any fish that fits in its mouth.'],
+  'African cichlid':          [12, 200, 6, 'aggressive', 'mid', 4, 'skp', 'Best kept with other African cichlids only.'],
   // Others
-  'Goldfish':                 [20, 150, 2, 'peaceful', 'all', 3, 's', 'Coldwater, messy and grows big — keep with other goldfish.'],
+  'Goldfish':                 [20, 150, 2, 'peaceful', 'all', 3, 'sp', 'Coldwater, messy and grows big — keep with other goldfish.'],
   'Hatchetfish':              [6, 80, 6, 'peaceful', 'top', 0, '', 'Jumps — needs a tight-fitting lid.'],
   'Pencilfish':               [4, 54, 6, 'peaceful', 'top', 0, ''],
   'Boesemani rainbowfish':    [10, 200, 6, 'peaceful', 'mid', 0, ''],
@@ -152,6 +152,46 @@ function aqPairIssues(a, b) {
   return out;
 }
 
+// ── Plants ───────────────────────────────────────────────────────
+// Tough-leaved plants that plant-eating fish usually leave alone
+const AQ_TOUGH_PLANTS = ['Java fern', 'Anubias nana', 'Anubias barteri', 'Bucephalandra'];
+
+/** The tank's temperature or pH: its ideal range, else the last reading, else null. */
+function _aqTankRange(tank, id) {
+  const r = aqIdeal(tank, id);
+  if (r) return { r, from: 'ideal' };
+  const v = tank && tank.lastParams && tank.lastParams[id];
+  return v != null && v !== '' && !isNaN(Number(v)) ? { r: [Number(v), Number(v)], from: 'reading' } : null;
+}
+
+/** Why a plant (AQ_PLANTS entry) might struggle in a tank: [{ key, level, text }]. */
+function aqPlantIssues(tank, plant) {
+  const out = [], [name, , info] = plant;
+  if (!tank || !info) return out;
+  [['temp', 'temp', '°C', 'Temperature'], ['ph', 'ph', '', 'pH']].forEach(([id, field, unit, label]) => {
+    const t = _aqTankRange(tank, id), want = info[field];
+    if (!t || !want) return;
+    if (t.r[1] < want[0] || t.r[0] > want[1]) {
+      const tankTxt = t.r[0] === t.r[1] ? `${t.r[0]}${unit}` : `${t.r[0]}–${t.r[1]}${unit}`;
+      out.push({ key: `pl:${id}:${name}`, level: 'warn', text: `${name} prefers ${label === 'pH' ? 'pH ' : ''}${want[0]}–${want[1]}${unit} — this tank ${t.from === 'ideal' ? 'is set to' : 'last read'} ${label === 'pH' ? 'pH ' : ''}${tankTxt}` });
+    }
+  });
+  if (!AQ_TOUGH_PLANTS.includes(name)) {
+    _aqStock(tank).filter(f => _aqHas(f.info, 'p')).forEach(f =>
+      out.push({ key: `pl:eat:${name}:${f.sp[0]}`, level: 'warn', text: `${f.sp[0]} may eat or uproot ${name}${info.where === 'attach' ? '' : ' — tough plants like anubias and java fern fare better'}` }));
+  }
+  if (info.co2 === 'needed' && !(tank.equipment || []).some(e => e.type === 'co2')) {
+    out.push({ key: `pl:co2:${name}`, level: 'info', text: `${name} usually needs CO₂ — there's no CO₂ in this tank's equipment` });
+  }
+  return out;
+}
+
+/** The tank's plants matched to the guide: [AQ_PLANTS entry]. */
+function _aqTankPlants(tank) {
+  const seen = new Set();
+  return ((tank && tank.plants) || []).map(p => aqMatchPlant(p.name)).filter(p => p && !seen.has(p[0]) && seen.add(p[0]));
+}
+
 /**
  * Everything worth flagging about a tank's fish:
  *   [{ level: 'bad'|'warn'|'info', text, species: [names] }]
@@ -171,6 +211,15 @@ function aqCompatIssues(tank) {
     if (vol && vol < info.tank) out.push({ key: 't:' + sp[0], level: vol < info.tank * 0.6 ? 'bad' : 'warn', text: `${sp[0]}: needs at least ${info.tank} L — this tank is ${Math.round(vol)} L`, species: [sp[0]] });
     if (qty > 1 && /one male|only one/i.test(info.note)) out.push({ key: 'n:' + sp[0], level: 'info', text: `${sp[0]}: ${info.note.split(' — ')[0]}`, species: [sp[0]] });
   });
+  // Plants: one "may eat or uproot" line per fish, naming the plants
+  const eaten = {};
+  _aqTankPlants(tank).forEach(pl => aqPlantIssues(tank, pl).forEach(x => {
+    const m = x.key.match(/^pl:eat:(.*):(.*)$/);
+    if (m) (eaten[m[2]] = eaten[m[2]] || []).push(m[1]); else out.push(x);
+  }));
+  const list = n => n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0];
+  Object.entries(eaten).forEach(([fish, plants]) => out.push({ key: `pl:eat:${fish}`, level: 'warn',
+    text: `${fish} may eat or uproot your ${list(plants)} — tough plants like anubias and java fern fare better` }));
   const rank = { bad: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
@@ -225,7 +274,7 @@ function aqStockingCardHtml(tank) {
       <div class="add-card-title">⚖️ Stocking & compatibility</div>
       ${st && !meterHidden ? `<div class="aq-flag-row">${meter(st)}${hideBtn('stocking')}</div>` : ''}
       ${shown.length ? shown.map(x => `<div class="aq-flag-row aq-compat aq-compat-${x.level}"><span>${icon[x.level]} ${aqEsc(x.text)}</span>${hideBtn(x.key)}</div>`).join('')
-        : `<div class="aq-compat aq-compat-ok">✓ ${tucked.length ? 'Nothing else flagged' : 'No problems spotted between your fish'}</div>`}
+        : `<div class="aq-compat aq-compat-ok">✓ ${tucked.length ? 'Nothing else flagged' : 'No problems spotted with your fish or plants'}</div>`}
       ${nHidden ? `
       <button class="aq-link-btn aq-flag-toggle" onclick="aqToggleHiddenFlags()">${_aqShowHidden ? 'Hide' : 'Show'} ${nHidden} hidden ${_aqShowHidden ? '▴' : '▾'}</button>
       ${_aqShowHidden ? `<div class="aq-flag-hidden">
@@ -253,5 +302,5 @@ function aqUnhideFlag(key) {
 function aqToggleHiddenFlags() { _aqShowHidden = !_aqShowHidden; aqRenderTank(); }
 
 Object.assign(window, {
-  AQ_FISH_INFO, AQ_TEMPER, AQ_SWIMS, aqFishInfo, aqPairIssues, aqCompatIssues, aqStocking, aqIssuesIfAdded, aqStockingCardHtml, aqHideFlag, aqUnhideFlag, aqToggleHiddenFlags,
+  AQ_FISH_INFO, AQ_TEMPER, AQ_SWIMS, aqFishInfo, aqPairIssues, aqCompatIssues, aqStocking, aqIssuesIfAdded, aqStockingCardHtml, aqPlantIssues, aqHideFlag, aqUnhideFlag, aqToggleHiddenFlags,
 });

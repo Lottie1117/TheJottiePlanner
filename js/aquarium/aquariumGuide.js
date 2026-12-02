@@ -137,8 +137,10 @@ function _aqRenderPlantList(el, chips, tank, q) {
   const list = AQ_PLANTS.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(([name, aka, i]) =>
     (!q || [name, ...aka].some(n => n.toLowerCase().includes(q))) &&
     (!f.has('easy') || i.level === 'easy') && (!f.has('low') || i.light === 'low') &&
-    (!f.has('noco2') || i.co2 === 'no') && (!f.has('floating') || i.where === 'floating'));
-  chips.innerHTML = AQ_PLANT_FILTERS.map(([id, l]) => `<button type="button" class="aq-chart-pill${f.has(id) ? ' active' : ''}" onclick="aqTogglePlantFilter('${id}')">${l}</button>`).join('');
+    (!f.has('noco2') || i.co2 === 'no') && (!f.has('floating') || i.where === 'floating') &&
+    (!f.has('suits') || !tank || !aqPlantIssues(tank, [name, aka, i]).length));
+  chips.innerHTML = (tank ? `<button type="button" class="aq-chart-pill${f.has('suits') ? ' active' : ''}" onclick="aqTogglePlantFilter('suits')" title="Temperature, pH, CO₂ and fish all suit ${aqEsc(tank.name)}">Suits ${aqEsc(tank.name)}${f.has('suits') ? ' · ' + list.length : ''}</button>` : '')
+    + AQ_PLANT_FILTERS.map(([id, l]) => `<button type="button" class="aq-chart-pill${f.has(id) ? ' active' : ''}" onclick="aqTogglePlantFilter('${id}')">${l}</button>`).join('');
   el.innerHTML = list.length ? list.map(p => `
       <div class="aq-guide-row" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
         <div class="aq-guide-art aq-plant-art">🌿</div>
@@ -185,6 +187,7 @@ function aqShowPlant(i, opts) {
         ${row('pH', `${info.ph[0]}–${info.ph[1]}${mark(info.ph, phIdeal)}`)}
       </div>
       <div class="aq-sp-tip">💡 ${aqEsc(info.tip)}</div>
+      ${(() => { const c = tank ? aqPlantIssues(tank, p) : []; return c.length ? `<div class="aq-sp-clash"><div class="aq-sp-clash-t">In ${aqEsc(tank.name)}</div>${c.map(x => `<div>⚠️ ${aqEsc(x.text)}</div>`).join('')}</div>` : ''; })()}
       <div class="aq-sp-note">A general guide — plants vary from tank to tank.</div>
       ${have ? `<div class="aq-sp-have">🌿 ${have} in ${aqEsc(tank.name)}</div>` : ''}
       <div class="aq-sp-actions">
