@@ -7,16 +7,22 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
- *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
  *   node scripts/generate-fish-images.mjs --variants betta (colour variants of an existing picture)
+ *   node scripts/generate-fish-images.mjs --no-wiki       (don't fetch Wikipedia reference photos)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
  * For a fish that keeps coming out wrong, put a real photo of it in
  * scripts/fish-refs/<file>.jpg (e.g. corydoras.jpg). It's used for body shape
  * and markings only, and that folder is never committed.
+ *
+ * Without your own photo, the script fetches the species' main photo from
+ * Wikipedia / Wikimedia Commons (free-licence images) into scripts/fish-refs/wiki/
+ * and uses that as the anatomy reference. Check them there; delete a bad one
+ * and save your own instead. Turn this off with --no-wiki.
  *
  * Images are saved to images/fish/<file>.png. Review them, redo any that look
  * wrong with --only <file> --force, then zip and download:
@@ -35,6 +41,7 @@ const MODEL = arg('model', 'gemini-2.5-flash-image');
 const ONLY = arg('only', null);
 const BATCH = arg('batch', null);   // --batch 2 = only that batch
 const FORCE = process.argv.includes('--force');
+const WIKI = !process.argv.includes('--no-wiki');
 
 // ── The house style ─────────────────────────────────────────────────
 const STYLE = `
@@ -209,18 +216,64 @@ if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map
 const made = [];   // images created in this run (zipped at the end)
 const PARALLEL = Math.max(1, Math.min(4, parseInt(arg('parallel', '3'), 10) || 3));   // drawn at the same time
 
+// ── Reference photos from Wikipedia / Wikimedia Commons ────────────
+// The species' main photo on Wikipedia (by scientific name, then common name),
+// saved to scripts/fish-refs/wiki/<file>.jpg so it's fetched once and can be checked.
+const WIKI_DIR = path.join(ROOT, 'scripts/fish-refs/wiki');
+const WIKI_UA = 'FishIllustrationScript/1.0 (aquarium app illustration references)';
+
+function speciesNames(species) {
+  const inParens = (species.match(/\(([^)]*)\)\s*$/) || [])[1] || '';
+  const sci = (inParens.match(/[A-Z][a-z]+ [a-z]{3,}/g) || []).pop() || null;   // e.g. "Puntigrus tetrazona"
+  const common = species.replace(/\s*\(.*$/, '').replace(/,.*$/, '').replace(/\s*\/.*$/, '').trim();
+  return [sci, common].filter(Boolean);
+}
+
+async function wikiPhoto(file, species, log) {
+  for (const ext of ['jpg', 'png']) {
+    const cached = path.join(WIKI_DIR, `${file}.${ext}`);
+    if (fs.existsSync(cached)) { log('using Wikipedia photo (saved)'); return cached; }
+  }
+  for (const title of speciesNames(species)) {
+    try {
+      const api = 'https://en.wikipedia.org/w/api.php?' + new URLSearchParams({
+        action: 'query', format: 'json', redirects: '1', prop: 'pageimages', piprop: 'thumbnail|name', pithumbsize: '1024', titles: title,
+      });
+      const res = await fetch(api, { headers: { 'User-Agent': WIKI_UA } });
+      if (!res.ok) continue;
+      const page = Object.values((await res.json()).query?.pages || {})[0];
+      const src = page?.thumbnail?.source;
+      if (!src || !/\.(jpe?g|png)$/i.test(src) || /map|range|distribution/i.test(page.pageimage || '')) continue;
+      const img = await fetch(src, { headers: { 'User-Agent': WIKI_UA } });
+      if (!img.ok) continue;
+      fs.mkdirSync(WIKI_DIR, { recursive: true });
+      const out = path.join(WIKI_DIR, `${file}.${/\.png$/i.test(src) ? 'png' : 'jpg'}`);
+      fs.writeFileSync(out, Buffer.from(await img.arrayBuffer()));
+      log(`using Wikipedia photo: ${page.title} (${page.pageimage})`);
+      return out;
+    } catch (e) { /* offline or blocked — carry on without */ }
+  }
+  log('no Wikipedia photo found — description only');
+  return null;
+}
+
 async function draw([file, species, look, opts]) {
   const out = path.join(outDir, file + '.png');
   if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); return; }
   const log = m => console.log(`${file}: ${m}`);
   log('🎨 drawing…');
-  // Optional real photo for anatomy: scripts/fish-refs/<file>.jpg|jpeg|png|webp (kept out of git)
+  // Real photo for anatomy: yours in scripts/fish-refs/<file>.jpg|jpeg|png|webp, else one from Wikipedia (kept out of git)
   const photoExt = ['jpg', 'jpeg', 'png', 'webp'].find(e => fs.existsSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${e}`)));
-  const photo = photoExt ? [
-    { text: 'ANATOMY REFERENCE PHOTO of the real species — copy its exact body shape and proportions, head shape, eye position, mouth and barbel position, fin shapes and markings from this photo. Do NOT copy the photo\'s realism, lighting or background: draw it in the style of the style reference above.' },
-    { inlineData: { mimeType: photoExt === 'jpg' ? 'image/jpeg' : `image/${photoExt}`, data: fs.readFileSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`)).toString('base64') } },
+  let photoPath = photoExt ? path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`) : null;
+  if (photoPath) log('using your photo');
+  else if (WIKI && !(opts && opts.base) && !file.endsWith('-glass')) {
+    photoPath = await wikiPhoto(file, species, log);
+  }
+  const ext = photoPath ? path.extname(photoPath).slice(1).toLowerCase() : null;
+  const photo = photoPath ? [
+    { text: 'ANATOMY REFERENCE PHOTO of the real species — copy its exact body shape and proportions, head shape, eye position, mouth and barbel position, fin shapes and markings from this photo. Do NOT copy the photo\'s realism, lighting or background: draw it in the style of the style reference above. If the written description below disagrees with the photo, follow the written description.' },
+    { inlineData: { mimeType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, data: fs.readFileSync(photoPath).toString('base64') } },
   ] : [];
-  if (photo.length) log('using your photo');
   // Variant: recolour the existing picture of this fish (keeps the exact same drawing)
   const basePath = opts && opts.base ? path.join(outDir, `${opts.base}.png`) : null;
   if (basePath && !fs.existsSync(basePath)) { log(`✗ needs images/fish/${opts.base}.png first`); return; }
