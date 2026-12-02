@@ -742,3 +742,11 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 :root[data-theme="dark"] .aq-sp-clash { background: #3A2A14; border-color: #7A5420; }
 :root[data-theme="dark"] .aq-compat-bad { color: #FF8A80; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-sp-clash { background: #3A2A14; border-color: #7A5420; } :root:not([data-theme="light"]) .aq-compat-bad { color: #FF8A80; } }
+.aq-flag-row { display: flex; align-items: center; gap: 8px; }
+.aq-flag-row > span, .aq-flag-row > .aq-stock-meter { flex: 1; min-width: 0; }
+.aq-flag-hide { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+  font-size: 12px; cursor: pointer; line-height: 1; }
+.aq-flag-unhide { flex-shrink: 0; border: 1px solid var(--border); background: var(--bg); color: var(--aq-blue); border-radius: 999px; padding: 3px 10px;
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.aq-flag-toggle { display: block; margin: 6px 0 0; }
+.aq-flag-hidden .aq-compat { color: var(--muted); }

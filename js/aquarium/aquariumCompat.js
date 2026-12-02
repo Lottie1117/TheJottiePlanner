@@ -162,14 +162,14 @@ function aqCompatIssues(tank) {
   for (let i = 0; i < stock.length; i++) {
     for (let j = i + 1; j < stock.length; j++) {
       aqPairIssues(stock[i].sp, stock[j].sp).forEach(text =>
-        out.push({ level: /eat|temperatures/.test(text) ? 'bad' : 'warn', text, species: [stock[i].sp[0], stock[j].sp[0]] }));
+        out.push({ key: 'p:' + text, level: /eat|temperatures/.test(text) ? 'bad' : 'warn', text, species: [stock[i].sp[0], stock[j].sp[0]] }));
     }
   }
   stock.forEach(({ sp, info, qty }) => {
     if (!info) return;
-    if (info.group > 1 && qty < info.group) out.push({ level: 'warn', text: `${sp[0]}: happiest in a group of ${info.group} or more — you have ${qty}`, species: [sp[0]] });
-    if (vol && vol < info.tank) out.push({ level: vol < info.tank * 0.6 ? 'bad' : 'warn', text: `${sp[0]}: needs at least ${info.tank} L — this tank is ${Math.round(vol)} L`, species: [sp[0]] });
-    if (qty > 1 && /one male|only one/i.test(info.note)) out.push({ level: 'info', text: `${sp[0]}: ${info.note.split(' — ')[0]}`, species: [sp[0]] });
+    if (info.group > 1 && qty < info.group) out.push({ key: 'g:' + sp[0], level: 'warn', text: `${sp[0]}: happiest in a group of ${info.group} or more — you have ${qty}`, species: [sp[0]] });
+    if (vol && vol < info.tank) out.push({ key: 't:' + sp[0], level: vol < info.tank * 0.6 ? 'bad' : 'warn', text: `${sp[0]}: needs at least ${info.tank} L — this tank is ${Math.round(vol)} L`, species: [sp[0]] });
+    if (qty > 1 && /one male|only one/i.test(info.note)) out.push({ key: 'n:' + sp[0], level: 'info', text: `${sp[0]}: ${info.note.split(' — ')[0]}`, species: [sp[0]] });
   });
   const rank = { bad: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -202,24 +202,56 @@ function aqIssuesIfAdded(tank, sp) {
 }
 
 // ── Residents tab: stocking card ─────────────────────────────────
+// Any flag (and the stocking meter) can be hidden per tank — the app suggests, it doesn't rule.
+//   tank.hiddenFlags = ['stocking', 'p:<text>', 'g:<species>', 't:<species>', 'n:<species>']
+let _aqShowHidden = false;
+
 function aqStockingCardHtml(tank) {
-  const st = aqStocking(tank), issues = aqCompatIssues(tank);
-  if (!st && !issues.length) return '';
+  const hidden = new Set(tank.hiddenFlags || []);
+  const st = aqStocking(tank), all = aqCompatIssues(tank);
+  if (!st && !all.length) return '';
   const icon = { bad: '⛔', warn: '⚠️', info: 'ℹ️' };
-  return `
-    <div class="add-card aq-stocking">
-      <div class="add-card-title">⚖️ Stocking & compatibility</div>
-      ${st ? `
+  const shown = all.filter(x => !hidden.has(x.key)), tucked = all.filter(x => hidden.has(x.key));
+  const meterHidden = st && hidden.has('stocking');
+  const nHidden = tucked.length + (meterHidden ? 1 : 0);
+  const hideBtn = key => `<button class="aq-flag-hide" onclick="aqHideFlag('${encodeURIComponent(key)}')" aria-label="Hide this" title="Hide this">✕</button>`;
+  const meter = st => `
       <div class="aq-stock-meter aq-stock-${st.level}">
         <div class="aq-stock-bar"><span style="width:${Math.min(100, st.pct)}%"></span></div>
         <div class="aq-stock-lbl"><b>${st.label}</b> · about ${st.pct}%</div>
-      </div>` : ''}
-      ${issues.length ? issues.map(x => `<div class="aq-compat aq-compat-${x.level}">${icon[x.level]} ${aqEsc(x.text)}</div>`).join('')
-        : '<div class="aq-compat aq-compat-ok">✓ No problems spotted between your fish</div>'}
-      <div class="aq-sp-note">A rough guide from adult sizes and typical behaviour — every fish is different.</div>
+      </div>`;
+  return `
+    <div class="add-card aq-stocking">
+      <div class="add-card-title">⚖️ Stocking & compatibility</div>
+      ${st && !meterHidden ? `<div class="aq-flag-row">${meter(st)}${hideBtn('stocking')}</div>` : ''}
+      ${shown.length ? shown.map(x => `<div class="aq-flag-row aq-compat aq-compat-${x.level}"><span>${icon[x.level]} ${aqEsc(x.text)}</span>${hideBtn(x.key)}</div>`).join('')
+        : `<div class="aq-compat aq-compat-ok">✓ ${tucked.length ? 'Nothing else flagged' : 'No problems spotted between your fish'}</div>`}
+      ${nHidden ? `
+      <button class="aq-link-btn aq-flag-toggle" onclick="aqToggleHiddenFlags()">${_aqShowHidden ? 'Hide' : 'Show'} ${nHidden} hidden ${_aqShowHidden ? '▴' : '▾'}</button>
+      ${_aqShowHidden ? `<div class="aq-flag-hidden">
+        ${meterHidden ? `<div class="aq-flag-row aq-compat"><span>⚖️ Stocking level: ${st.label.toLowerCase()} (about ${st.pct}%)</span><button class="aq-flag-unhide" onclick="aqUnhideFlag('stocking')">Unhide</button></div>` : ''}
+        ${tucked.map(x => `<div class="aq-flag-row aq-compat"><span>${icon[x.level]} ${aqEsc(x.text)}</span><button class="aq-flag-unhide" onclick="aqUnhideFlag('${encodeURIComponent(x.key)}')">Unhide</button></div>`).join('')}
+      </div>` : ''}` : ''}
+      <div class="aq-sp-note">A rough guide from adult sizes and typical behaviour — every fish and tank is different. Hide anything that doesn't apply to yours.</div>
     </div>`;
 }
 
+function aqHideFlag(key) {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  key = decodeURIComponent(key);
+  const prev = tank.hiddenFlags || [];
+  aqUpdateTank(tank.id, { hiddenFlags: [...new Set([...prev, key])] })
+    .then(() => AQ_HOST.toast('Hidden — tap "Show hidden" below to bring it back', { label: 'Undo', onClick: () => aqUpdateTank(tank.id, { hiddenFlags: prev }) }));
+}
+
+function aqUnhideFlag(key) {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  key = decodeURIComponent(key);
+  aqUpdateTank(tank.id, { hiddenFlags: (tank.hiddenFlags || []).filter(k => k !== key) });
+}
+
+function aqToggleHiddenFlags() { _aqShowHidden = !_aqShowHidden; aqRenderTank(); }
+
 Object.assign(window, {
-  AQ_FISH_INFO, AQ_TEMPER, AQ_SWIMS, aqFishInfo, aqPairIssues, aqCompatIssues, aqStocking, aqIssuesIfAdded, aqStockingCardHtml,
+  AQ_FISH_INFO, AQ_TEMPER, AQ_SWIMS, aqFishInfo, aqPairIssues, aqCompatIssues, aqStocking, aqIssuesIfAdded, aqStockingCardHtml, aqHideFlag, aqUnhideFlag, aqToggleHiddenFlags,
 });
