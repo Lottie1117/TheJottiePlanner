@@ -719,3 +719,26 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-sp-card .aq-sp-lbl { min-width: 62px; }
 .aq-disclaimer { font-size: 11px; line-height: 1.45; color: var(--muted); text-align: center; padding: 12px 6px 10px; }
 .aq-sp-note { font-size: 11px; color: var(--muted); text-align: center; margin: 8px 0 2px; }
+
+/* ── Fish facts, compatibility and stocking ──────────────────────── */
+.aq-sp-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 4px; }
+.aq-sp-facts > div { background: var(--bg); border-radius: 12px; padding: 8px 4px; text-align: center; }
+.aq-sp-facts b { display: block; font-size: 14px; }
+.aq-sp-facts span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+.aq-temper-peaceful { color: #2E7D32; }
+.aq-temper-semi { color: #C9691A; }
+.aq-temper-aggressive { color: #D32F2F; }
+.aq-sp-clash { background: #FFF4E5; border: 1px solid #F5C58A; border-radius: 12px; padding: 9px 11px; margin: 10px 0 2px; font-size: 13px; line-height: 1.45; }
+.aq-sp-clash-t { font-weight: 800; font-size: 12px; margin-bottom: 3px; }
+.aq-stock-meter { margin: 6px 0 10px; }
+.aq-stock-bar { height: 10px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+.aq-stock-bar span { display: block; height: 100%; border-radius: 999px; background: #43A047; }
+.aq-stock-warn .aq-stock-bar span { background: #EF9A1A; }
+.aq-stock-bad .aq-stock-bar span { background: #D84343; }
+.aq-stock-lbl { font-size: 13px; margin-top: 5px; }
+.aq-compat { font-size: 13px; line-height: 1.4; padding: 6px 0; border-top: 1px solid var(--border); }
+.aq-compat-bad { color: #C62828; }
+.aq-compat-ok { color: #2E7D32; }
+:root[data-theme="dark"] .aq-sp-clash { background: #3A2A14; border-color: #7A5420; }
+:root[data-theme="dark"] .aq-compat-bad { color: #FF8A80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-sp-clash { background: #3A2A14; border-color: #7A5420; } :root:not([data-theme="light"]) .aq-compat-bad { color: #FF8A80; } }

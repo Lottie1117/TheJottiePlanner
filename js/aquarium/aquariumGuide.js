@@ -100,18 +100,24 @@ function aqRenderGuide() {
   const hasRanges = tank && AQ_SUGGEST_PARAMS.some(p => aqIdeal(tank, p.id));
   const fitsOn = _aqGuideFits && hasRanges;
   const inTank = _aqInTankCounts(tank);
+  // "Suits <tank>": its water (where ranges are set), its size, and gets on with the fish already there
+  const suits = sp => (!hasRanges || _aqSpeciesFits(tank, sp)) && !aqIssuesIfAdded(tank, sp).length;
+  const fitsOn2 = _aqGuideFits && tank;
   const list = AQ_SPECIES.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(sp =>
     (!q || [sp[0], ...sp[1]].some(n => n.toLowerCase().includes(q))) &&
-    (!fitsOn || _aqSpeciesFits(tank, sp)));
-  chips.innerHTML = tank ? `<button type="button" class="aq-chart-pill${fitsOn ? ' active' : ''}" onclick="aqToggleGuideFits()" ${hasRanges ? '' : 'disabled title="Set ideal ranges on the tank\'s Water tab first"'}>
-      ${fitsOn ? `Fits ${aqEsc(tank.name)} · ${list.length}` : `Fits ${aqEsc(tank.name)}`}</button>` : '';
+    (!fitsOn2 || suits(sp)));
+  chips.innerHTML = tank ? `<button type="button" class="aq-chart-pill${fitsOn2 ? ' active' : ''}" onclick="aqToggleGuideFits()" title="Its water, size and tankmates all suit ${aqEsc(tank.name)}">
+      ${fitsOn2 ? `Suits ${aqEsc(tank.name)} · ${list.length}` : `Suits ${aqEsc(tank.name)}`}</button>` : '';
   el.innerHTML = list.length ? list.map(sp => `
       <div class="aq-guide-row" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
         <div class="aq-guide-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}</div>
-        <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</div>
+        <div class="aq-guide-main">
+          <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</div>
+          ${aqFishInfo(sp) ? `<div class="aq-guide-meta">${aqFishInfo(sp).size} cm · ${aqFishInfo(sp).group > 1 ? `groups of ${aqFishInfo(sp).group}+` : 'alone or pairs'} · ${aqFishInfo(sp).tank} L+</div>` : ''}
+        </div>
         ${_aqTempPill(sp[5])}
       </div>`).join('')
-    : `<div class="dash-empty" style="padding:14px 2px">${fitsOn ? 'Nothing in the guide fits this tank\'s ranges' : 'No matches'}</div>`;
+    : `<div class="dash-empty" style="padding:14px 2px">${fitsOn2 ? 'Nothing in the guide suits this tank yet' : 'No matches'}</div>`;
 }
 
 // ── Plants ───────────────────────────────────────────────────────
