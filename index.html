@@ -563,6 +563,7 @@
     </div>
     <div id="aq-tank-body"></div>
   </div>
+  <div id="aq-guide-view" style="display:none"></div>
 </div>
 
 <!-- ── Christmas Shopping List ──────────────────────────────────────
@@ -1003,15 +1004,6 @@
   <button class="btn-primary" onclick="aqSubmitStockForm()">Add</button>
 </template>
 
-<template id="bs-tpl-aquarium-guide">
-  <div class="aq-guide-bar">
-    <input type="text" id="aq-guide-q" placeholder="Search fish, shrimp, snails…" oninput="aqRenderGuide()" autocomplete="off">
-    <button type="button" class="aq-chart-pill" id="aq-guide-fits" onclick="aqToggleGuideFits()">Fits this tank</button>
-  </div>
-  <div class="aq-guide-note">Tap a fish to learn more.</div>
-  <div id="aq-guide-list" class="aq-guide-list"></div>
-</template>
-
 <template id="bs-tpl-aquarium-wc">
   <input type="date" id="aq-wc-date">
   <div class="aq-form-label">How much did you change? (%)</div>
@@ -1200,6 +1192,7 @@
 <script src="js/aquarium/aquariumHost.js"></script>
 <script src="js/aquarium/aquariumConfig.js"></script>
 <script src="js/aquarium/aquariumSpecies.js"></script>
+<script src="js/aquarium/aquariumPlants.js"></script>
 <script src="js/aquarium/aquariumState.js"></script>
 <script src="js/aquarium/aquariumReminders.js"></script>
 <script src="js/aquarium/aquariumCycle.js"></script>
@@ -1209,6 +1202,7 @@
 <script src="js/aquarium/aquariumResidents.js"></script>
 <script src="js/aquarium/aquariumLayout.js"></script>
 <script src="js/aquarium/aquariumPage.js"></script>
+<script src="js/aquarium/aquariumGuide.js"></script>
 <script src="js/aquarium/aquariumWidget.js"></script>
 
 <!-- Christmas Shopping List -->

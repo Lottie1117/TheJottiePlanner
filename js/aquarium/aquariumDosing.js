@@ -234,7 +234,7 @@ function aqRenderDoseResult() {
   if (!p || !tank || !out) return;
   const litres = _aqDoseLitres(tank);
   out.innerHTML = litres > 0
-    ? `<div class="aq-dose-amount">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))}</div><div class="aq-dose-for">for ${_aqLitresTxt(litres)} L of water</div>`
+    ? `<div class="aq-dose-amount">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))}</div><div class="aq-dose-for">for ${_aqLitresTxt(litres)} L of water</div><div class="aq-sp-note">Worked out from the dose you entered — always check the product label, especially for medication.</div>`
     : '<div class="aq-dose-for">Enter how many litres</div>';
   document.getElementById('aq-dose-log').disabled = !(litres > 0);
 }
