@@ -464,6 +464,9 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .aq-fame-art img { max-width: 100%; max-height: 100%; object-fit: contain; filter: saturate(0.75); }
 .aq-fame-name { font-size: 14px; font-weight: 700; }
 .aq-fame-meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.aq-fame-body { flex: 1; min-width: 0; }
+.aq-fame-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+#aq-fame-sheet .aq-fs-variant-pic img { max-height: 120px; }
 
 /* Fish on the glass: a slow glide with pauses, no flipping */
 .aq-glass { z-index: 4; animation: aq-glide var(--dur) ease-in-out infinite; animation-delay: var(--delay); }
@@ -557,3 +560,4 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-sp-variants button img { width: 54px; height: 30px; object-fit: contain; }
 .aq-sp-variants button span { font-size: 10px; font-weight: 700; }
 .aq-sp-variants button.active { border-color: var(--aq-blue); background: var(--aq-blue-light); }
+.aq-btn-danger { color: var(--danger, #c0392b); }

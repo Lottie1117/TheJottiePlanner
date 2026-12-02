@@ -6,7 +6,8 @@
  *   names  — individually named fish within a group (["Wonky", …])
  *   since  — when they joined this tank
  * tank.pastFish keeps former residents for the hall of fame:
- *   [{ species, name?, count, from?, to, reason: 'died'|'rehomed'|'moved', toTank? }]
+ *   [{ species, name?, count, from?, to, reason: 'died'|'rehomed'|'moved', toTank?, variant? }]
+ * Each hall of fame entry can be edited (✎) — name, colour, species, count, reason — or removed.
  *
  * Tapping a fish tile opens the "About your fish" sheet (names, guide card,
  * move to another tank, say goodbye).
@@ -167,7 +168,7 @@ function _aqTakeFish(tank, idx, picked) {
 }
 
 function _aqPastEntries(f, picked, leavingNames, reason, toTank) {
-  const base = { species: f.name, from: f.since || null, to: AQ_HOST.now(), reason, toTank: toTank || null };
+  const base = { species: f.name, from: f.since || null, to: AQ_HOST.now(), reason, toTank: toTank || null, ...(f.variant ? { variant: f.variant } : {}) };
   const out = leavingNames.map(n => ({ ...base, name: n, count: 1 }));
   const unnamed = picked.total - leavingNames.length;
   if (unnamed > 0) out.push({ ...base, name: (Number(f.qty) || 1) === picked.total && f.nick ? f.nick : null, count: unnamed });
@@ -250,14 +251,16 @@ function aqFameCardHtml(tank) {
   const when = ts => ts && ts.toDate ? ts.toDate().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '?';
   const why = p => p.reason === 'died' ? '🌈 Passed away' : p.reason === 'rehomed' ? '🏡 Rehomed' : `🔀 Moved to ${aqEsc(p.toTank || 'another tank')}`;
   const rows = past.map(p => {
-    const art = aqSpeciesArt(p.species);
+    const art = aqSpeciesArt(p.species, p.variant), i = (tank.pastFish || []).indexOf(p);
+    const colour = p.variant ? ' · ' + aqEsc(aqVariantLabel(aqMatchSpecies(p.species), p.variant)) : '';
     return `
       <div class="aq-fame-row">
         <div class="aq-fame-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '🐟'}</div>
         <div class="aq-fame-body">
           <div class="aq-fame-name">${p.name ? aqEsc(p.name) : `${p.count > 1 ? p.count + ' × ' : ''}${aqEsc(p.species)}`}</div>
-          <div class="aq-fame-meta">${p.name ? aqEsc(p.species) + (p.count > 1 ? ` ×${p.count}` : '') + ' · ' : ''}${p.from ? `${when(p.from)} – ${when(p.to)}` : `Until ${when(p.to)}`} · ${why(p)}</div>
+          <div class="aq-fame-meta">${p.name ? aqEsc(p.species) + colour + (p.count > 1 ? ` ×${p.count}` : '') + ' · ' : colour ? colour.slice(3) + ' · ' : ''}${p.from ? `${when(p.from)} – ${when(p.to)}` : `Until ${when(p.to)}`} · ${why(p)}</div>
         </div>
+        <button class="aq-log-edit" onclick="aqOpenFameEdit(${i})" aria-label="Edit"><span class="aq-pencil">✎</span></button>
       </div>`;
   }).join('');
   return `
@@ -267,7 +270,85 @@ function aqFameCardHtml(tank) {
     </div>`;
 }
 
+// ── Editing a hall of fame entry ─────────────────────────────────
+let _aqFameIdx = null;
+
+function _aqFameEntry() {
+  const tank = aqTankById(_aqOpenTankId);
+  return tank && _aqFameIdx != null ? (tank.pastFish || [])[_aqFameIdx] || null : null;
+}
+
+function _aqSaveFame(patch) {
+  const tank = aqTankById(_aqOpenTankId);
+  if (!tank || !_aqFameEntry()) return Promise.resolve();
+  const past = [...tank.pastFish];
+  past[_aqFameIdx] = { ...past[_aqFameIdx], ...patch };
+  return aqUpdateTank(tank.id, { pastFish: past });
+}
+
+function aqOpenFameEdit(i) {
+  _aqFameIdx = i;
+  if (!_aqFameEntry()) return;
+  _aqOpenSheet('aquarium-fame', '🌟 Hall of fame');
+  aqRenderFameEdit();
+}
+
+function aqRenderFameEdit() {
+  const el = document.getElementById('aq-fame-sheet'), p = _aqFameEntry();
+  if (!el || !p) return;
+  const sp = aqMatchSpecies(p.species), art = aqSpeciesArt(p.species, p.variant);
+  const variants = sp ? aqSpeciesVariants(sp) : [];
+  const reasons = [['died', '🌈 Passed away'], ['rehomed', '🏡 Rehomed'], ...(p.reason === 'moved' ? [['moved', `🔀 Moved to ${aqEsc(p.toTank || 'another tank')}`]] : [])];
+  el.innerHTML = `
+    ${variants.length ? `
+    <div class="aq-fs-variant">
+      <button class="aq-fs-arrow" onclick="aqFameVariant(-1)" aria-label="Previous colour">‹</button>
+      <div class="aq-fs-variant-pic"><img src="${art}" alt=""><div class="aq-fs-variant-name">${aqEsc(aqVariantLabel(sp, p.variant))}</div></div>
+      <button class="aq-fs-arrow" onclick="aqFameVariant(1)" aria-label="Next colour">›</button>
+    </div>` : art ? `<div class="aq-fs-variant-pic"><img src="${art}" alt=""></div>` : ''}
+    <div class="aq-form-label">Name <span class="aq-opt">(optional)</span></div>
+    <input type="text" id="aq-fame-name" value="${aqEsc(p.name || '')}" placeholder="e.g. Pebbles" maxlength="40" onchange="aqFameSet('name', this.value.trim() || null)">
+    <div class="aq-form-label">Species</div>
+    <input type="text" id="aq-fame-species" value="${aqEsc(p.species || '')}" maxlength="60" list="aq-fame-species-list" onchange="aqFameSetSpecies(this.value)">
+    <datalist id="aq-fame-species-list">${AQ_SPECIES.map(x => `<option value="${aqEsc(x[0])}">`).join('')}</datalist>
+    <div class="aq-form-label">How many</div>
+    <input type="number" id="aq-fame-count" value="${Number(p.count) || 1}" min="1" max="999" inputmode="numeric" onchange="aqFameSet('count', Math.max(1, parseInt(this.value, 10) || 1))">
+    <div class="aq-form-label">What happened</div>
+    <div class="aq-fame-reasons">${reasons.map(([id, label]) => `<button class="aq-chart-pill${p.reason === id ? ' active' : ''}" onclick="aqFameSet('reason', '${id}')">${label}</button>`).join('')}</div>
+    <div class="aq-fs-actions">
+      <button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet()">Done</button>
+      <button class="aq-btn-ghost aq-btn-danger" onclick="aqFameDelete()">🗑 Remove from hall of fame</button>
+    </div>`;
+}
+
+function aqFameSet(key, value) { _aqSaveFame({ [key]: value }).then(aqRenderFameEdit); }
+
+function aqFameSetSpecies(v) {
+  const name = v.trim(); if (!name) { aqRenderFameEdit(); return; }
+  const sp = aqMatchSpecies(name), p = _aqFameEntry();
+  // keep the colour only if the new species has it
+  const keep = p && p.variant && sp && aqSpeciesVariants(sp).some(x => x[0] === p.variant);
+  _aqSaveFame({ species: sp ? sp[0] : name, variant: keep ? p.variant : null }).then(aqRenderFameEdit);
+}
+
+function aqFameVariant(dir) {
+  const p = _aqFameEntry(); if (!p) return;
+  const v = aqSpeciesVariants(p.species); if (!v.length) return;
+  const i = Math.max(0, v.findIndex(x => x[0] === p.variant));
+  const next = v[(i + dir + v.length) % v.length][0];
+  _aqSaveFame({ variant: next === v[0][0] ? null : next }).then(aqRenderFameEdit);
+}
+
+async function aqFameDelete() {
+  const tank = aqTankById(_aqOpenTankId), p = _aqFameEntry(); if (!tank || !p) return;
+  const prev = tank.pastFish || [];
+  AQ_HOST.closeSheet();
+  await aqUpdateTank(tank.id, { pastFish: prev.filter((_, j) => j !== _aqFameIdx) });
+  AQ_HOST.toast(`Removed ${p.name || p.species}`, { label: 'Undo', onClick: () => aqUpdateTank(tank.id, { pastFish: prev }) });
+}
+
 Object.assign(window, {
   aqFishTitle, aqOpenFishSheet, aqFishVariant, aqFishSplit, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
   aqFishGoodbyeStart, aqFishGoodbye, aqFishMoveStart, aqFishMove, aqToggleFame, aqFameCardHtml,
+  aqOpenFameEdit, aqRenderFameEdit, aqFameSet, aqFameSetSpecies, aqFameVariant, aqFameDelete,
 });

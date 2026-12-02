@@ -46,6 +46,9 @@ const AQ_FISH_LIFE = {
   'Bristlenose pleco':   { zone: 'bottom', w: 16, still: true },
   'Cherry shrimp':       { zone: 'bottom', w: 7,  crawl: true },
   'Amano shrimp':        { zone: 'bottom', w: 11, crawl: true },
+  'Clown loach':         { zone: 'bottom', w: 14 },
+  'Kuhli loach':         { zone: 'bottom', w: 13 },
+  'German blue ram':     { zone: 'mid',    w: 10 },
 };
 const AQ_SCENE_MAX_EACH = 3;
 
