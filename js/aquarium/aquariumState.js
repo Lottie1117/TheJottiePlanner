@@ -316,7 +316,8 @@ function aqWaterChangeAdvice(tank) {
     if (max == null || v <= max) return;
     const tapV = !param.toxic && typeof aqTapValue === 'function' ? aqTapValue(id) : null;
     const tap = tapV == null ? 0 : tapV;
-    if (tap >= max) { reasons.push({ param, value: v, max, tap: tapV, stuck: true }); return; }
+    // Only a measured tap reading at/above the max makes water changes useless
+    if (tapV != null && tapV >= max) { reasons.push({ param, value: v, max, tap: tapV, stuck: true }); return; }
     // land just inside the range (but above the tap's own level), or halve a toxic reading
     const target = max > 0 ? Math.max(max * 0.9, (max + tap) / 2) : v / 2;
     const pct = Math.max(10, Math.ceil((v - target) / (v - tap) * 100 / 5) * 5);
@@ -327,6 +328,13 @@ function aqWaterChangeAdvice(tank) {
   const percent = Math.min(need, AQ_WC_MAX_PERCENT);
   return { percent, repeat: need > AQ_WC_MAX_PERCENT, reasons, tap: reasons.some(r => r.tap != null),
            litres: Math.round(aqVolumeLitres(tank) * percent / 10) / 10 };
+}
+
+/** Edits a log entry (water change / test / dose) and keeps lastWaterChange / lastParams in sync. */
+async function aqUpdateLogEntry(tankId, kind, entryId, data) {
+  await _aqRef(tankId).collection(kind).doc(entryId).update(data);
+  if (kind === 'waterChanges') await _aqRecalcLastWaterChange(tankId);
+  if (kind === 'params') await _aqRecalcLastParams(tankId);
 }
 
 /** Deletes a log entry; resolves with a restore() for the undo toast. */
@@ -379,3 +387,4 @@ window.aqListenLog = aqListenLog;
 window.aqAddWaterChange = aqAddWaterChange;
 window.aqAddParams = aqAddParams;
 window.aqDeleteLogEntry = aqDeleteLogEntry;
+window.aqUpdateLogEntry = aqUpdateLogEntry;
