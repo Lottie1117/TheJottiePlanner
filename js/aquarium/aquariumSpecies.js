@@ -171,7 +171,7 @@ const AQ_FISH_ART = {
   'Amano shrimp': 'amano-shrimp',
   'Cardinal tetra': 'cardinal-tetra', 'Ember tetra': 'ember-tetra', 'Harlequin rasbora': 'harlequin-rasbora',
   'Rummy nose tetra': 'rummy-nose-tetra', 'Cherry barb': 'cherry-barb', 'White cloud mountain minnow': 'white-cloud-minnow',
-  'Platy': 'platy', 'Molly': 'molly', 'Glowlight tetra': 'glowlight-tetra',
+  'Platy': 'platy', 'Molly': 'molly', 'Glowlight tetra': 'glowlight-tetra', 'Swordtail': 'swordtail',
 
 };
 
