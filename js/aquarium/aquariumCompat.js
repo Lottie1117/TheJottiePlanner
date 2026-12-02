@@ -1,0 +1,225 @@
+/**
+ * Aquarium — Fish info, compatibility and stocking
+ * ─────────────────────────────────────────────────
+ * Per species (a general hobby guide — fish vary):
+ *   [adult size cm, minimum tank litres, minimum group, temperament, swims, eats fish up to (cm), flags, note]
+ *   temperament  'peaceful' | 'semi' (semi-aggressive) | 'aggressive'
+ *   swims        'top' | 'mid' | 'bottom' | 'all'
+ *   flags        n = nips fins · l = long fins (a target) · s = eats shrimp · k = eats snails
+ *                L = labyrinth fish (bettas, gouramis) · i = shrimp · z = snail
+ *   note         when it matters (e.g. "one male per tank"), shown on the card and when there's more than one
+ *
+ * From this: warnings for a tank's fish (who may eat or bully whom, group sizes,
+ * tank size, temperatures that don't overlap) and a rough stocking level.
+ */
+
+const AQ_FISH_INFO = {
+  // Tetras
+  'Neon tetra':               [3.5, 54, 6, 'peaceful', 'mid', 0, ''],
+  'Cardinal tetra':           [4.5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Black neon tetra':         [4, 54, 6, 'peaceful', 'mid', 0, ''],
+  'Ember tetra':              [2, 30, 8, 'peaceful', 'mid', 0, ''],
+  'Black phantom tetra':      [4.5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Black skirt tetra':        [6, 80, 6, 'semi', 'mid', 0, 'n'],
+  'Serpae tetra':             [4.5, 80, 6, 'semi', 'mid', 0, 'n'],
+  'Rummy nose tetra':         [5, 80, 8, 'peaceful', 'mid', 0, ''],
+  'Glowlight tetra':          [4, 54, 6, 'peaceful', 'mid', 0, ''],
+  'Lemon tetra':              [5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Congo tetra':              [8.5, 150, 6, 'peaceful', 'mid', 0, ''],
+  'Bloodfin tetra':           [5.5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Diamond tetra':            [6, 100, 6, 'peaceful', 'mid', 0, ''],
+  'X-ray tetra':              [5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Penguin tetra':            [7, 80, 6, 'semi', 'mid', 0, 'n'],
+  'Bleeding heart tetra':     [7, 100, 6, 'peaceful', 'mid', 0, ''],
+  'Silver tip tetra':         [5, 60, 6, 'semi', 'mid', 0, 'n'],
+  'Head and tail light tetra': [5, 60, 6, 'peaceful', 'mid', 0, ''],
+  // Rasboras, danios, minnows
+  'Harlequin rasbora':        [5, 60, 8, 'peaceful', 'mid', 0, ''],
+  'Chili rasbora':            [2, 20, 8, 'peaceful', 'mid', 0, ''],
+  'Lambchop rasbora':         [4, 54, 8, 'peaceful', 'mid', 0, ''],
+  'Celestial pearl danio':    [2.5, 30, 8, 'peaceful', 'mid', 0, ''],
+  'Zebra danio':              [5, 60, 6, 'peaceful', 'top', 0, '', 'Very active — can stress slow, long-finned fish.'],
+  'Pearl danio':              [6, 80, 6, 'peaceful', 'top', 0, ''],
+  'Leopard danio':            [5, 60, 6, 'peaceful', 'top', 0, ''],
+  'White cloud mountain minnow': [4, 54, 6, 'peaceful', 'top', 0, ''],
+  // Barbs
+  'Cherry barb':              [5, 54, 6, 'peaceful', 'mid', 0, ''],
+  'Tiger barb':               [7, 100, 6, 'semi', 'mid', 0, 'n', 'Nips less in bigger groups (8 or more).'],
+  'Gold barb':                [7, 100, 6, 'peaceful', 'mid', 0, ''],
+  'Rosy barb':                [14, 150, 6, 'semi', 'mid', 0, 'ns'],
+  'Odessa barb':              [6, 80, 6, 'peaceful', 'mid', 0, ''],
+  'Denison barb':             [15, 250, 6, 'peaceful', 'mid', 0, 's'],
+  // Livebearers
+  'Guppy':                    [5, 40, 3, 'peaceful', 'top', 0, 'l', 'Keep more females than males (about 2 to 1).'],
+  'Endler':                   [3, 30, 3, 'peaceful', 'top', 0, ''],
+  'Molly':                    [10, 100, 3, 'peaceful', 'mid', 0, ''],
+  'Platy':                    [6, 60, 3, 'peaceful', 'mid', 0, ''],
+  'Swordtail':                [12, 100, 3, 'semi', 'mid', 0, '', 'Males can squabble — keep one male, or several with plenty of females.'],
+  // Labyrinth fish
+  'Betta':                    [7, 20, 1, 'semi', 'top', 0, 'lLs', 'Only one male per tank — males fight. Avoid fin-nippers and other bettas or gouramis.'],
+  'Dwarf gourami':            [9, 54, 1, 'semi', 'top', 0, 'Ls', 'Males fight — keep one male per tank.'],
+  'Honey gourami':            [5, 40, 1, 'peaceful', 'top', 0, 'L'],
+  'Pearl gourami':            [12, 120, 1, 'peaceful', 'top', 0, 'Ls'],
+  'Sparkling gourami':        [4, 30, 3, 'peaceful', 'mid', 0, 'L'],
+  'Blue gourami':             [13, 120, 1, 'semi', 'top', 2, 'Ls', 'Males can be territorial.'],
+  'Kissing gourami':          [25, 250, 1, 'semi', 'mid', 3, 'Ls'],
+  'Paradise fish':            [9, 80, 1, 'aggressive', 'top', 2, 'Ls', 'Males fight — one male per tank. Happy in cooler water.'],
+  // Catfish & loaches
+  'Corydoras':                [7, 60, 6, 'peaceful', 'bottom', 0, ''],
+  'Sterbai corydoras':        [7, 80, 6, 'peaceful', 'bottom', 0, ''],
+  'Pygmy corydoras':          [2.5, 30, 8, 'peaceful', 'bottom', 0, ''],
+  'Bristlenose pleco':        [13, 100, 1, 'peaceful', 'bottom', 0, '', 'Needs driftwood to graze on.'],
+  'Common pleco':             [45, 500, 1, 'semi', 'bottom', 0, '', 'Grows huge — far too big for most home tanks.'],
+  'Otocinclus':               [4, 60, 6, 'peaceful', 'bottom', 0, '', 'Best added to a mature tank with algae to graze.'],
+  'Kuhli loach':              [10, 80, 6, 'peaceful', 'bottom', 0, ''],
+  'Clown loach':              [30, 400, 5, 'peaceful', 'bottom', 0, 'k', 'Grows big and lives for decades.'],
+  'Hillstream loach':         [7, 80, 1, 'peaceful', 'bottom', 0, '', 'Needs cool, fast-flowing, well-oxygenated water.'],
+  'Dojo loach':               [25, 200, 3, 'peaceful', 'bottom', 0, 'k'],
+  'Siamese algae eater':      [15, 120, 1, 'peaceful', 'all', 0, ''],
+  'Glass catfish':            [8, 100, 6, 'peaceful', 'mid', 0, ''],
+  'Pictus catfish':           [12, 200, 3, 'semi', 'bottom', 3, 's'],
+  'Upside-down catfish':      [10, 100, 4, 'peaceful', 'mid', 0, ''],
+  // Cichlids
+  'Angelfish':                [15, 150, 1, 'semi', 'mid', 4, 'ls', 'Will eat small fish like neons once grown.'],
+  'Discus':                   [18, 250, 5, 'peaceful', 'mid', 0, 's', 'Needs very warm, soft, clean water.'],
+  'German blue ram':          [6, 60, 1, 'peaceful', 'bottom', 0, 's'],
+  'Bolivian ram':             [8, 80, 1, 'peaceful', 'bottom', 0, 's'],
+  'Apistogramma':             [7, 60, 1, 'semi', 'bottom', 0, 's', 'Territorial when breeding.'],
+  'Kribensis':                [10, 80, 1, 'semi', 'bottom', 0, 's', 'Very territorial when breeding.'],
+  'Convict cichlid':          [15, 150, 1, 'aggressive', 'mid', 4, 'sk'],
+  'Firemouth cichlid':        [15, 150, 1, 'semi', 'mid', 3, 's'],
+  'Oscar':                    [35, 400, 1, 'aggressive', 'mid', 12, 'sk', 'Eats any fish that fits in its mouth.'],
+  'African cichlid':          [12, 200, 6, 'aggressive', 'mid', 4, 'sk', 'Best kept with other African cichlids only.'],
+  // Others
+  'Goldfish':                 [20, 150, 2, 'peaceful', 'all', 3, 's', 'Coldwater, messy and grows big — keep with other goldfish.'],
+  'Hatchetfish':              [6, 80, 6, 'peaceful', 'top', 0, '', 'Jumps — needs a tight-fitting lid.'],
+  'Pencilfish':               [4, 54, 6, 'peaceful', 'top', 0, ''],
+  'Boesemani rainbowfish':    [10, 200, 6, 'peaceful', 'mid', 0, ''],
+  'Dwarf neon rainbowfish':   [6, 80, 6, 'peaceful', 'mid', 0, ''],
+  'Rainbowfish':              [12, 200, 6, 'peaceful', 'mid', 0, ''],
+  'Pea puffer':               [2.5, 40, 1, 'aggressive', 'all', 0, 'nsk', 'Best in a tank of their own. Needs live or frozen food.'],
+  'Killifish':                [5, 40, 1, 'semi', 'top', 0, '', 'Males can squabble.'],
+  // Shrimp & snails
+  'Cherry shrimp':            [2.5, 20, 10, 'peaceful', 'bottom', 0, 'i'],
+  'Amano shrimp':             [5, 30, 3, 'peaceful', 'bottom', 0, 'i'],
+  'Ghost shrimp':             [4, 30, 5, 'peaceful', 'bottom', 0, 'i'],
+  'Crystal red shrimp':       [2.5, 30, 10, 'peaceful', 'bottom', 0, 'i'],
+  'Nerite snail':             [2.5, 20, 1, 'peaceful', 'bottom', 0, 'z'],
+  'Mystery snail':            [5, 40, 1, 'peaceful', 'bottom', 0, 'z'],
+  'Ramshorn snail':           [2, 10, 1, 'peaceful', 'bottom', 0, 'z'],
+};
+
+const AQ_TEMPER = { peaceful: 'Peaceful', semi: 'Semi-aggressive', aggressive: 'Aggressive' };
+const AQ_SWIMS = { top: 'Top', mid: 'Middle', bottom: 'Bottom', all: 'All over' };
+
+/** Info for a species entry: { size, tank, group, temper, swims, prey, flags, note } or null. */
+function aqFishInfo(sp) {
+  const r = sp && AQ_FISH_INFO[sp[0]];
+  return r ? { size: r[0], tank: r[1], group: r[2], temper: r[3], swims: r[4], prey: r[5], flags: r[6], note: r[7] || '' } : null;
+}
+const _aqHas = (i, f) => !!i && i.flags.includes(f);
+
+/** A tank's fish merged by species: [{ sp, info, qty, names: ['Neon tetra'…] }] (unknown fish left out). */
+function _aqStock(tank) {
+  const by = new Map();
+  ((tank && tank.fish) || []).forEach(f => {
+    const sp = aqMatchSpecies(f.name); if (!sp) return;
+    const e = by.get(sp[0]) || { sp, info: aqFishInfo(sp), qty: 0 };
+    e.qty += Number(f.qty) || 1;
+    by.set(sp[0], e);
+  });
+  return [...by.values()];
+}
+
+/** Why `a` and `b` (species entries) might not get on, as short sentences (a's point of view first). */
+function aqPairIssues(a, b) {
+  const ia = aqFishInfo(a), ib = aqFishInfo(b), out = [];
+  if (!ia || !ib || a === b) return out;
+  const A = a[0], B = b[0];
+  const eat = (x, ix, y, iy) => {
+    if (_aqHas(iy, 'i') && _aqHas(ix, 's')) return `${x} may eat ${y}`;
+    if (_aqHas(iy, 'z') && _aqHas(ix, 'k')) return `${x} may eat ${y}`;
+    if (ix.prey && !_aqHas(iy, 'i') && !_aqHas(iy, 'z') && iy.size <= ix.prey) return `${x} may eat ${y}`;
+    return null;
+  };
+  [eat(A, ia, B, ib), eat(B, ib, A, ia)].forEach(x => x && out.push(x));
+  if (_aqHas(ia, 'n') && _aqHas(ib, 'l')) out.push(`${A} is a fin-nipper — ${B}'s long fins are a target`);
+  if (_aqHas(ib, 'n') && _aqHas(ia, 'l')) out.push(`${B} is a fin-nipper — ${A}'s long fins are a target`);
+  if (ia.temper === 'aggressive' && ib.temper === 'peaceful' && !_aqHas(ib, 'z')) out.push(`${A} can bully peaceful fish like ${B}`);
+  if (ib.temper === 'aggressive' && ia.temper === 'peaceful' && !_aqHas(ia, 'z')) out.push(`${B} can bully peaceful fish like ${A}`);
+  if (_aqHas(ia, 'L') && _aqHas(ib, 'L') && (A === 'Betta' || B === 'Betta')) out.push(`Bettas often fight with other labyrinth fish like ${A === 'Betta' ? B : A}`);
+  if (a[5][1] < b[5][0] || b[5][1] < a[5][0]) out.push(`${A} (${a[5][0]}–${a[5][1]}°C) and ${B} (${b[5][0]}–${b[5][1]}°C) need different temperatures`);
+  return out;
+}
+
+/**
+ * Everything worth flagging about a tank's fish:
+ *   [{ level: 'bad'|'warn'|'info', text, species: [names] }]
+ */
+function aqCompatIssues(tank) {
+  const stock = _aqStock(tank), out = [];
+  const vol = aqVolumeLitres(tank);
+  for (let i = 0; i < stock.length; i++) {
+    for (let j = i + 1; j < stock.length; j++) {
+      aqPairIssues(stock[i].sp, stock[j].sp).forEach(text =>
+        out.push({ level: /eat|temperatures/.test(text) ? 'bad' : 'warn', text, species: [stock[i].sp[0], stock[j].sp[0]] }));
+    }
+  }
+  stock.forEach(({ sp, info, qty }) => {
+    if (!info) return;
+    if (info.group > 1 && qty < info.group) out.push({ level: 'warn', text: `${sp[0]}: happiest in a group of ${info.group} or more — you have ${qty}`, species: [sp[0]] });
+    if (vol && vol < info.tank) out.push({ level: vol < info.tank * 0.6 ? 'bad' : 'warn', text: `${sp[0]}: needs at least ${info.tank} L — this tank is ${Math.round(vol)} L`, species: [sp[0]] });
+    if (qty > 1 && /one male|only one/i.test(info.note)) out.push({ level: 'info', text: `${sp[0]}: ${info.note.split(' — ')[0]}`, species: [sp[0]] });
+  });
+  const rank = { bad: 0, warn: 1, info: 2 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level]);
+}
+
+/**
+ * Rough stocking level from adult sizes: bigger fish count for more than their length.
+ * { pct, label, level } or null when there's no volume or no known fish. A guide only.
+ */
+function aqStocking(tank) {
+  const vol = aqVolumeLitres(tank), stock = _aqStock(tank);
+  if (!vol || !stock.length) return null;
+  const load = stock.reduce((s, { info, qty }) => {
+    if (!info) return s;
+    const w = _aqHas(info, 'i') || _aqHas(info, 'z') ? info.size * 0.3 : info.size * Math.max(1, info.size / 5);
+    return s + w * qty;
+  }, 0);
+  const pct = Math.round(load / (vol * 1.3) * 100);
+  const [label, level] = pct < 60 ? ['Lightly stocked', 'ok'] : pct <= 90 ? ['Well stocked', 'ok'] : pct <= 110 ? ['Fully stocked', 'warn'] : ['Overstocked', 'bad'];
+  return { pct, label, level };
+}
+
+/** Issues a species would bring to a tank (for the guide card): pair issues with what's there, plus size and group. */
+function aqIssuesIfAdded(tank, sp) {
+  const info = aqFishInfo(sp), vol = aqVolumeLitres(tank), out = [];
+  if (!tank) return out;
+  _aqStock(tank).forEach(s => { if (s.sp !== sp) out.push(...aqPairIssues(sp, s.sp)); });
+  if (info && vol && vol < info.tank) out.push(`Needs at least ${info.tank} L — ${tank.name} is ${Math.round(vol)} L`);
+  return out;
+}
+
+// ── Residents tab: stocking card ─────────────────────────────────
+function aqStockingCardHtml(tank) {
+  const st = aqStocking(tank), issues = aqCompatIssues(tank);
+  if (!st && !issues.length) return '';
+  const icon = { bad: '⛔', warn: '⚠️', info: 'ℹ️' };
+  return `
+    <div class="add-card aq-stocking">
+      <div class="add-card-title">⚖️ Stocking & compatibility</div>
+      ${st ? `
+      <div class="aq-stock-meter aq-stock-${st.level}">
+        <div class="aq-stock-bar"><span style="width:${Math.min(100, st.pct)}%"></span></div>
+        <div class="aq-stock-lbl"><b>${st.label}</b> · about ${st.pct}%</div>
+      </div>` : ''}
+      ${issues.length ? issues.map(x => `<div class="aq-compat aq-compat-${x.level}">${icon[x.level]} ${aqEsc(x.text)}</div>`).join('')
+        : '<div class="aq-compat aq-compat-ok">✓ No problems spotted between your fish</div>'}
+      <div class="aq-sp-note">A rough guide from adult sizes and typical behaviour — every fish is different.</div>
+    </div>`;
+}
+
+Object.assign(window, {
+  AQ_FISH_INFO, AQ_TEMPER, AQ_SWIMS, aqFishInfo, aqPairIssues, aqCompatIssues, aqStocking, aqIssuesIfAdded, aqStockingCardHtml,
+});

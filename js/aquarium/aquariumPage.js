@@ -770,6 +770,19 @@ function aqShowSpecies(i, opts) {
   const fits = hasRanges ? (_aqSpeciesFits(tank, sp)
     ? '<div class="aq-sp-fit ok">✓ Suits this tank\'s ideal ranges</div>'
     : '<div class="aq-sp-fit no">✕ Outside this tank\'s ideal ranges</div>') : '';
+  // Size, group, tank, temperament — and how it would get on with this tank's fish
+  const info = aqFishInfo(sp);
+  const facts = info ? `
+      <div class="aq-sp-facts">
+        <div><b>${info.size} cm</b><span>adult size</span></div>
+        <div><b>${info.group > 1 ? info.group + '+' : '1+'}</b><span>${info.group > 1 ? 'in a group' : 'alone or pairs'}</span></div>
+        <div><b>${info.tank} L</b><span>min. tank</span></div>
+        <div><b class="aq-temper-${info.temper}">${AQ_TEMPER[info.temper]}</b><span>temperament</span></div>
+        <div><b>${AQ_SWIMS[info.swims]}</b><span>swims</span></div>
+      </div>
+      ${info.note ? `<div class="aq-sp-tip">💡 ${aqEsc(info.note)}</div>` : ''}` : '';
+  const clash = tank && !fromTank ? aqIssuesIfAdded(tank, sp) : tank ? aqIssuesIfAdded({ ...tank, fish: (tank.fish || []).filter(f => aqMatchSpecies(f.name) !== sp) }, sp) : [];
+  const clashHtml = clash.length ? `<div class="aq-sp-clash"><div class="aq-sp-clash-t">With your fish in ${aqEsc(tank.name)}</div>${clash.map(t => `<div>⚠️ ${aqEsc(t)}</div>`).join('')}</div>` : '';
 
   let pop = document.getElementById('aq-species-pop');
   if (!pop) {
@@ -789,8 +802,10 @@ function aqShowSpecies(i, opts) {
         ${_aqTempPill(sp[5])}
       </div>
       ${sp[1].length ? `<div class="aq-sp-aka">Also called: ${sp[1].slice(0, 4).map(aqEsc).join(', ')}</div>` : ''}
+      ${facts}
       <div class="aq-sp-rows">${rows}</div>
       ${fits}
+      ${clashHtml}
       ${have ? `<div class="aq-sp-have">🐟 ${have} in ${aqEsc(tank.name)}</div>` : ''}
       <div class="aq-sp-note">A general guide — check your own fish's needs with your fish shop.</div>
       <div class="aq-sp-actions">
@@ -821,7 +836,8 @@ async function aqGuideAdd(i) {
   if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
   else list.push({ name: sp[0], qty, since: AQ_HOST.now() });
   await aqSetLivestock(tank.id, 'fish', list);
-  AQ_HOST.toast(`🐟 ${qty} ${sp[0]} added to ${tank.name}`);
+  const clash = aqIssuesIfAdded({ ...tank, fish: (tank.fish || []).filter(f => aqMatchSpecies(f.name) !== sp) }, sp);
+  AQ_HOST.toast(clash.length ? `🐟 ${qty} ${sp[0]} added — ⚠️ ${clash[0]}` : `🐟 ${qty} ${sp[0]} added to ${tank.name}`);
   aqRenderGuide();
 }
 

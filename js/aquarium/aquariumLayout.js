@@ -145,6 +145,7 @@ function aqPlayAnim(kind, tankId) {
 function _aqResidentsTabHtml(tank) {
   return `
     ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
+    ${aqStockingCardHtml(tank)}
     ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
     ${aqFameCardHtml(tank)}`;
 }
