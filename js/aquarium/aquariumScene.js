@@ -49,12 +49,19 @@ const AQ_FISH_LIFE = {
   'Clown loach':         { zone: 'bottom', w: 14 },
   'Kuhli loach':         { zone: 'bottom', w: 13 },
   'German blue ram':     { zone: 'mid',    w: 10 },
+  'Angelfish':           { zone: 'mid',    w: 12 },
+  'Pea puffer':          { zone: 'mid',    w: 6 },
+  'Dwarf gourami':       { zone: 'mid',    w: 11 },
+  'Honey gourami':       { zone: 'mid',    w: 10 },
+  'Chili rasbora':       { zone: 'mid',    w: 6 },
+  'Otocinclus':          { zone: 'bottom', w: 8 },
+  'Nerite snail':        { zone: 'bottom', w: 7,  crawl: true },
 };
 const AQ_SCENE_MAX_EACH = 3;
 
 // Species that sometimes cling to the glass, with their "seen through the glass" picture.
 // Which ones are on the glass changes day to day.
-const AQ_FISH_GLASS = { 'Bristlenose pleco': 'bristlenose-pleco-glass' };
+const AQ_FISH_GLASS = { 'Bristlenose pleco': 'bristlenose-pleco-glass', 'Otocinclus': 'otocinclus-glass' };   // glass picture only shows once the species has its side picture
 
 // Tank look (tank.look = { water, sand }): gradient stops for light and dark mode.
 const AQ_SCENE_WATERS = [
