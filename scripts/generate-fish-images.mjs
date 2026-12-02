@@ -137,7 +137,7 @@ FISH.push(
   ['bloodfin-tetra', 'Bloodfin tetra (Aphyocharax anisitsi)',
     'Slim, silvery tetra with a faint blue-green sheen. ALL its fins (tail, dorsal, anal, pelvic) are bright blood-red, the red strongest near the body.', { batch: 4 }],
   ['x-ray-tetra', 'Pristella tetra (also called X-ray tetra, Pristella maxillaris)',
-    'Small, slim, translucent pale silvery-yellow tetra with a glassy look. The DORSAL fin and the ANAL fin each have a bold band of yellow, then black, then white. A small dark spot just behind the gill. A pinkish-red forked tail fin. Small clear pelvic fins.', { batch: 4 }],
+    'Small, slim, glassy tetra: a translucent silvery body with a soft golden shimmer on the back and a little rainbow sparkle behind the gill. The DORSAL, ANAL and PELVIC fins all share the same bold pattern: yellow at the base, then a solid BLACK band, then clear WHITE tips. The forked TAIL fin is bright ORANGE-RED in the middle, fading to white at the tips. Pectoral fins clear.', { batch: 4 }],
   ['black-skirt-tetra', 'Black skirt tetra (Gymnocorymbus ternetzi)',
     'Deep-bodied, flat-sided tetra, silvery-grey at the front fading to black at the back, with two vertical dark bars behind the gill. A large black "skirt" — the big flowing anal fin — and a black dorsal fin. Clear tail fin.', { batch: 4 }],
   ['serpae-tetra', 'Serpae tetra (Hyphessobrycon eques)',
