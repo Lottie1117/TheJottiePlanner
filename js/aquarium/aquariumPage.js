@@ -11,7 +11,6 @@
 
 let _aqOpenTankId = null;
 let _aqTab = 'tank';
-let _aqStockKind = null;       // 'fish' | 'plants' while the stock sheet is open
 let _aqMenuTaskId = null;
 let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
 let _aqLogUnsubs = [];
@@ -239,8 +238,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
       <div class="aq-card-hdr">
         <div class="add-card-title">${title}</div>
         <div class="aq-card-actions">
-          <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" aria-label="${kind === 'fish' ? 'Fish' : 'Plant'} guide">📖</button>
-          <button class="aq-icon-btn" onclick="aqOpenStockSheet('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
+          <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
           ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
       </div>
@@ -654,47 +652,6 @@ function aqSubmitTankForm() {
     })
       .catch(() => AQ_HOST.toast('⚠️ Could not add tank'));
   }
-}
-
-function aqOpenStockSheet(kind) {
-  _aqStockKind = kind;
-  _aqOpenSheet('aquarium-stock', kind === 'fish' ? 'Add Fish' : 'Add Plant');
-  const input = document.getElementById('aq-s-name');
-  input.placeholder = kind === 'fish' ? 'Species (e.g. Neon tetra)' : 'Plant (e.g. Java fern)';
-  // Fish: suggest species from the guide as you type (keeps names matchable)
-  if (kind === 'fish') {
-    let dl = document.getElementById('aq-species-list');
-    if (!dl) {
-      dl = document.createElement('datalist'); dl.id = 'aq-species-list';
-      dl.innerHTML = AQ_SPECIES.map(sp => `<option value="${aqEsc(sp[0])}">`).join('');
-      document.body.appendChild(dl);
-    }
-    input.setAttribute('list', 'aq-species-list');
-  } else {
-    let dl = document.getElementById('aq-plant-list');
-    if (!dl) {
-      dl = document.createElement('datalist'); dl.id = 'aq-plant-list';
-      dl.innerHTML = AQ_PLANTS.map(p => `<option value="${aqEsc(p[0])}">`).join('');
-      document.body.appendChild(dl);
-    }
-    input.setAttribute('list', 'aq-plant-list');
-  }
-  setTimeout(() => input.focus(), 250);
-}
-
-function aqSubmitStockForm() {
-  const tank = aqTankById(_aqOpenTankId);
-  const name = document.getElementById('aq-s-name').value.trim();
-  const qty = Math.max(1, parseInt(document.getElementById('aq-s-qty').value, 10) || 1);
-  if (!tank || !name) { AQ_HOST.toast('Add a name first'); return; }
-  AQ_HOST.closeSheet();
-  // Adding something that's already listed just adds to its count
-  const list = [...(tank[_aqStockKind] || [])];
-  const i = list.findIndex(s => String(s.name).trim().toLowerCase() === name.toLowerCase() && !s.variant);
-  if (i >= 0) list[i] = { ...list[i], qty: (Number(list[i].qty) || 1) + qty };
-  else list.push(_aqStockKind === 'fish' ? { name, qty, since: AQ_HOST.now() } : { name, qty });
-  aqSetLivestock(tank.id, _aqStockKind, list);
-  if (i >= 0) AQ_HOST.toast(`${list[i].name}: now ${list[i].qty}`);
 }
 
 function aqStockQty(kind, idx, delta) {
@@ -1117,7 +1074,7 @@ Object.assign(window, {
   aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqSetChartParam, aqIdealInput, aqIdealCommit, aqSetIdeal,
   aqToggleStockEdit, aqApplySuggested, aqStockUndoRemove,
   aqGuideAdd, aqShowSpecies, aqCloseSpecies,
-  aqOpenStockSheet, aqSubmitStockForm, aqStockQty,
+  aqStockQty,
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,

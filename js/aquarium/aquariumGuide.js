@@ -2,8 +2,8 @@
  * Aquarium — Guide
  * ─────────────────
  * Its own page in the Aquarium section (📖 Guide), with divider tabs for
- * Fish and Plants. Open it from the switcher above the tank list, or from a
- * tank's Residents tab (then "Add to tank" and "Fits this tank" use that tank).
+ * Fish and Plants. Open it from the switcher above the tank list (browse only),
+ * or from a tank's ＋ buttons (then it's set to add to that tank).
  *
  *   Fish   — AQ_SPECIES (aquariumSpecies.js): water preferences, art, colours
  *   Plants — AQ_PLANTS (aquariumPlants.js): care level, light, CO₂, placement, growth
@@ -11,20 +11,36 @@
 
 let _aqGuideOpen = false;
 let _aqGuideKind = 'fish';          // 'fish' | 'plants'
-let _aqGuideTankId = null;          // tank used for "Fits", counts and "Add to tank"
+let _aqGuideTankId = null;          // the tank being added to (opened from a tank), else null
 let _aqGuideFromTank = null;        // tank to go back to, when opened from one
-let _aqGuideFits = false;
+let _aqGuideGroup = 'all';          // fish group filter
+let _aqGuideReturnTab = 'residents'; // tank tab to go back to
 const _aqPlantFilters = new Set();  // 'easy' | 'low' | 'noco2' | 'floating'
 const AQ_PLANT_FILTERS = [['easy', 'Easy'], ['low', 'Low light'], ['noco2', 'No CO₂ needed'], ['floating', 'Floating']];
+
+// Fish groups, by the first species of each section in AQ_SPECIES
+const AQ_FISH_GROUPS = [
+  ['tetras', 'Tetras', 'Neon tetra'], ['rasboras', 'Rasboras & danios', 'Harlequin rasbora'], ['barbs', 'Barbs', 'Cherry barb'],
+  ['livebearers', 'Livebearers', 'Guppy'], ['labyrinth', 'Bettas & gouramis', 'Betta'], ['bottom', 'Catfish & loaches', 'Corydoras'],
+  ['cichlids', 'Cichlids', 'Angelfish'], ['others', 'Others', 'Goldfish'], ['inverts', 'Shrimp & snails', 'Cherry shrimp'],
+];
+function _aqFishGroup(sp) {
+  const i = AQ_SPECIES.indexOf(sp);
+  let g = AQ_FISH_GROUPS[0][0];
+  AQ_FISH_GROUPS.forEach(([id, , first]) => { const at = AQ_SPECIES.findIndex(x => x[0] === first); if (at >= 0 && i >= at) g = id; });
+  return g;
+}
 
 /** The tank the guide (and the species card) is talking about. */
 function _aqCtxTank() { return aqTankById(_aqGuideOpen ? _aqGuideTankId : _aqOpenTankId); }
 
+/** Open the guide. From a tank (its ＋ buttons), it's set to add to that tank; from the tank list it's just for browsing. */
 function aqOpenGuide(kind) {
   _aqGuideKind = kind === 'plants' ? 'plants' : 'fish';
-  _aqGuideFits = false;
   _aqGuideFromTank = _aqOpenTankId && document.getElementById('aq-tank-view').style.display !== 'none' ? _aqOpenTankId : null;
-  _aqGuideTankId = _aqGuideFromTank || (aqTankById(_aqGuideTankId) ? _aqGuideTankId : (AQ_STATE.tanks[0] || {}).id || null);
+  _aqGuideTankId = _aqGuideFromTank;
+  if (_aqGuideFromTank) _aqGuideReturnTab = _aqTab;
+  _aqGuideGroup = 'all';
   _aqGuideOpen = true;
   document.getElementById('aq-list-view').style.display = 'none';
   document.getElementById('aq-tank-view').style.display = 'none';
@@ -38,7 +54,7 @@ function aqCloseGuide() {
   document.getElementById('aq-guide-view').style.display = 'none';
   if (_aqGuideFromTank && aqTankById(_aqGuideFromTank)) {
     document.getElementById('aq-tank-view').style.display = '';
-    aqSetTab('residents');
+    aqSetTab(_aqGuideReturnTab || 'residents');
   } else {
     aqCloseTank();
   }
@@ -50,14 +66,15 @@ function aqGuideTab(kind) {
   _aqRenderGuideShell();
 }
 
-function aqGuidePickTank(id) { _aqGuideTankId = id; _aqGuideFits = false; aqRenderGuide(); }
+function aqGuideGroup(g) { _aqGuideGroup = g; aqRenderGuide(); }
 
 /** Header, divider tabs and search — rebuilt only when the tab changes (keeps typing intact). */
 function _aqRenderGuideShell() {
   const el = document.getElementById('aq-guide-view');
   if (!el) return;
   const back = _aqGuideFromTank ? aqTankById(_aqGuideFromTank) : null;
-  const tanks = AQ_STATE.tanks;
+  const tank = _aqCtxTank();
+  const what = _aqGuideKind === 'fish' ? 'fish' : 'plant';
   el.innerHTML = `
     <div class="note-detail-header">
       <button class="note-back-btn" onclick="aqCloseGuide()" aria-label="Back">‹ ${aqEsc(back ? back.name : 'Tanks')}</button>
@@ -68,15 +85,10 @@ function _aqRenderGuideShell() {
         <button role="tab" aria-selected="${_aqGuideKind === k}" class="aq-divider${_aqGuideKind === k ? ' active' : ''}" onclick="aqGuideTab('${k}')">${l} <span>${n}</span></button>`).join('')}
     </div>
     <div class="aq-guide-page">
+      ${tank ? `<div class="aq-guide-tip">Tap a ${what} to learn more and add it to <b>${aqEsc(tank.name)}</b>. Not listed? Type its name to add it anyway.</div>` : ''}
       <div class="aq-guide-bar">
         <input type="text" id="aq-guide-q" placeholder="${_aqGuideKind === 'fish' ? 'Search fish, shrimp, snails…' : 'Search plants…'}" oninput="aqRenderGuide()" autocomplete="off">
       </div>
-      ${tanks.length > 1 ? `
-      <label class="aq-guide-for">For
-        <select onchange="aqGuidePickTank(this.value)" aria-label="Which tank">
-          ${tanks.map(t => `<option value="${t.id}"${t.id === _aqGuideTankId ? ' selected' : ''}>${aqEsc(aqTankIcon(t))} ${aqEsc(t.name)}</option>`).join('')}
-        </select>
-      </label>` : ''}
       <div class="aq-chart-pills aq-guide-chips" id="aq-guide-chips"></div>
       <div id="aq-guide-list" class="aq-guide-list"></div>
       <div class="aq-disclaimer">${_aqGuideKind === 'fish'
@@ -86,29 +98,35 @@ function _aqRenderGuideShell() {
   aqRenderGuide();
 }
 
-function aqToggleGuideFits() { _aqGuideFits = !_aqGuideFits; aqRenderGuide(); }
 function aqTogglePlantFilter(f) { if (_aqPlantFilters.has(f)) _aqPlantFilters.delete(f); else _aqPlantFilters.add(f); aqRenderGuide(); }
+
+/** "Not listed? Add it anyway" row, when adding to a tank and the search has no exact match. */
+function _aqAddAnywayHtml(kind, tank, q, raw, names) {
+  if (!tank || !q || names.some(n => n.toLowerCase() === q)) return '';
+  return `
+      <div class="aq-guide-row aq-guide-custom" onclick="aqGuideAddCustom('${kind}')">
+        <div class="aq-guide-art">＋</div>
+        <div class="aq-guide-main"><div class="aq-guide-name">Add “${aqEsc(raw)}” to ${aqEsc(tank.name)}</div>
+          <div class="aq-guide-meta">Not in the guide — it won't get care tips or a picture</div></div>
+      </div>`;
+}
 
 function aqRenderGuide() {
   const el = document.getElementById('aq-guide-list');
   if (!el || !_aqGuideOpen) return;
-  const q = (document.getElementById('aq-guide-q').value || '').trim().toLowerCase();
+  const raw = (document.getElementById('aq-guide-q').value || '').trim(), q = raw.toLowerCase();
   const chips = document.getElementById('aq-guide-chips');
   const tank = _aqCtxTank();
-  if (_aqGuideKind === 'plants') { _aqRenderPlantList(el, chips, tank, q); return; }
+  if (_aqGuideKind === 'plants') { _aqRenderPlantList(el, chips, tank, q, raw); return; }
 
-  const hasRanges = tank && AQ_SUGGEST_PARAMS.some(p => aqIdeal(tank, p.id));
-  const fitsOn = _aqGuideFits && hasRanges;
   const inTank = _aqInTankCounts(tank);
-  // "Suits <tank>": its water (where ranges are set), its size, and gets on with the fish already there
-  const suits = sp => (!hasRanges || _aqSpeciesFits(tank, sp)) && !aqIssuesIfAdded(tank, sp).length;
-  const fitsOn2 = _aqGuideFits && tank;
   const list = AQ_SPECIES.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(sp =>
     (!q || [sp[0], ...sp[1]].some(n => n.toLowerCase().includes(q))) &&
-    (!fitsOn2 || suits(sp)));
-  chips.innerHTML = tank ? `<button type="button" class="aq-chart-pill${fitsOn2 ? ' active' : ''}" onclick="aqToggleGuideFits()" title="Its water, size and tankmates all suit ${aqEsc(tank.name)}">
-      ${fitsOn2 ? `Suits ${aqEsc(tank.name)} · ${list.length}` : `Suits ${aqEsc(tank.name)}`}</button>` : '';
-  el.innerHTML = list.length ? list.map(sp => `
+    (q || _aqGuideGroup === 'all' || _aqFishGroup(sp) === _aqGuideGroup));   // a search looks through every group
+  chips.innerHTML = [['all', 'All'], ...AQ_FISH_GROUPS].map(([id, l]) =>
+    `<button type="button" class="aq-chart-pill${!q && _aqGuideGroup === id ? ' active' : ''}" onclick="aqGuideGroup('${id}')">${l}</button>`).join('');
+  chips.classList.add('aq-guide-groups');
+  el.innerHTML = (list.length ? list.map(sp => `
       <div class="aq-guide-row" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
         <div class="aq-guide-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}</div>
         <div class="aq-guide-main">
@@ -117,7 +135,29 @@ function aqRenderGuide() {
         </div>
         ${_aqTempPill(sp[5])}
       </div>`).join('')
-    : `<div class="dash-empty" style="padding:14px 2px">${fitsOn2 ? 'Nothing in the guide suits this tank yet' : 'No matches'}</div>`;
+    : (tank && q ? '' : '<div class="dash-empty" style="padding:14px 2px">No matches</div>'))
+    + _aqAddAnywayHtml('fish', tank, q, raw, AQ_SPECIES.flatMap(sp => [sp[0], ...sp[1]]));
+}
+
+/** Add something that isn't in the guide, by the name typed in the search box. */
+async function aqGuideAddCustom(kind) {
+  const tank = _aqCtxTank(), name = (document.getElementById('aq-guide-q').value || '').trim();
+  if (!tank || !name) return;
+  const input = document.getElementById('app-dialog-input');
+  if (input) input.inputMode = 'numeric';
+  const val = await AQ_HOST.prompt(`How many ${name}?`, { title: `Add ${name}`, defaultValue: '1', confirmLabel: 'Add' });
+  if (input) input.inputMode = '';
+  if (val === null) return;
+  const qty = Math.max(1, parseInt(val, 10) || 1);
+  const key = kind === 'fish' ? 'fish' : 'plants';
+  const list = [...(tank[key] || [])];
+  const j = list.findIndex(x => String(x.name).trim().toLowerCase() === name.toLowerCase() && !x.variant);
+  if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
+  else list.push(kind === 'fish' ? { name, qty, since: AQ_HOST.now() } : { name, qty });
+  await aqSetLivestock(tank.id, key, list);
+  AQ_HOST.toast(`${kind === 'fish' ? '🐟' : '🌿'} ${qty} ${name} added to ${tank.name}`);
+  document.getElementById('aq-guide-q').value = '';
+  aqRenderGuide();
 }
 
 // ── Plants ───────────────────────────────────────────────────────
@@ -131,17 +171,16 @@ function _aqLevelPill(level) {
   return `<span class="aq-level aq-level-${level}">${AQ_PLANT_LEVEL[level]}</span>`;
 }
 
-function _aqRenderPlantList(el, chips, tank, q) {
+function _aqRenderPlantList(el, chips, tank, q, raw) {
   const have = _aqPlantCounts(tank);
   const f = _aqPlantFilters;
   const list = AQ_PLANTS.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(([name, aka, i]) =>
     (!q || [name, ...aka].some(n => n.toLowerCase().includes(q))) &&
     (!f.has('easy') || i.level === 'easy') && (!f.has('low') || i.light === 'low') &&
-    (!f.has('noco2') || i.co2 === 'no') && (!f.has('floating') || i.where === 'floating') &&
-    (!f.has('suits') || !tank || !aqPlantIssues(tank, [name, aka, i]).length));
-  chips.innerHTML = (tank ? `<button type="button" class="aq-chart-pill${f.has('suits') ? ' active' : ''}" onclick="aqTogglePlantFilter('suits')" title="Temperature, pH, CO₂ and fish all suit ${aqEsc(tank.name)}">Suits ${aqEsc(tank.name)}${f.has('suits') ? ' · ' + list.length : ''}</button>` : '')
-    + AQ_PLANT_FILTERS.map(([id, l]) => `<button type="button" class="aq-chart-pill${f.has(id) ? ' active' : ''}" onclick="aqTogglePlantFilter('${id}')">${l}</button>`).join('');
-  el.innerHTML = list.length ? list.map(p => `
+    (!f.has('noco2') || i.co2 === 'no') && (!f.has('floating') || i.where === 'floating'));
+  chips.classList.remove('aq-guide-groups');
+  chips.innerHTML = AQ_PLANT_FILTERS.map(([id, l]) => `<button type="button" class="aq-chart-pill${f.has(id) ? ' active' : ''}" onclick="aqTogglePlantFilter('${id}')">${l}</button>`).join('');
+  el.innerHTML = (list.length ? list.map(p => `
       <div class="aq-guide-row" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
         <div class="aq-guide-art aq-plant-art">🌿</div>
         <div class="aq-guide-main">
@@ -150,7 +189,8 @@ function _aqRenderPlantList(el, chips, tank, q) {
         </div>
         ${_aqLevelPill(p[2].level)}
       </div>`).join('')
-    : '<div class="dash-empty" style="padding:14px 2px">No matches</div>';
+    : (tank && q ? '' : '<div class="dash-empty" style="padding:14px 2px">No matches</div>'))
+    + _aqAddAnywayHtml('plants', tank, q, raw, AQ_PLANTS.flatMap(p => [p[0], ...p[1]]));
 }
 
 /** Plant card: care info, tip, and Add to tank. */
@@ -217,6 +257,6 @@ async function aqGuideAddPlant(i) {
 }
 
 Object.assign(window, {
-  aqOpenGuide, aqCloseGuide, aqGuideTab, aqGuidePickTank, aqToggleGuideFits, aqTogglePlantFilter, aqRenderGuide,
+  aqOpenGuide, aqCloseGuide, aqGuideTab, aqGuideGroup, aqTogglePlantFilter, aqRenderGuide, aqGuideAddCustom,
   aqShowPlant, aqGuideAddPlant, _aqCtxTank,
 });
