@@ -148,7 +148,7 @@ function aqPairIssues(a, b) {
   if (ia.temper === 'aggressive' && ib.temper === 'peaceful' && !_aqHas(ib, 'z')) out.push(`${A} can bully peaceful fish like ${B}`);
   if (ib.temper === 'aggressive' && ia.temper === 'peaceful' && !_aqHas(ia, 'z')) out.push(`${B} can bully peaceful fish like ${A}`);
   if (_aqHas(ia, 'L') && _aqHas(ib, 'L') && (A === 'Betta' || B === 'Betta')) out.push(`Bettas often fight with other labyrinth fish like ${A === 'Betta' ? B : A}`);
-  if (a[5][1] < b[5][0] || b[5][1] < a[5][0]) out.push(`${A} (${a[5][0]}–${a[5][1]}°C) and ${B} (${b[5][0]}–${b[5][1]}°C) need different temperatures`);
+  if (a[5][1] < b[5][0] || b[5][1] < a[5][0]) out.push(`${A} (${aqTempRangeTxt(a[5])}) and ${B} (${aqTempRangeTxt(b[5])}) need different temperatures`);
   return out;
 }
 
@@ -168,17 +168,28 @@ function _aqTankRange(tank, id) {
 function aqPlantIssues(tank, plant) {
   const out = [], [name, , info] = plant;
   if (!tank || !info) return out;
-  [['temp', 'temp', '°C', 'Temperature'], ['ph', 'ph', '', 'pH']].forEach(([id, field, unit, label]) => {
+  [['temp', 'temp'], ['ph', 'ph']].forEach(([id, field]) => {
     const t = _aqTankRange(tank, id), want = info[field];
     if (!t || !want) return;
     if (t.r[1] < want[0] || t.r[0] > want[1]) {
-      const tankTxt = t.r[0] === t.r[1] ? `${t.r[0]}${unit}` : `${t.r[0]}–${t.r[1]}${unit}`;
-      out.push({ key: `pl:${id}:${name}`, level: 'warn', text: `${name} prefers ${label === 'pH' ? 'pH ' : ''}${want[0]}–${want[1]}${unit} — this tank ${t.from === 'ideal' ? 'is set to' : 'last read'} ${label === 'pH' ? 'pH ' : ''}${tankTxt}` });
+      const one = v => id === 'temp' ? `${aqTempNum(v)}${aqTempUnit()}` : `pH ${v}`;
+      const range = r => id === 'temp' ? aqTempRangeTxt(r) : `pH ${r[0]}–${r[1]}`;
+      const tankTxt = t.r[0] === t.r[1] ? one(t.r[0]) : range(t.r);
+      out.push({ key: `pl:${id}:${name}`, level: 'warn', text: `${name} prefers ${range(want)} — this tank ${t.from === 'ideal' ? 'is set to' : 'last read'} ${tankTxt}` });
     }
   });
   if (!AQ_TOUGH_PLANTS.includes(name)) {
     _aqStock(tank).filter(f => _aqHas(f.info, 'p')).forEach(f =>
       out.push({ key: `pl:eat:${name}:${f.sp[0]}`, level: 'warn', text: `${f.sp[0]} may eat or uproot ${name}${info.where === 'attach' ? '' : ' — tough plants like anubias and java fern fare better'}` }));
+  }
+  // Light: against the strongest light in the tank's equipment (only when one has a strength set)
+  const rank = { low: 0, medium: 1, high: 2 };
+  const lights = (tank.equipment || []).filter(e => e.type === 'light' && e.strength);
+  if (lights.length) {
+    const best = lights.reduce((m, e) => Math.max(m, rank[e.strength] ?? 1), 0);
+    const gap = rank[info.light] - best;
+    if (gap > 0) out.push({ key: `pl:light:${name}`, level: gap > 1 ? 'warn' : 'info',
+      text: `${name} likes ${info.light} light — your light is set to ${['low', 'medium', 'high'][best]}` });
   }
   if (info.co2 === 'needed' && !(tank.equipment || []).some(e => e.type === 'co2')) {
     out.push({ key: `pl:co2:${name}`, level: 'info', text: `${name} usually needs CO₂ — there's no CO₂ in this tank's equipment` });
@@ -208,7 +219,7 @@ function aqCompatIssues(tank) {
   stock.forEach(({ sp, info, qty }) => {
     if (!info) return;
     if (info.group > 1 && qty < info.group) out.push({ key: 'g:' + sp[0], level: 'warn', text: `${sp[0]}: happiest in a group of ${info.group} or more — you have ${qty}`, species: [sp[0]] });
-    if (vol && vol < info.tank) out.push({ key: 't:' + sp[0], level: vol < info.tank * 0.6 ? 'bad' : 'warn', text: `${sp[0]}: needs at least ${info.tank} L — this tank is ${Math.round(vol)} L`, species: [sp[0]] });
+    if (vol && vol < info.tank) out.push({ key: 't:' + sp[0], level: vol < info.tank * 0.6 ? 'bad' : 'warn', text: `${sp[0]}: needs at least ${aqMinTankTxt(info.tank)} — this tank is ${aqVolTxt(Math.round(vol))}`, species: [sp[0]] });
     if (qty > 1 && /one male|only one/i.test(info.note)) out.push({ key: 'n:' + sp[0], level: 'info', text: `${sp[0]}: ${info.note.split(' — ')[0]}`, species: [sp[0]] });
   });
   // Plants: one "may eat or uproot" line per fish, naming the plants
@@ -246,7 +257,7 @@ function aqIssuesIfAdded(tank, sp) {
   const info = aqFishInfo(sp), vol = aqVolumeLitres(tank), out = [];
   if (!tank) return out;
   _aqStock(tank).forEach(s => { if (s.sp !== sp) out.push(...aqPairIssues(sp, s.sp)); });
-  if (info && vol && vol < info.tank) out.push(`Needs at least ${info.tank} L — ${tank.name} is ${Math.round(vol)} L`);
+  if (info && vol && vol < info.tank) out.push(`Needs at least ${aqMinTankTxt(info.tank)} — ${tank.name} is ${aqVolTxt(Math.round(vol))}`);
   return out;
 }
 

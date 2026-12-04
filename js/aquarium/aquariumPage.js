@@ -156,7 +156,7 @@ function aqRenderTank() {
   if (!tank) { aqCloseTank(); return; } // deleted elsewhere
   document.getElementById('aq-tank-title').textContent = `${aqTankIcon(tank)} ${tank.name || 'Tank'}`;
   const vol = aqVolumeLitres(tank);
-  document.getElementById('aq-tank-volume').textContent = vol ? `${vol} L` : '';
+  document.getElementById('aq-tank-volume').textContent = vol ? aqVolTxt(vol) : '';
   document.querySelectorAll('.aq-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === _aqTab));
 
   const body = document.getElementById('aq-tank-body');
@@ -287,7 +287,7 @@ function aqToggleLogAll(kind) { _aqLogsAll[kind] = !_aqLogsAll[kind]; aqRenderTa
 function _aqAdviceHtml(tank) {
   const a = aqWaterChangeAdvice(tank);
   if (!a) return '';
-  const u = r => r.param.unit ? ' ' + r.param.unit : '';
+  const u = r => aqParamUnit(r.param) ? ' ' + aqParamUnit(r.param) : '';
   const why = a.reasons.filter(r => !r.stuck).map(r => `<b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> (${r.max > 0 ? `ideal max ${_aqFmtNum(r.max)}` : 'should be 0'})`).join(' · ');
   const stuck = a.reasons.filter(r => r.stuck).map(r => `
       <div class="aq-suggest-warn">⚠️ <b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> is above your ideal max (${_aqFmtNum(r.max)}), but your tap water is ${_aqFmtNum(r.tap)}${u(r)} — water changes alone can't bring it into range. More live plants, mixing in RO water, or a higher range (if your fish are happy) can help.</div>`).join('');
@@ -299,7 +299,7 @@ function _aqAdviceHtml(tank) {
       ${why ? `<div class="aq-advice-why">${why}</div>` : ''}
       ${stuck}
       ${a.repeat ? `<div class="aq-advice-why">That's more than it's safe to change in one go — do ${a.percent}% now, then test again tomorrow.</div>` : ''}
-      ${a.percent ? `<button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${a.litres} L</button>` : ''}
+      ${a.percent ? `<button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${aqVolTxt(a.litres)}</button>` : ''}
       <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. ${tapNote} A guide only — keep an eye on your fish and ask your fish shop if you're unsure.</div>
     </div>`;
 }
@@ -309,8 +309,8 @@ function _aqWaterHtml(tank) {
   const latest = _aqLogs.params[0];
   const tiles = latest ? AQ_PARAMS.map(p => `
     <div class="aq-param-tile">
-      <div class="aq-param-val aq-param-${aqParamStatus(tank, p, latest[p.id]) || 'none'}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(latest[p.id])}</div>
-      <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
+      <div class="aq-param-val aq-param-${aqParamStatus(tank, p, latest[p.id]) || 'none'}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(aqParamVal(p, latest[p.id]))}</div>
+      <div class="aq-param-lbl">${p.label}${aqParamUnit(p) ? ' <span>' + aqParamUnit(p) + '</span>' : ''}</div>
     </div>`).join('') : '';
   const last = tank.lastWaterChange;
   return `
@@ -332,7 +332,7 @@ function _aqWaterHtml(tank) {
         <div class="add-card-title">💧 Water changes</div>
         ${_aqLogs.waterChanges.length ? `<span class="aq-link" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
       </div>
-      <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqEsc(last.litres)} L)` : 'No water changes logged yet'}</div>
+      <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqVolTxt(last.litres)})` : 'No water changes logged yet'}</div>
       <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
     </div>
     <div id="aq-dosing-card">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>
@@ -367,11 +367,11 @@ function _aqChartCardHtml(tank) {
   const since = _aqChartPeriod ? Date.now() - _aqChartPeriod * 86400000 : 0;
   const pts = _aqLogs.params
     .filter(e => e.at && e.at.toMillis() >= since && e[param.id] != null && e[param.id] !== '' && !isNaN(Number(e[param.id])))
-    .map(e => ({ t: e.at.toMillis(), v: Number(e[param.id]), bad: aqOutOfRange(tank, param, e[param.id]) }))
+    .map(e => ({ t: e.at.toMillis(), v: Number(aqParamVal(param, e[param.id])), bad: aqOutOfRange(tank, param, e[param.id]) }))
     .sort((a, b) => a.t - b.t);
   const ideal = aqIdeal(tank, param.id);
   const chart = pts.length
-    ? aqLineChart({ series: [{ name: param.label, cls: '', pts }], band: ideal, unit: param.unit, label: `${param.label} readings over time` })
+    ? aqLineChart({ series: [{ name: param.label, cls: '', pts }], band: ideal && [aqParamVal(param, ideal[0]), aqParamVal(param, ideal[1])], unit: aqParamUnit(param), label: `${param.label} readings over time` })
     : `<div class="dash-empty" style="padding:22px 0">No ${param.label} readings in this period</div>`;
   return `
     <div class="add-card">
@@ -381,7 +381,7 @@ function _aqChartCardHtml(tank) {
       </div>
       <div class="aq-chart-pills">${pills}</div>
       ${chart}
-      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${ideal[0]}–${ideal[1]}${param.unit ? ' ' + param.unit : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} below to shade it here.`}</div>
+      <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${aqParamVal(param, ideal[0])}–${aqParamVal(param, ideal[1])}${aqParamUnit(param) ? ' ' + aqParamUnit(param) : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} below to shade it here.`}</div>
     </div>`;
 }
 
@@ -456,8 +456,8 @@ function _aqIdealSummaryHtml(tank) {
   const canRecommend = (tank.fish || []).some(f => aqMatchSpecies(f.name));
   const tiles = set.map(p => { const r = aqIdeal(tank, p.id); return `
     <div class="aq-param-tile">
-      <div class="aq-param-val aq-ideal-tile-val">${_aqFmtNum(r[0])}–${_aqFmtNum(r[1])}</div>
-      <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
+      <div class="aq-param-val aq-ideal-tile-val">${_aqFmtNum(aqParamVal(p, r[0]))}–${_aqFmtNum(aqParamVal(p, r[1]))}</div>
+      <div class="aq-param-lbl">${p.label}${aqParamUnit(p) ? ' <span>' + aqParamUnit(p) + '</span>' : ''}</div>
     </div>`; }).join('');
   const status = src === 'none' ? 'No ranges set yet'
     : src === 'recommended' ? '<span class="aq-ideal-src rec">✓ Recommended ranges applied</span>'
@@ -481,15 +481,15 @@ function _aqIdealRowsHtml(tank) {
     if (!r) {
       return `
         <div class="aq-ideal-row off">
-          <div class="aq-ideal-head"><b>${p.label}</b>${p.unit ? ` <span>${p.unit}</span>` : ''}
+          <div class="aq-ideal-head"><b>${p.label}</b>${aqParamUnit(p) ? ` <span>${aqParamUnit(p)}</span>` : ''}
             <button class="aq-link-btn" onclick="aqSetIdeal('${tank.id}','${p.id}',[${smin},${smax}])">+ Set range</button></div>
         </div>`;
     }
     const pct = v => ((v - smin) / (smax - smin) * 100).toFixed(1);
     return `
       <div class="aq-ideal-row" data-param="${p.id}">
-        <div class="aq-ideal-head"><b>${p.label}</b>${p.unit ? ` <span>${p.unit}</span>` : ''}
-          <span class="aq-ideal-val" id="aq-ideal-val-${p.id}">${_aqFmtNum(r[0])} – ${_aqFmtNum(r[1])}</span>
+        <div class="aq-ideal-head"><b>${p.label}</b>${aqParamUnit(p) ? ` <span>${aqParamUnit(p)}</span>` : ''}
+          <span class="aq-ideal-val" id="aq-ideal-val-${p.id}">${_aqFmtNum(aqParamVal(p, r[0]))} – ${_aqFmtNum(aqParamVal(p, r[1]))}</span>
           <button class="aq-remove" onclick="aqSetIdeal('${tank.id}','${p.id}',null)" aria-label="Stop tracking ${p.label}">✕</button></div>
         <div class="aq-dual" style="--lo:${pct(r[0])}%;--hi:${pct(r[1])}%">
           <div class="aq-dual-track"></div>
@@ -524,7 +524,7 @@ function aqRenderIdealSheet() {
 function _aqSuggestHtml(tank) {
   if (!(tank.fish || []).length) return '';
   const s = aqSuggestRanges(tank);
-  const fmt = (p, r) => `${p.label} ${r[0]}–${r[1]}${p.unit ? ' ' + p.unit.replace('°dH', '°dH') : ''}`;
+  const fmt = (p, r) => `${p.label} ${aqParamVal(p, r[0])}–${aqParamVal(p, r[1])}${aqParamUnit(p) ? ' ' + aqParamUnit(p) : ''}`;
   const suggested = AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]);
   const applied = suggested.length && suggested.every(p => {
     const cur = aqIdeal(tank, p.id), want = _aqClampToScale(p.id, s.ranges[p.id]); return cur && cur[0] === want[0] && cur[1] === want[1];
@@ -535,7 +535,7 @@ function _aqSuggestHtml(tank) {
       <div class="aq-suggest-title">💡 Suggested for your fish</div>
       ${s.matched.length ? `<div class="aq-suggest-who">${who}</div>` : ''}
       ${suggested.length ? `<div class="aq-suggest-vals">${suggested.map(p => fmt(p, s.ranges[p.id])).join(' · ')}</div>` : ''}
-      ${s.conflicts.map(c => `<div class="aq-suggest-warn">⚠️ No shared ${c.param.label} range: ${aqEsc(c.low.sp[0])} (up to ${c.low.sp[c.param.idx][1]}${c.param.unit ? ' ' + c.param.unit : ''}) vs ${aqEsc(c.high.sp[0])} (from ${c.high.sp[c.param.idx][0]}${c.param.unit ? ' ' + c.param.unit : ''})</div>`).join('')}
+      ${s.conflicts.map(c => `<div class="aq-suggest-warn">⚠️ No shared ${c.param.label} range: ${aqEsc(c.low.sp[0])} (up to ${aqParamVal(c.param, c.low.sp[c.param.idx][1])}${aqParamUnit(c.param) ? ' ' + aqParamUnit(c.param) : ''}) vs ${aqEsc(c.high.sp[0])} (from ${aqParamVal(c.param, c.high.sp[c.param.idx][0])}${aqParamUnit(c.param) ? ' ' + aqParamUnit(c.param) : ''})</div>`).join('')}
       ${s.unknown.length ? `<div class="aq-suggest-unknown">Not in the guide: ${s.unknown.map(aqEsc).join(', ')}</div>` : ''}
       ${!s.matched.length ? '<div class="aq-suggest-unknown">None of these fish are in the guide yet — pick names from the suggestions when adding fish.</div>' : ''}
       ${suggested.length ? (applied
@@ -571,7 +571,7 @@ function aqIdealInput(input, paramId, which) {
   dual.style.setProperty('--lo', pct(lo)); dual.style.setProperty('--hi', pct(hi));
   // Keep the thumb you're dragging on top when they meet
   a.style.zIndex = which === 0 ? 3 : 2; b.style.zIndex = which === 1 ? 3 : 2;
-  document.getElementById('aq-ideal-val-' + paramId).textContent = `${_aqFmtNum(lo)} – ${_aqFmtNum(hi)}`;
+  document.getElementById('aq-ideal-val-' + paramId).textContent = `${_aqFmtNum(aqParamVal(p, lo))} – ${_aqFmtNum(aqParamVal(p, hi))}`;
 }
 
 function aqIdealCommit(tankId, paramId) {
@@ -608,33 +608,34 @@ function aqOpenTankSheet(editId) {
   aqPickTankIcon(aqTankIcon(tank));
   if (tank) {
     document.getElementById('aq-f-name').value = tank.name || '';
-    document.getElementById('aq-f-length').value = tank.lengthCm || '';
-    document.getElementById('aq-f-width').value = tank.widthCm || '';
-    document.getElementById('aq-f-height').value = tank.heightCm || '';
+    document.getElementById('aq-f-length').value = tank.lengthCm ? aqLenNum(tank.lengthCm) : '';
+    document.getElementById('aq-f-width').value = tank.widthCm ? aqLenNum(tank.widthCm) : '';
+    document.getElementById('aq-f-height').value = tank.heightCm ? aqLenNum(tank.heightCm) : '';
     const save = document.getElementById('aq-f-save');
     save.textContent = 'Save Changes';
     save.dataset.editId = editId; // a fresh sheet (e.g. from the FAB) never has this
     document.getElementById('aq-f-cycle-row').style.display = 'none';
   }
+  document.getElementById('aq-f-dims-label').textContent = `Measurements (${aqLenUnit()})`;
   aqPreviewVolume();
 }
 
 function aqPreviewVolume() {
   const v = aqVolumeLitres({
-    lengthCm: document.getElementById('aq-f-length').value,
-    widthCm: document.getElementById('aq-f-width').value,
-    heightCm: document.getElementById('aq-f-height').value,
+    lengthCm: aqLenToCm(document.getElementById('aq-f-length').value),
+    widthCm: aqLenToCm(document.getElementById('aq-f-width').value),
+    heightCm: aqLenToCm(document.getElementById('aq-f-height').value),
   });
-  document.getElementById('aq-f-volume').textContent = v ? `≈ ${v} litres` : 'Enter measurements to calculate volume';
+  document.getElementById('aq-f-volume').textContent = v ? `≈ ${aqVolNum(v)} ${aqVolWord()}` : 'Enter measurements to calculate volume';
 }
 
 function aqSubmitTankForm() {
   const name = document.getElementById('aq-f-name').value.trim();
   const data = {
     name,
-    lengthCm: Number(document.getElementById('aq-f-length').value) || 0,
-    widthCm: Number(document.getElementById('aq-f-width').value) || 0,
-    heightCm: Number(document.getElementById('aq-f-height').value) || 0,
+    lengthCm: aqLenToCm(document.getElementById('aq-f-length').value) || 0,
+    widthCm: aqLenToCm(document.getElementById('aq-f-width').value) || 0,
+    heightCm: aqLenToCm(document.getElementById('aq-f-height').value) || 0,
     icon: _aqTankIcon,
   };
   if (!name) { AQ_HOST.toast('Give your tank a name'); return; }
@@ -700,7 +701,7 @@ function _aqTempColour(t) {
 }
 function _aqTempPill(r) {
   // One solid colour per fish, from the middle of its range
-  return `<span class="aq-temp-pill" style="background:${_aqTempColour((r[0] + r[1]) / 2)}">${r[0]}–${r[1]}°C</span>`;
+  return `<span class="aq-temp-pill" style="background:${_aqTempColour((r[0] + r[1]) / 2)}">${aqTempRangeTxt(r)}</span>`;
 }
 
 function _aqInTankCounts(tank) {
@@ -731,9 +732,9 @@ function aqShowSpecies(i, opts) {
   const info = aqFishInfo(sp);
   const facts = info ? `
       <div class="aq-sp-facts">
-        <div><b>${info.size} cm</b><span>adult size</span></div>
+        <div><b>${aqSizeTxt(info.size)}</b><span>adult size</span></div>
         <div><b>${info.group > 1 ? info.group + '+' : '1+'}</b><span>${info.group > 1 ? 'in a group' : 'alone or pairs'}</span></div>
-        <div><b>${info.tank} L</b><span>min. tank</span></div>
+        <div><b>${aqMinTankTxt(info.tank)}</b><span>min. tank</span></div>
         <div><b class="aq-temper-${info.temper}">${AQ_TEMPER[info.temper]}</b><span>temperament</span></div>
         <div><b>${AQ_SWIMS[info.swims]}</b><span>swims</span></div>
       </div>
@@ -841,13 +842,14 @@ function aqOpenDoseEditSheet() {
   document.getElementById('aq-de-date').value = _aqDateKey(e.at);
   document.getElementById('aq-de-amount').value = e.amount != null ? e.amount : '';
   document.getElementById('aq-de-unit').textContent = (AQ_DOSE_UNITS.find(u => u.id === e.unit) || {}).many || e.unit || '';
-  document.getElementById('aq-de-litres').value = e.litres != null ? e.litres : '';
+  document.getElementById('aq-de-litres').value = e.litres != null ? aqVolNum(e.litres) : '';
+  document.getElementById('aq-de-litres-label').textContent = `For how many ${aqVolWord()}`;
 }
 
 function aqSubmitDoseEdit() {
   const e = _aqEdit; if (!e) return;
   const amount = Number(document.getElementById('aq-de-amount').value);
-  const litres = Number(document.getElementById('aq-de-litres').value);
+  const litres = aqVolToL(document.getElementById('aq-de-litres').value);
   if (!(amount > 0)) { AQ_HOST.toast('Enter how much you added'); return; }
   const data = { at: _aqEntryTs(document.getElementById('aq-de-date').value), amount, litres: litres > 0 ? litres : e.entry.litres || 0 };
   _aqEdit = null;
@@ -870,7 +872,7 @@ function aqPreviewWaterChange() {
   const tank = aqTankById(_aqOpenTankId);
   const pct = Number(document.getElementById('aq-wc-percent').value) || 0;
   const litres = Math.round(aqVolumeLitres(tank) * pct / 10) / 10;
-  document.getElementById('aq-wc-litres').textContent = pct ? `≈ ${litres} litres` : '';
+  document.getElementById('aq-wc-litres').textContent = pct ? `≈ ${aqVolNum(litres)} ${aqVolWord()}` : '';
   return litres;
 }
 
@@ -907,8 +909,8 @@ function aqOpenParamsSheet(opts) {
   document.getElementById('aq-p-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
   document.getElementById('aq-p-fields').innerHTML = (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).map(p => `
     <label class="aq-p-field">
-      <span>${p.label}${p.unit ? ' <em>' + p.unit + '</em>' : ''}</span>
-      <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}" value="${e && e[p.id] != null && e[p.id] !== '' ? aqEsc(e[p.id]) : ''}">
+      <span>${p.label}${aqParamUnit(p) ? ' <em>' + aqParamUnit(p) + '</em>' : ''}</span>
+      <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}" value="${e && e[p.id] != null && e[p.id] !== '' ? aqEsc(aqParamVal(p, e[p.id])) : ''}">
     </label>`).join('');
   document.getElementById('aq-p-notes').value = e ? (e.notes || '') : '';
   _aqFormMode('aq-p', e ? (_aqParamsForTap ? '🚰 Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? '🚰 Log Tap Water Test' : 'Log Test Results'),
@@ -921,7 +923,7 @@ function aqSubmitParams() {
   let any = false;
   (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).forEach(p => {
     const v = document.getElementById('aq-p-' + p.id).value;
-    reading[p.id] = v === '' ? null : Number(v);
+    reading[p.id] = v === '' ? null : aqParamFromInput(p, v);
     if (v !== '') any = true;
   });
   if (!any) { AQ_HOST.toast('Enter at least one result'); return; }

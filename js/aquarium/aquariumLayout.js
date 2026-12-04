@@ -21,6 +21,11 @@ const AQ_TAB_ALIASES = { overview: 'tank', care: 'tank', details: 'water' };
 // ── Settings (this device) ───────────────────────────────────────
 function aqAnimOn() { return AQ_HOST.local.get('anim') !== 'off'; }
 function aqSceneOn() { return AQ_HOST.local.get('scene') !== 'off'; }
+function aqSetUnit(key, v) {
+  AQ_HOST.local.set(key, v);
+  aqRenderTank();
+  if (typeof aqRenderDashWidget === 'function') aqRenderDashWidget();
+}
 function aqSetSetting(key, on) {
   AQ_HOST.local.set(key, on ? 'on' : 'off');
   aqRenderTank();
@@ -72,7 +77,7 @@ function _aqNudgeHtml(tank) {
     </div>`;
   if (aqIsCycling(tank)) return n('🔄', `Cycling · day ${aqCycleDay(tank)} — see how it's going`, "aqSetTab('water')");
   const a = aqWaterChangeAdvice(tank);
-  if (a && a.percent) return n('💧', `<b>Water change recommended: ${a.percent}%</b> (${a.litres} L)`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it');
+  if (a && a.percent) return n('💧', `<b>Water change recommended: ${a.percent}%</b> (${aqVolTxt(a.litres)})`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it');
   if (a) return n('⚠️', `${a.reasons.map(r => r.param.label).join(' & ')} above range`, "aqSetTab('water')");
   if (aqTestDue(tank)) return n('🧪', tank.lastParams ? `Time for a water test — last one ${aqDaysAgo(tank.lastParams.at)}` : 'Log your first water test', 'aqOpenParamsSheet()', 'Test');
   if (!tank.ideal || !Object.keys(tank.ideal).length) return n('🎯', 'Set ideal ranges so the app can check your water', "aqSetTab('water')");
@@ -162,11 +167,11 @@ function _aqHistoryEntries(tank) {
   const out = [];
   const ms = ts => ts && ts.toMillis ? ts.toMillis() : 0;
   const edit = call => `<button class="aq-log-edit" onclick="${call}" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>`;
-  _aqLogs.waterChanges.forEach(e => out.push({ t: ms(e.at), kind: 'wc', icon: '💧', title: `Water change · ${aqEsc(e.percent)}%${e.litres ? ` (${aqEsc(e.litres)} L)` : ''}`, sub: aqEsc(e.notes || ''), action: edit(`aqEditLog('waterChanges','${e.id}')`) }));
+  _aqLogs.waterChanges.forEach(e => out.push({ t: ms(e.at), kind: 'wc', icon: '💧', title: `Water change · ${aqEsc(e.percent)}%${e.litres ? ` (${aqVolTxt(e.litres)})` : ''}`, sub: aqEsc(e.notes || ''), action: edit(`aqEditLog('waterChanges','${e.id}')`) }));
   _aqLogs.params.forEach(e => out.push({ t: ms(e.at), kind: 'test', icon: '🧪', title: 'Water test',
-    sub: AQ_PARAMS.filter(p => e[p.id] != null && e[p.id] !== '').map(p => `<span class="aq-hist-p aq-param-${aqParamStatus(tank, p, e[p.id]) || 'none'}">${p.label} ${aqEsc(e[p.id])}</span>`).join(' ') + (e.notes ? ' — ' + aqEsc(e.notes) : ''),
+    sub: AQ_PARAMS.filter(p => e[p.id] != null && e[p.id] !== '').map(p => `<span class="aq-hist-p aq-param-${aqParamStatus(tank, p, e[p.id]) || 'none'}">${p.label} ${aqEsc(aqParamVal(p, e[p.id]))}${p.id === 'temp' ? aqTempUnit() : ''}</span>`).join(' ') + (e.notes ? ' — ' + aqEsc(e.notes) : ''),
     action: edit(`aqEditLog('params','${e.id}')`) }));
-  _aqLogs.doses.forEach(e => out.push({ t: ms(e.at), kind: 'dose', icon: '🧴', title: `${aqEsc(e.name)} · ${aqEsc(aqFmtDose(e.amount, e.unit))}`, sub: e.litres ? `for ${aqEsc(e.litres)} L` : '', action: edit(`aqEditLog('doses','${e.id}')`) }));
+  _aqLogs.doses.forEach(e => out.push({ t: ms(e.at), kind: 'dose', icon: '🧴', title: `${aqEsc(e.name)} · ${aqEsc(aqFmtDose(e.amount, e.unit))}`, sub: e.litres ? `for ${aqVolTxt(e.litres)}` : '', action: edit(`aqEditLog('doses','${e.id}')`) }));
   // Feeds: one row per day ("Fed 2×"), task ticks one row each
   const feedDays = {};
   _aqLogs.activity.forEach(e => {
@@ -253,7 +258,7 @@ function _aqSetupHtml(tank) {
         <span class="aq-equip-icon">${icon}</span>
         <div class="aq-equip-main">
           <div class="aq-equip-name">${aqEsc(e.name || label)}</div>
-          <div class="aq-equip-meta">${[label, since ? 'since ' + since : '', filterTask && filterTask.lastDone ? `rinsed ${aqDaysAgo(filterTask.lastDone)}` : ''].filter(Boolean).join(' · ')}</div>
+          <div class="aq-equip-meta">${[label, e.type === 'light' && e.strength ? AQ_PLANT_LIGHT[e.strength] : '', since ? 'since ' + since : '', filterTask && filterTask.lastDone ? `rinsed ${aqDaysAgo(filterTask.lastDone)}` : ''].filter(Boolean).join(' · ')}</div>
           ${e.notes ? `<div class="aq-equip-notes">${aqEsc(e.notes)}</div>` : ''}
         </div>
         <span class="aq-pencil">✎</span>
@@ -270,8 +275,8 @@ function _aqSetupHtml(tank) {
         <div class="add-card-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</div>
         <span class="aq-link" onclick="aqOpenTankSheet('${tank.id}')">Edit</span>
       </div>
-      <div class="aq-dims">${aqEsc(tank.lengthCm)} × ${aqEsc(tank.widthCm)} × ${aqEsc(tank.heightCm)} cm <span>(L × W × H)</span></div>
-      ${vol ? `<div class="aq-hint">≈ ${vol} litres</div>` : ''}
+      <div class="aq-dims">${aqLenNum(tank.lengthCm)} × ${aqLenNum(tank.widthCm)} × ${aqLenNum(tank.heightCm)} ${aqLenUnit()} <span>(L × W × H)</span></div>
+      ${vol ? `<div class="aq-hint">≈ ${aqVolNum(vol)} ${aqVolWord()}</div>` : ''}
       <label class="aq-setting">
         <span><b>Show on Today</b><span class="aq-setting-hint">This tank's card on your Today page</span></span>
         <input type="checkbox" ${tank.onDashboard !== false ? 'checked' : ''} onchange="aqToggleOnDashboard('${tank.id}')">
@@ -310,6 +315,11 @@ function _aqSetupHtml(tank) {
       <div class="add-card-title">✨ Settings</div>
       ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
       ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation the first time you log each task in a day')}
+      ${toggle('daynight', AQ_HOST.local.get('daynight') !== 'off', 'Day and night', 'The living tank dims in the evening and brightens in the morning')}
+      <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
+        <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
+      <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>
+        <div class="aq-feed-sched">${[['C', '°C'], ['F', '°F']].map(([v, l]) => `<button class="${(aqFahr() ? 'F' : 'C') === v ? 'active' : ''}" onclick="aqSetUnit('unitTemp','${v}')">${l}</button>`).join('')}</div></div>
       <div class="aq-hint">These apply to all your tanks on this device.</div>
     </div>
 
@@ -330,6 +340,12 @@ function aqOpenEquipSheet(i) {
     <div class="aq-form-label">Type</div>
     <div class="aq-equip-types">${AQ_EQUIP_TYPES.map(([id, icon, l]) => `
       <button class="aq-chart-pill${(e.type || 'filter') === id ? ' active' : ''}" data-type="${id}" onclick="aqPickEquipType(this)">${icon} ${l}</button>`).join('')}</div>
+    <div id="aq-eq-strength-wrap"${(e.type || 'filter') === 'light' ? '' : ' style="display:none"'}>
+      <div class="aq-form-label">How strong is it?</div>
+      <div class="aq-equip-strength">${[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([id, l]) => `
+        <button class="aq-chart-pill${(e.strength || 'medium') === id ? ' active' : ''}" data-strength="${id}" onclick="aqPickEquipType(this)">${l}</button>`).join('')}</div>
+      <div class="aq-hint">Low: a basic light that came with the tank. High: a strong planted-tank light. Used to check your plants.</div>
+    </div>
     <div class="aq-form-label">Make and model</div>
     <input type="text" id="aq-eq-name" value="${aqEsc(e.name || '')}" placeholder="e.g. Fluval 207" maxlength="80">
     <div class="aq-form-label">Since <span class="aq-opt">(optional)</span></div>
@@ -342,13 +358,15 @@ function aqOpenEquipSheet(i) {
 
 function aqPickEquipType(btn) {
   btn.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+  if (btn.dataset.type) document.getElementById('aq-eq-strength-wrap').style.display = btn.dataset.type === 'light' ? '' : 'none';
 }
 
 function aqSubmitEquip() {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   const type = (document.querySelector('.aq-equip-types .active') || {}).dataset?.type || 'other';
+  const strength = type === 'light' ? ((document.querySelector('.aq-equip-strength .active') || {}).dataset?.strength || 'medium') : null;
   const item = {
-    type, name: document.getElementById('aq-eq-name').value.trim(),
+    type, strength, name: document.getElementById('aq-eq-name').value.trim(),
     since: document.getElementById('aq-eq-since').value || null,
     notes: document.getElementById('aq-eq-notes').value.trim(),
   };
@@ -374,7 +392,7 @@ function aqNoSceneHtml(tank) {
 }
 
 Object.assign(window, {
-  AQ_TANK_TABS, AQ_TAB_ALIASES, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
+  AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
   aqHistoryFilter, aqHistoryMore, aqDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
   _aqTankTabHtml, _aqResidentsTabHtml, _aqHistoryTabHtml, _aqSetupHtml,
 });

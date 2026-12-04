@@ -82,7 +82,7 @@ function aqTapCardHtml(tank) {
     return v == null ? '' : `
       <div class="aq-param-tile">
         <div class="aq-param-val aq-param-${aqParamStatus(tank, p, v) || 'none'}">${_aqFmtNum(v)}</div>
-        <div class="aq-param-lbl">${p.label}${p.unit ? ' <span>' + p.unit + '</span>' : ''}</div>
+        <div class="aq-param-lbl">${p.label}${aqParamUnit(p) ? ' <span>' + aqParamUnit(p) + '</span>' : ''}</div>
       </div>`;
   }).join('');
   const warn = aqTapMismatches(tank).map(m => {

@@ -760,3 +760,14 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-guide-custom .aq-guide-name { color: var(--aq-blue); }
 .aq-scene-add { display: flex; align-items: center; justify-content: center; margin: 10px auto 0; width: 44px; height: 44px; border-radius: 50%;
   border: none; background: var(--aq-blue); color: #fff; font-size: 24px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+
+/* ── Day and night in the living tank ────────────────────────────── */
+.aq-scene-tint { position: absolute; inset: 0; z-index: 4; pointer-events: none; transition: background 2s; }
+.aq-time-dawn .aq-scene-tint { background: linear-gradient(180deg, rgba(255, 196, 150, .28), rgba(255, 220, 190, .08)); }
+.aq-time-dusk .aq-scene-tint { background: linear-gradient(180deg, rgba(255, 140, 80, .26), rgba(120, 80, 160, .14)); }
+.aq-time-night .aq-scene-tint { background: linear-gradient(180deg, rgba(10, 22, 70, .55), rgba(5, 12, 40, .45)); }
+.aq-time-night .aq-scene-rays { opacity: .15; }
+.aq-time-night .aq-scene-empty { color: #E3EEF7; }
+.aq-equip-strength { display: flex; gap: 6px; }
+.aq-setting-seg { cursor: default; }
+.aq-setting-seg .aq-feed-sched { flex-shrink: 0; }

@@ -131,7 +131,7 @@ function aqRenderGuide() {
         <div class="aq-guide-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}</div>
         <div class="aq-guide-main">
           <div class="aq-guide-name">${aqEsc(sp[0])}${inTank[sp[0]] ? ` <span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</div>
-          ${aqFishInfo(sp) ? `<div class="aq-guide-meta">${aqFishInfo(sp).size} cm · ${aqFishInfo(sp).group > 1 ? `groups of ${aqFishInfo(sp).group}+` : 'alone or pairs'} · ${aqFishInfo(sp).tank} L+</div>` : ''}
+          ${aqFishInfo(sp) ? `<div class="aq-guide-meta">${aqSizeTxt(aqFishInfo(sp).size)} · ${aqFishInfo(sp).group > 1 ? `groups of ${aqFishInfo(sp).group}+` : 'alone or pairs'} · ${aqMinTankTxt(aqFishInfo(sp).tank)}+</div>` : ''}
         </div>
         ${_aqTempPill(sp[5])}
       </div>`).join('')
@@ -223,7 +223,7 @@ function aqShowPlant(i, opts) {
         ${row('Light', AQ_PLANT_LIGHT[info.light])}
         ${row('CO₂', AQ_PLANT_CO2[info.co2])}
         ${row('Growth', AQ_PLANT_GROWTH[info.growth])}
-        ${row('Temp', `${info.temp[0]}–${info.temp[1]}°C${mark(info.temp, tempIdeal)}`)}
+        ${row('Temp', `${aqTempRangeTxt(info.temp)}${mark(info.temp, tempIdeal)}`)}
         ${row('pH', `${info.ph[0]}–${info.ph[1]}${mark(info.ph, phIdeal)}`)}
       </div>
       <div class="aq-sp-tip">💡 ${aqEsc(info.tip)}</div>

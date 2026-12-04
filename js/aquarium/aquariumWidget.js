@@ -78,7 +78,7 @@ function _aqDashCardBody(tank) {
         ${[...new Set([...AQ_WC_CHOICES, ...(rec ? [rec] : [])])].sort((a, b) => a - b).map(p => `
           <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashWaterChange('${tank.id}', ${p}, this)">
             <div class="luna-dash-step-circle aq-wc-pct${p === rec ? ' aq-wc-rec' : ''}">${p}%</div>
-            <div class="luna-dash-step-label">${Math.round(aqVolumeLitres(tank) * p / 10) / 10} L</div>
+            <div class="luna-dash-step-label">${aqVolTxt(aqVolumeLitres(tank) * p / 100)}</div>
           </div>`).join('')}
         <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashCloseWc('${tank.id}')">
           <div class="luna-dash-step-circle aq-wc-cancel">✕</div>

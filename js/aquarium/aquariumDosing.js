@@ -81,7 +81,7 @@ function aqFmtDose(v, unitId) {
 }
 
 function aqFmtLabel(p) {
-  return `${_aqNumTxt(p.amount)} ${Number(p.amount) === 1 ? _aqUnit(p.unit).one : _aqUnit(p.unit).many} per ${_aqNumTxt(p.perLitres)} L`;
+  return `${_aqNumTxt(p.amount)} ${Number(p.amount) === 1 ? _aqUnit(p.unit).one : _aqUnit(p.unit).many} per ${_aqNumTxt(aqVolNum(p.perLitres))} ${aqVolUnit()}`;
 }
 function _aqNumTxt(v) { return String(Math.round(Number(v) * 100) / 100); }
 function _aqLitresTxt(l) { return String(Math.round(l * 10) / 10); }
@@ -127,7 +127,8 @@ function aqOpenProductSheet(editId) {
   document.getElementById('aq-pr-type').value = p ? p.type : (cond ? 'fertiliser' : 'conditioner');
   document.getElementById('aq-pr-amount').value = p ? p.amount : '';
   document.getElementById('aq-pr-unit').value = p ? p.unit : 'ml';
-  document.getElementById('aq-pr-litres').value = p ? p.perLitres : '';
+  document.getElementById('aq-pr-litres').value = p ? (aqUS() ? Math.round(p.perLitres / AQ_GAL * 1000) / 1000 : p.perLitres) : '';
+  document.getElementById('aq-pr-vol-unit').textContent = aqVolUnit();
   document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
   document.getElementById('aq-pr-cond').checked = p ? !!(cond && cond.id === p.id) : !cond;
   document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
@@ -147,7 +148,7 @@ function aqSubmitProduct() {
     type: document.getElementById('aq-pr-type').value,
     amount: Number(document.getElementById('aq-pr-amount').value),
     unit: document.getElementById('aq-pr-unit').value,
-    perLitres: Number(document.getElementById('aq-pr-litres').value),
+    perLitres: aqVolToL(document.getElementById('aq-pr-litres').value),
     note: document.getElementById('aq-pr-note').value.trim(),
   };
   const isCond = document.getElementById('aq-pr-cond').checked;
@@ -191,7 +192,7 @@ function _aqDoseLitres(tank) {
   const vol = aqVolumeLitres(tank);
   if (_aqDose.choice === 'wc') return _aqDose.wcLitres;
   if (_aqDose.choice === 'whole') return vol;
-  if (_aqDose.choice === 'other') return Number((document.getElementById('aq-dose-other') || {}).value) || 0;
+  if (_aqDose.choice === 'other') return aqVolToL((document.getElementById('aq-dose-other') || {}).value) || 0;
   return vol * _aqDose.choice / 100;
 }
 
@@ -218,9 +219,9 @@ function aqRenderDose() {
     <div class="aq-dose-choices">
       ${choices.map(([c, l, L]) => `
         <button class="aq-dose-choice${_aqDose.choice === c ? ' active' : ''}" onclick="aqDoseChoose(${typeof c === 'number' ? c : `'${c}'`})">
-          <b>${l}</b>${L != null ? `<span>${_aqLitresTxt(L)} L</span>` : '<span>litres</span>'}</button>`).join('')}
+          <b>${l}</b>${L != null ? `<span>${aqVolTxt(L)}</span>` : `<span>${aqVolWord()}</span>`}</button>`).join('')}
     </div>
-    ${_aqDose.choice === 'other' ? `<input type="number" inputmode="decimal" min="0" step="0.5" id="aq-dose-other" placeholder="Litres" value="${aqEsc(otherVal)}" oninput="aqRenderDoseResult()">` : ''}
+    ${_aqDose.choice === 'other' ? `<input type="number" inputmode="decimal" min="0" step="0.5" id="aq-dose-other" placeholder="${aqUS() ? 'Gallons' : 'Litres'}" value="${aqEsc(otherVal)}" oninput="aqRenderDoseResult()">` : ''}
     <div class="aq-dose-result" id="aq-dose-result"></div>
     ${p.note ? `<div class="aq-dose-note">📝 ${aqEsc(p.note)}</div>` : ''}
     <div class="aq-hint">Always double-check against the product label.</div>
@@ -234,8 +235,8 @@ function aqRenderDoseResult() {
   if (!p || !tank || !out) return;
   const litres = _aqDoseLitres(tank);
   out.innerHTML = litres > 0
-    ? `<div class="aq-dose-amount">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))}</div><div class="aq-dose-for">for ${_aqLitresTxt(litres)} L of water</div><div class="aq-sp-note">Worked out from the dose you entered — always check the product label, especially for medication.</div>`
-    : '<div class="aq-dose-for">Enter how many litres</div>';
+    ? `<div class="aq-dose-amount">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))}</div><div class="aq-dose-for">for ${aqVolTxt(litres)} of water</div><div class="aq-sp-note">Worked out from the dose you entered — always check the product label, especially for medication.</div>`
+    : `<div class="aq-dose-for">Enter how many ${aqVolWord()}</div>`;
   document.getElementById('aq-dose-log').disabled = !(litres > 0);
 }
 
