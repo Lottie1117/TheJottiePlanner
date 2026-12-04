@@ -982,7 +982,7 @@
   <input type="text" id="aq-f-name" placeholder="Tank name (e.g. Living room tank)">
   <div class="aq-form-label">Icon</div>
   <div class="aq-icon-pick" id="aq-f-icons"></div>
-  <div class="aq-form-label">Measurements (cm)</div>
+  <div class="aq-form-label" id="aq-f-dims-label">Measurements (cm)</div>
   <div class="row">
     <input type="number" inputmode="decimal" min="0" id="aq-f-length" placeholder="Length" oninput="aqPreviewVolume()">
     <input type="number" inputmode="decimal" min="0" id="aq-f-width" placeholder="Width" oninput="aqPreviewVolume()">
@@ -1014,8 +1014,8 @@
     <input type="number" inputmode="decimal" min="0" step="any" id="aq-pr-amount" placeholder="2" aria-label="Amount">
     <select id="aq-pr-unit" aria-label="Unit"></select>
     <span>per</span>
-    <input type="number" inputmode="decimal" min="0" step="any" id="aq-pr-litres" placeholder="1" aria-label="Litres">
-    <span>L</span>
+    <input type="number" inputmode="decimal" min="0" step="any" id="aq-pr-litres" placeholder="1" aria-label="Volume">
+    <span id="aq-pr-vol-unit">L</span>
   </div>
   <textarea id="aq-pr-note" placeholder="Notes (optional) — e.g. double dose for new tanks"></textarea>
   <label class="aq-check-row">
@@ -1065,7 +1065,7 @@
     <input type="number" inputmode="decimal" min="0" step="any" id="aq-de-amount" aria-label="Amount">
     <span id="aq-de-unit"></span>
   </div>
-  <div class="aq-form-label">For how many litres</div>
+  <div class="aq-form-label" id="aq-de-litres-label">For how many litres</div>
   <input type="number" inputmode="decimal" min="0" step="any" id="aq-de-litres" aria-label="Litres">
   <button class="btn-primary" onclick="aqSubmitDoseEdit()">Save Changes</button>
   <button class="aq-btn-ghost aq-delete-entry" onclick="aqDeleteEditing()">Delete entry</button>

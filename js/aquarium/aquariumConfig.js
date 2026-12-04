@@ -69,6 +69,30 @@ function aqOutOfRange(tank, param, v) {
 
 const AQ_DEFAULT_WC_PERCENT = 25;
 
+// ── Units (set per device in ⚙ Setup → Settings). Data is always stored in litres, cm and °C. ──
+const AQ_GAL = 3.78541, AQ_IN = 2.54;
+function aqUS() { return AQ_HOST.local.get('unitVol') === 'gal'; }
+function aqFahr() { return AQ_HOST.local.get('unitTemp') === 'F'; }
+function aqVolUnit() { return aqUS() ? 'gal' : 'L'; }
+function aqVolWord() { return aqUS() ? 'gallons' : 'litres'; }
+function aqVolNum(l) { const v = Number(l) || 0; return Math.round((aqUS() ? v / AQ_GAL : v) * 10) / 10; }
+function aqVolTxt(l) { return `${aqVolNum(l)} ${aqVolUnit()}`; }
+function aqVolToL(v) { return aqUS() ? Number(v) * AQ_GAL : Number(v); }
+/** Guide sizes, as whole numbers ("54 L" / "14 gal"). */
+function aqMinTankTxt(l) { return aqUS() ? `${Math.round(l / AQ_GAL)} gal` : `${l} L`; }
+function aqLenUnit() { return aqUS() ? 'in' : 'cm'; }
+function aqLenNum(cm) { const v = Number(cm) || 0; return aqUS() ? Math.round(v / AQ_IN * 10) / 10 : v; }
+function aqLenToCm(v) { return aqUS() ? Math.round(Number(v) * AQ_IN * 10) / 10 : Number(v); }
+function aqSizeTxt(cm) { return aqUS() ? `${Math.round(cm / AQ_IN * 10) / 10} in` : `${cm} cm`; }
+function aqTempUnit() { return aqFahr() ? '°F' : '°C'; }
+function aqTempNum(c) { const v = Number(c); return aqFahr() ? Math.round((v * 9 / 5 + 32) * 10) / 10 : v; }
+function aqTempToC(v) { return aqFahr() ? Math.round((Number(v) - 32) * 5 / 9 * 10) / 10 : Number(v); }
+function aqTempRangeTxt(r) { return aqFahr() ? `${Math.round(r[0] * 9 / 5 + 32)}–${Math.round(r[1] * 9 / 5 + 32)}°F` : `${r[0]}–${r[1]}°C`; }
+/** Water parameters: only temperature changes unit. */
+function aqParamUnit(p) { return p.id === 'temp' ? aqTempUnit() : p.unit; }
+function aqParamVal(p, v) { return p.id === 'temp' && v != null && v !== '' && !isNaN(Number(v)) ? aqTempNum(v) : v; }
+function aqParamFromInput(p, v) { return p.id === 'temp' ? aqTempToC(v) : Number(v); }
+
 /** Rectangular tank volume in litres from cm dimensions (1 L = 1000 cm³). */
 function aqVolumeLitres(t) {
   const l = Number(t.lengthCm), w = Number(t.widthCm), h = Number(t.heightCm);
@@ -93,3 +117,5 @@ window.aqParamStatus = aqParamStatus;
 window.AQ_TEST_EVERY_DAYS = AQ_TEST_EVERY_DAYS;
 window.aqVolumeLitres = aqVolumeLitres;
 window.aqDefaultTasksMap = aqDefaultTasksMap;
+
+Object.assign(window, { aqUS, aqFahr, aqVolUnit, aqVolWord, aqVolNum, aqVolTxt, aqVolToL, aqMinTankTxt, aqLenUnit, aqLenNum, aqLenToCm, aqSizeTxt, aqTempUnit, aqTempNum, aqTempToC, aqTempRangeTxt, aqParamUnit, aqParamVal, aqParamFromInput });

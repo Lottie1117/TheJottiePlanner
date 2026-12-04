@@ -760,3 +760,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-guide-custom .aq-guide-name { color: var(--aq-blue); }
 .aq-scene-add { display: flex; align-items: center; justify-content: center; margin: 10px auto 0; width: 44px; height: 44px; border-radius: 50%;
   border: none; background: var(--aq-blue); color: #fff; font-size: 24px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+
+.aq-equip-strength { display: flex; gap: 6px; }
+.aq-setting-seg { cursor: default; }
+.aq-setting-seg .aq-feed-sched { flex-shrink: 0; }
