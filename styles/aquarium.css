@@ -750,3 +750,13 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
   font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .aq-flag-toggle { display: block; margin: 6px 0 0; }
 .aq-flag-hidden .aq-compat { color: var(--muted); }
+.aq-guide-tip { font-size: 13px; line-height: 1.4; background: var(--aq-blue-light); border-radius: 12px; padding: 9px 12px; margin: 0 0 10px; }
+:root[data-theme="dark"] .aq-guide-tip { background: #1E3446; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-guide-tip { background: #1E3446; } }
+.aq-guide-groups { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -2px; margin-right: -2px; padding: 0 2px; }
+.aq-guide-groups::-webkit-scrollbar { display: none; }
+.aq-guide-groups .aq-chart-pill { white-space: nowrap; flex-shrink: 0; }
+.aq-guide-custom .aq-guide-art { font-size: 22px; font-weight: 800; color: var(--aq-blue); }
+.aq-guide-custom .aq-guide-name { color: var(--aq-blue); }
+.aq-scene-add { display: flex; align-items: center; justify-content: center; margin: 10px auto 0; width: 44px; height: 44px; border-radius: 50%;
+  border: none; background: var(--aq-blue); color: #fff; font-size: 24px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
