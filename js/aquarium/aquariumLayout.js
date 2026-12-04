@@ -315,7 +315,6 @@ function _aqSetupHtml(tank) {
       <div class="add-card-title">✨ Settings</div>
       ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
       ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation the first time you log each task in a day')}
-      ${toggle('daynight', AQ_HOST.local.get('daynight') !== 'off', 'Day and night', 'The living tank dims in the evening and brightens in the morning')}
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
         <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>

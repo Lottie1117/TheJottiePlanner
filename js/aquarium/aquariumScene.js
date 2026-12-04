@@ -203,7 +203,6 @@ function aqSceneHtml(tank, opts) {
   const compact = !!(opts && opts.compact);
   const fish = aqSceneFish(tank);
   const murky = aqWaterHealth(tank).state === 'bad';
-  const phase = aqDayPhase();
   const hidden = (tank.fish || []).filter(f => { const sp = aqMatchSpecies(f.name); return !(sp && aqSpeciesArt(sp)); }).length;
   const tap = f => compact ? '' : ` onclick="aqSceneTap(this, ${AQ_SPECIES.indexOf(f.sp)})" role="button"`;
   const swimmers = fish.map(f => f.glass ? `
@@ -214,7 +213,7 @@ function aqSceneHtml(tank, opts) {
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''} aq-time-${phase}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '') + f.art).join('|') + murky + phase + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '') + f.art).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
       ${compact ? '' : '<button class="aq-scene-edit" onclick="event.stopPropagation(); aqOpenLookSheet()" aria-label="Change the tank\'s look"><span class="aq-pencil">✎</span></button>'}
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
@@ -226,16 +225,8 @@ function aqSceneHtml(tank, opts) {
       ${!fish.length ? `<div class="aq-scene-empty">${compact ? '' : (tank.fish || []).length ? 'Your fish don\'t have pictures yet — more are on the way 🎨'
         : `<div>Add fish and they'll swim in here<button class="aq-scene-add" onclick="event.stopPropagation(); aqOpenGuide('fish')" aria-label="Add fish">＋</button></div>`}</div>` : ''}
       ${murky ? '<div class="aq-scene-murk"></div>' : ''}
-      ${phase !== 'day' ? '<div class="aq-scene-tint"></div>' : ''}
     </div>
     ${!compact && fish.length && hidden ? `<div class="aq-scene-note">${hidden === 1 ? '1 species without a picture yet isn\'t' : `${hidden} species without pictures yet aren't`} shown</div>` : ''}`;
-}
-
-/** Lighting for the time of day (this device's clock): 'dawn' | 'day' | 'dusk' | 'night'. Off in Settings → 'day'. */
-function aqDayPhase() {
-  if (AQ_HOST.local.get('daynight') === 'off') return 'day';
-  const h = new Date().getHours();
-  return h >= 21 || h < 6 ? 'night' : h < 8 ? 'dawn' : h >= 18 ? 'dusk' : 'day';
 }
 
 /** Tap a swimmer: a bubble with its name (or its species if it has no name). */
@@ -263,5 +254,4 @@ window.aqRenderLookSheet = aqRenderLookSheet;
 aqOnUpdate(() => aqRenderLookSheet());
 window.aqSceneAspect = _aqSceneAspect;
 window.aqSceneTap = aqSceneTap;
-window.aqDayPhase = aqDayPhase;
 window.aqSceneFish = aqSceneFish;
