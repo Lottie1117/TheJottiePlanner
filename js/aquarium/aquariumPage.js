@@ -601,7 +601,10 @@ function aqPickTankIcon(icon) {
 }
 
 function aqOpenTankSheet(editId) {
-  _aqOpenSheet('aquarium', editId ? 'Edit Tank' : 'Add Tank');
+  if (!editId) { aqStartSetup(); return; }   // new tanks: the step-by-step setup (aquariumSetup.js)
+  window._aqEditingTankSheet = true;
+  _aqOpenSheet('aquarium', 'Edit Tank');
+  window._aqEditingTankSheet = false;
   const tank = editId && aqTankById(editId);
   document.getElementById('aq-f-icons').innerHTML = AQ_TANK_ICONS.map(i =>
     `<button type="button" data-icon="${i}" onclick="aqPickTankIcon('${i}')" aria-label="Icon ${i}">${i}</button>`).join('');

@@ -799,3 +799,33 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-wc-mode button { flex: 1; }
 #aq-wc-amount .aq-dose-choices { margin-bottom: 8px; }
 .aq-fast-btn, .aq-wide-btn { width: 100%; height: auto; min-height: 44px; margin-top: 10px; }
+
+/* ── First tank setup ───────────────────────────────────────────── */
+.aq-setup-dots { display: flex; justify-content: center; gap: 6px; margin: -2px 0 10px; }
+.aq-setup-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.aq-setup-dots span.done { background: var(--aq-blue); opacity: .45; }
+.aq-setup-dots span.on { background: var(--aq-blue); width: 22px; border-radius: 999px; }
+.aq-setup-back { display: block; margin: 0 0 6px; }
+.aq-setup-q { font-size: 20px; font-weight: 800; margin: 4px 0 10px; line-height: 1.25; }
+.aq-setup-next { margin-top: 16px; }
+.aq-setup-dims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.aq-setup-dims label span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.aq-setup-dims input { width: 100%; box-sizing: border-box; margin: 0 !important; }
+.aq-setup-vol { text-align: center; font-size: 15px; color: var(--muted); margin: 14px 0 0; }
+.aq-setup-vol b { color: var(--aq-blue); font-size: 20px; }
+.aq-setup-choice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; margin-bottom: 10px;
+  border: 1.5px solid var(--border); border-radius: 16px; background: var(--card); font: inherit; color: var(--text); cursor: pointer; }
+.aq-setup-choice.active, .aq-setup-choice:active { border-color: var(--aq-blue); background: var(--aq-blue-light); }
+.aq-setup-choice-icon { font-size: 30px; }
+.aq-setup-choice b { display: block; font-size: 16px; }
+.aq-setup-choice small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.aq-setup-chosen { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.aq-setup-chosen span { background: var(--aq-blue-light); color: var(--aq-blue); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.aq-setup-fish { max-height: 42vh; overflow-y: auto; margin: 8px -4px 0; padding: 0 4px; }
+.aq-setup-fish-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+.aq-setup-fish-row.on .aq-guide-name { color: var(--aq-blue); }
+.aq-setup-done { text-align: center; padding: 6px 0 4px; }
+.aq-setup-done-icon { font-size: 54px; }
+.aq-setup-done ul { text-align: left; margin: 8px 0 18px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+:root[data-theme="dark"] .aq-setup-choice.active, :root[data-theme="dark"] .aq-setup-chosen span { background: #1E3446; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-setup-choice.active, :root:not([data-theme="light"]) .aq-setup-chosen span { background: #1E3446; } }
