@@ -177,7 +177,7 @@ function aqOpenFeedSheet() {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   _aqOpenSheet('aquarium-feed', '🍤 What are you feeding?');
   const yest = _aqFoodsOn(1), before = _aqFoodsOn(2);
-  const same = yest.length === 1 && before.length === 1 && yest[0] === before[0] ? yest[0] : null;
+  const same = tank.foodNudge !== false && yest.length === 1 && before.length === 1 && yest[0] === before[0] ? yest[0] : null;
   document.getElementById('aq-feed-sheet').innerHTML = `
     <div class="aq-feed-recent">
       ${_aqFoodsOn(0).length ? `<div><b>Today:</b> ${aqEsc(_aqFoodsOn(0).join(', '))}</div>` : ''}
@@ -230,6 +230,11 @@ function _aqFoodsCardHtml(tank) {
         <button class="aq-btn-ghost" onclick="aqAddFoodInput()">Add</button>
       </div>
       ${sugg.length ? `<div class="aq-chart-pills">${sugg.map(s => `<button class="aq-chart-pill" onclick="aqAddFood('${s}')">+ ${s}</button>`).join('')}</div>` : ''}
+      ${foods.length ? `
+      <label class="aq-setting">
+        <span><b>Remind me to mix up foods</b><span class="aq-setting-hint">A nudge on Feed after the same food two days running</span></span>
+        <input type="checkbox" ${tank.foodNudge !== false ? 'checked' : ''} onchange="aqUpdateTank('${tank.id}', { foodNudge: this.checked })">
+      </label>` : ''}
     </div>`;
 }
 
