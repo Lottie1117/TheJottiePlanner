@@ -114,6 +114,8 @@ function openBottomSheet(section) {
   if (section === 'lists') renderNoteItemForm();
   // For shopping: render Quick Add suggestion pills
   if (section === 'shopping') renderShopQuickAdd();
+  // Aquarium: "Add Tank" (e.g. from the + button) opens the step-by-step tank setup instead
+  if (section === 'aquarium' && !window._aqEditingTankSheet && typeof aqStartSetup === 'function') { aqStartSetup(); return; }
   // For glimmers: reset tags, render preset buttons, wire image input
   if (section === 'glimmers') {
     if (typeof hhHas === 'function' && !hhHas('photoGlimmers')) {
