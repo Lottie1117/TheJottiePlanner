@@ -786,3 +786,12 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-food-chip button { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 0 4px; }
 .aq-food-add input { flex: 1; margin: 0 !important; }
 .aq-food-add .aq-btn-ghost { height: auto; padding: 8px 16px; }
+.aq-food-btn { position: relative; }
+.aq-food-btn.selected { border-color: var(--aq-blue); background: var(--aq-blue-light); }
+.aq-food-tick { position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--aq-blue); color: #fff;
+  font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center; }
+.aq-food-btn.selected .aq-food-tick { display: flex; }
+.aq-feed-go { margin-top: 14px; }
+.aq-feed-go:disabled { opacity: .5; }
+:root[data-theme="dark"] .aq-food-btn.selected { background: #1E3446; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-food-btn.selected { background: #1E3446; } }
