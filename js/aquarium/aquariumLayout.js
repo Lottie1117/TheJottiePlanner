@@ -45,8 +45,12 @@ function _aqTankTabHtml(tank) {
         <span class="aq-act-sub">${sub}</span>
       </button>`;
   const fed = feeds.count >= target;
-  const tiles = [tile(`aqTankAction('feed')`, '🍤', 'Feed', fed ? `Fed ${feeds.count}/${target} ✓` : `${feeds.count}/${target} today`, fed ? 'done' : 'due')];
+  const ed = _aqTasksEditing;
+  const tiles = [ed
+    ? tile(`aqUpdateTank('${tank.id}', { feedPerDay: ${target === 1 ? 2 : 1} })`, '🍤', 'Feed', target === 1 ? 'Once a day ⇄' : 'Twice a day ⇄', 'editing')
+    : tile(`aqTankAction('feed')`, '🍤', 'Feed', fed ? `Fed ${feeds.count}/${target} ✓` : `${feeds.count}/${target} today`, fed ? 'done' : 'due')];
   aqTaskList(tank).forEach(t => {
+    if (ed) { tiles.push(tile(`aqOpenTaskMenu('${t.id}')`, aqEsc(t.icon), t.label, t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}` : 'No schedule', 'editing')); return; }
     const s = aqTaskStatus(t), today = t.lastDone && aqDaysAgo(t.lastDone) === 'today';
     const sub = today ? 'Done today ✓'
       : s.state === 'due' ? (s.dueAt && Date.now() - s.dueAt > 86400000 ? `Overdue ${Math.floor((Date.now() - s.dueAt) / 86400000)}d` : 'Due now')
@@ -55,7 +59,8 @@ function _aqTankTabHtml(tank) {
       : t.lastDone ? `Done ${aqDaysAgo(t.lastDone)}` : '';
     tiles.push(tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, sub, today ? 'done' : s.state === 'due' ? 'due' : ''));
   });
-  if (AQ_HOST.has('dosing')) tiles.push(tile(`aqTankAction('dose')`, '🧴', 'Dose', AQ_STATE.products.length ? '' : 'Add a product', ''));
+  if (ed) tiles.push(tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'editing aq-act-add'));
+  else if (AQ_HOST.has('dosing')) tiles.push(tile(`aqTankAction('dose')`, '🧴', 'Dose', AQ_STATE.products.length ? '' : 'Add a product', ''));
 
   return `
     ${aqSceneOn() ? aqSceneHtml(tank) : ''}
@@ -64,9 +69,12 @@ function _aqTankTabHtml(tank) {
       <span><b>Water</b> · ${aqEsc(h.label)}</span><span class="aq-health-go">›</span>
     </button>
     ${_aqNudgeHtml(tank)}
-    <div class="aq-acts-title">Today</div>
+    <div class="aq-acts-head">
+      <div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today'}</div>
+      <button class="aq-icon-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" aria-label="${ed ? 'Done editing' : 'Edit tasks'}">${ed ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>
+    </div>
     <div class="aq-acts">${tiles.join('')}</div>
-    <div class="aq-hint aq-acts-hint">Tap to log it. Change what's here and how often in <span class="aq-link" onclick="aqSetTab('setup')">⚙ Setup</span>.</div>`;
+    <div class="aq-hint aq-acts-hint">${ed ? 'Tap a task to set how often it\'s due, rename or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to log it · tap again to undo'}</div>`;
 }
 
 /** At most one prompt under the tank: the most useful thing to do next. */
@@ -84,19 +92,28 @@ function _aqNudgeHtml(tank) {
   return '';
 }
 
-/** A Tank tab button: feed, dose, open the right log, or tick the task off. */
+let _aqTasksEditing = false;
+function aqToggleTasksEdit() { _aqTasksEditing = !_aqTasksEditing; aqRenderTank(); }
+
+const _aqIsToday = ts => ts && ts.toDate && aqDaysAgo(ts) === 'today';
+const _aqActRef = id => AQ_HOST.db().collection('aquariumTanks').doc(_aqOpenTankId).collection('activity').doc(id);
+
+/**
+ * A Tank tab button: feed, dose, open the right log, or tick the task off.
+ * Tapping something already done today undoes it (feeding: once the day's feeds are all done).
+ */
 function aqTankAction(id) {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   if (id === 'feed') {
-    const target = aqFeedTarget(tank);
-    let ref = null;
+    const feeds = aqFeedsToday(tank);
+    if (feeds.count >= aqFeedTarget(tank)) {   // all fed → undo the last feed
+      const last = _aqLogs.activity.find(e => e.kind === 'feed' && _aqIsToday(e.at));
+      aqUndoFeed(tank.id).then(() => { if (last) _aqActRef(last.id).delete(); });
+      return;
+    }
     aqLogFeed(tank.id)
-      .then(() => aqLogActivity(tank.id, { kind: 'feed', label: 'Fed', icon: '🍤' }).then(r => { ref = r; }).catch(() => {}))
-      .then(() => {
-        const c = aqFeedsToday(aqTankById(tank.id)).count;
-        aqPlayAnim('feed', tank.id);
-        AQ_HOST.toast(`🍤 Fed ${c}/${target}`, { label: 'Undo', onClick: () => { aqUndoFeed(tank.id); if (ref) ref.delete(); } });
-      })
+      .then(() => aqLogActivity(tank.id, { kind: 'feed', label: 'Fed', icon: '🍤' }).catch(() => {}))
+      .then(() => aqPlayAnim('feed', tank.id))
       .catch(() => AQ_HOST.toast('⚠️ Could not save'));
     return;
   }
@@ -108,9 +125,30 @@ function aqTankAction(id) {
     return;
   }
   const task = (tank.tasks || {})[id]; if (!task) return;
+  if (_aqIsToday(task.lastDone)) { _aqUndoTask(tank, id, task); return; }
   if (task.link === 'waterChange') { aqOpenWaterChangeSheet(); return; }
   if (task.link === 'params') { aqOpenParamsSheet(); return; }
   aqTickTask(id);
+}
+
+/** Undo today's tick (or, for water change / test, today's log entry) and go back to the time before. */
+async function _aqUndoTask(tank, id, task) {
+  const kind = task.link === 'waterChange' ? 'waterChanges' : task.link === 'params' ? 'params' : null;
+  const todays = kind ? _aqLogs[kind].filter(e => _aqIsToday(e.at)) : [];
+  if (todays.length) {
+    const what = kind === 'waterChanges' ? 'water change' : 'water test';
+    const ok = await AQ_HOST.confirm(`Remove today's ${what}${todays.length > 1 ? ` (the latest of ${todays.length})` : ''}?`, { title: `Undo ${what}`, confirmLabel: 'Remove' });
+    if (!ok) return;
+    const before = _aqLogs[kind].find(e => e.at && !_aqIsToday(e.at));
+    await aqDeleteLogEntry(tank.id, kind, todays[0].id);
+    if (todays.length === 1) aqSetTaskField(tank.id, id, { lastDone: before ? before.at : null, lastDoneBy: before ? before.by || null : null });
+    return;
+  }
+  // A plain tick: back to the last time it was done before today (from the activity log)
+  const mine = _aqLogs.activity.filter(e => e.kind === 'task' && e.taskId === id);
+  const before = mine.find(e => e.at && !_aqIsToday(e.at));
+  await aqSetTaskField(tank.id, id, { lastDone: before ? before.at : null, lastDoneBy: before ? before.by || null : null });
+  mine.filter(e => _aqIsToday(e.at)).forEach(e => _aqActRef(e.id).delete());
 }
 
 // ── Animations (first time each day per tank and kind) ───────────
@@ -283,19 +321,7 @@ function _aqSetupHtml(tank) {
       </label>
     </div>
 
-    ${aqSceneOn() ? aqLookCardHtml(tank) : ''}
 
-    <div class="add-card">
-      <div class="aq-card-hdr">
-        <div class="add-card-title">🍤 Feeding</div>
-        <div class="aq-feed-sched" role="radiogroup" aria-label="Feeding schedule">
-          ${[[1, 'Once a day'], [2, 'Twice a day']].map(([n, l]) =>
-            `<button role="radio" aria-checked="${target === n}" class="${target === n ? 'active' : ''}" onclick="aqUpdateTank('${tank.id}', { feedPerDay: ${n} })">${l}</button>`).join('')}
-        </div>
-      </div>
-    </div>
-
-    ${_aqCareHtml(tank)}
 
     <div class="add-card">
       <div class="aq-card-hdr">
@@ -391,7 +417,7 @@ function aqNoSceneHtml(tank) {
 }
 
 Object.assign(window, {
-  AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
+  AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
   aqHistoryFilter, aqHistoryMore, aqDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
   _aqTankTabHtml, _aqResidentsTabHtml, _aqHistoryTabHtml, _aqSetupHtml,
 });

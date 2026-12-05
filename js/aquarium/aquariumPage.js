@@ -965,14 +965,10 @@ function aqTickTask(taskId) {
   const tank = aqTankById(_aqOpenTankId);
   const task = tank && tank.tasks && tank.tasks[taskId];
   if (!task) return;
-  const prev = { lastDone: task.lastDone || null, lastDoneBy: task.lastDoneBy || null };
-  let ref = null;
   aqCompleteTask(tank.id, taskId)
-    .then(() => aqLogActivity(tank.id, { kind: 'task', taskId, label: task.label, icon: task.icon || '✅' }).then(r => { ref = r; }).catch(() => {}))
-    .then(() => {
-      aqPlayAnim(AQ_ACTION_ANIM[taskId] || 'sparkle', tank.id);
-      AQ_HOST.toast(`${task.label} done ✓`, { label: 'Undo', onClick: () => { aqSetTaskField(tank.id, taskId, prev); if (ref) ref.delete(); } });
-    });
+    .then(() => aqLogActivity(tank.id, { kind: 'task', taskId, label: task.label, icon: task.icon || '✅' }).catch(() => {}))
+    .then(() => aqPlayAnim(AQ_ACTION_ANIM[taskId] || 'sparkle', tank.id))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
 function aqOpenTaskMenu(taskId) {
