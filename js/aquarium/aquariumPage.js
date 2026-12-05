@@ -106,7 +106,7 @@ function _aqListenLogs(id) {
   Object.keys(_aqLogs).forEach(k => { _aqLogs[k] = []; });
   _aqLogsAll.waterChanges = false; _aqLogsAll.params = false; _aqLogsAll.doses = false;
   _aqLogUnsubs = Object.keys(_aqLogs).map(kind =>
-    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || _aqTab === 'history' || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
+    aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || _aqTab === 'history' || (_aqTab === 'tank' && kind === 'activity') || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
 }
 
 function aqSetTab(tab) {
