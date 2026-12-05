@@ -795,3 +795,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-feed-go:disabled { opacity: .5; }
 :root[data-theme="dark"] .aq-food-btn.selected { background: #1E3446; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-food-btn.selected { background: #1E3446; } }
+.aq-wc-mode { display: flex; margin: 0 0 10px; }
+.aq-wc-mode button { flex: 1; }
+#aq-wc-amount .aq-dose-choices { margin-bottom: 8px; }
+.aq-fast-btn, .aq-wide-btn { width: 100%; height: auto; min-height: 44px; margin-top: 10px; }

@@ -102,17 +102,18 @@ function _aqDashCardBody(tank) {
 function _aqDashTaskCounts(tank) {
   const isToday = ms => ms && new Date(ms).toDateString() === new Date().toDateString();
   const fishless = aqIsCycling(tank) && tank.cycle.method !== 'fish-in';
-  const target = fishless ? 0 : aqFeedTarget(tank), feeds = aqFeedsToday(tank);
+  const away = !!aqAway(tank), feeds = aqFeedsToday(tank);
+  const target = fishless || away || (aqIsFastDay(tank) && !feeds.count) ? 0 : aqFeedTarget(tank);
   let total = target, done = Math.min(feeds.count, target);
   let wcDue = false;
   aqTaskList(tank).forEach(t => {
     if (t.link === 'params') return;   // the water test is counted below
     if (t.lastDone && isToday(t.lastDone.toMillis())) { total++; done++; }
-    else if (aqTaskStatus(t).state === 'due') { total++; if (t.link === 'waterChange') wcDue = true; }
+    else if (!away && aqTaskStatus(t).state === 'due') { total++; if (t.link === 'waterChange') wcDue = true; }
   });
   const advice = aqWaterChangeAdvice(tank);
-  if (advice && advice.percent && !wcDue) total++;
-  if (isToday(aqLastTestAt(tank))) { total++; done++; } else if (aqTestDue(tank)) total++;
+  if (advice && advice.percent && !wcDue && !away) total++;
+  if (isToday(aqLastTestAt(tank))) { total++; done++; } else if (aqTestDue(tank) && !away) total++;
   return { done, total };
 }
 
@@ -135,7 +136,7 @@ function _aqDashCard(tank, opts) {
   return `
     <div class="dash-card-sm aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
       <div class="dash-hdr">
-        <div class="dash-hdr-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}</div>
+        <div class="dash-hdr-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}${aqAway(tank) ? ' <span class="aq-dash-cycle">🏖 Away</span>' : ''}</div>
         ${inList ? `<button class="aq-pin${tank.onDashboard !== false ? ' on' : ''}" onclick="event.stopPropagation(); aqToggleOnDashboard('${tank.id}')"
             aria-pressed="${tank.onDashboard !== false}" title="${tank.onDashboard !== false ? 'Shown on Today — tap to hide' : 'Hidden from Today — tap to show'}">${tank.onDashboard !== false ? '📌 On Today' : 'Show on Today'}</button>` : ''}
       </div>
