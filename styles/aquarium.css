@@ -764,3 +764,8 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-equip-strength { display: flex; gap: 6px; }
 .aq-setting-seg { cursor: default; }
 .aq-setting-seg .aq-feed-sched { flex-shrink: 0; }
+.aq-acts-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 8px; }
+.aq-acts-head .aq-acts-title { margin: 0; }
+.aq-act.editing { border-style: dashed; border-color: var(--aq-blue); background: var(--card); }
+.aq-act.editing .aq-act-sub { color: var(--aq-blue); font-weight: 700; }
+.aq-act-add .aq-act-icon { color: var(--aq-blue); font-weight: 800; }
