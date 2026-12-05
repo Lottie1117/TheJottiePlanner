@@ -84,6 +84,7 @@ function aqRenderFishSheet() {
       ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">🔀 Move to another tank</button>` : ''}
       <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">👋 Say goodbye</button>
     </div>
+    ${aqFishGlimmersHtml(f)}
     <div id="aq-fs-step"></div>`;
 }
 

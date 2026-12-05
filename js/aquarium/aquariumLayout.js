@@ -333,7 +333,7 @@ function _aqResidentsTabHtml(tank) {
 }
 
 // ── History tab ──────────────────────────────────────────────────
-const AQ_HISTORY_FILTERS = [['all', 'All'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
+const AQ_HISTORY_FILTERS = [['all', 'All'], ['glimmer', '✨ Glimmers'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
 let _aqHistFilter = 'all';
 let _aqHistShown = 40;
 
@@ -371,6 +371,7 @@ function _aqHistoryEntries(tank) {
     const what = p.reason === 'died' ? 'passed away' : p.reason === 'rehomed' ? 'rehomed' : `moved to ${aqEsc(p.toTank || 'another tank')}`;
     out.push({ t: ms(p.to), kind: 'residents', icon: p.reason === 'died' ? '🌈' : p.reason === 'rehomed' ? '🏡' : '🔀', title: `${who} ${what}`, sub: p.name ? aqEsc(p.species) : '', action: edit(`aqOpenFameEdit(${i})`) });
   });
+  out.push(..._aqGlimmerEntries());
   if (tank.cycle && tank.cycle.startedAt) out.push({ t: ms(tank.cycle.startedAt), kind: 'test', icon: '🔄', title: 'Started cycling', sub: '' });
   if (tank.cycle && tank.cycle.doneAt) out.push({ t: ms(tank.cycle.doneAt), kind: 'test', icon: '🎉', title: 'Cycle complete', sub: '' });
   return out.filter(e => e.t).sort((a, b) => b.t - a.t);
@@ -399,6 +400,7 @@ function _aqHistoryTabHtml(tank) {
   }).join('');
   const pills = AQ_HISTORY_FILTERS.map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
   return `
+    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
     <div class="aq-chart-pills aq-hist-pills">${pills}</div>
     <div class="add-card aq-hist">
       ${rows || `<div class="dash-empty">${_aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : 'Nothing here yet'}</div>`}
