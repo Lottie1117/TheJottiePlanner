@@ -14,7 +14,7 @@ let _aqTab = 'tank';
 let _aqMenuTaskId = null;
 let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
 let _aqLogUnsubs = [];
-const _aqLogs = { waterChanges: [], params: [], doses: [], activity: [] };
+const _aqLogs = { waterChanges: [], params: [], doses: [], activity: [], glimmers: [] };
 const AQ_LOG_PREVIEW = 5;                 // log rows shown before "Show all"
 const _aqLogsAll = { waterChanges: false, params: false, doses: false };
 

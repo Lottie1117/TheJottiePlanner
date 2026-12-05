@@ -54,6 +54,18 @@ const AQ_HOST = {
     set: (k, v) => { try { localStorage.setItem('aq:' + k, v); } catch (e) {} },
   },
 
+  // ── Photos (glimmers) ────────────────────────────────────────────
+  /** Shrink a picked image file to a JPEG blob (max 1200px). */
+  compressPhoto: file => compressImage(file),
+  /** Upload a JPEG blob to the household's aquarium folder → { url, path }. */
+  uploadPhoto: async blob => {
+    const path = `households/${HH.id}/aquarium/${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+    const ref = storage.ref(path);
+    await ref.put(blob, { contentType: 'image/jpeg' });
+    return { url: await ref.getDownloadURL(), path };
+  },
+  deletePhoto: path => storage.ref(path).delete().catch(() => {}),
+
   // ── Navigation ───────────────────────────────────────────────────
   goTo: section => navTo(section),
   /** Tell the host which floating "+" button context we're in. */

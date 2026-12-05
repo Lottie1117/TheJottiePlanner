@@ -56,7 +56,7 @@ function aqUpdateTank(id, data) { return _aqRef(id).update(data); }
 /** Deletes a tank and its logs; resolves with a restore() for the undo toast. */
 async function aqDeleteTank(id) {
   const ref = _aqRef(id);
-  const kinds = ['waterChanges', 'params', 'doses', 'activity'];
+  const kinds = ['waterChanges', 'params', 'doses', 'activity', 'glimmers'];
   const [tankSnap, ...snaps] = await Promise.all([ref.get(), ...kinds.map(k => ref.collection(k).get())]);
   const saved = { tank: tankSnap.data() };
   kinds.forEach((k, i) => { saved[k] = snaps[i].docs.map(d => ({ id: d.id, data: d.data() })); });
