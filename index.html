@@ -998,8 +998,7 @@
 
 <template id="bs-tpl-aquarium-wc">
   <input type="date" id="aq-wc-date">
-  <div class="aq-form-label">How much did you change? (%)</div>
-  <input type="number" inputmode="numeric" min="1" max="100" id="aq-wc-percent" oninput="aqPreviewWaterChange()">
+  <div id="aq-wc-amount"></div>
   <div class="aq-form-preview" id="aq-wc-litres"></div>
   <textarea id="aq-wc-notes" placeholder="Notes (optional)"></textarea>
   <button class="btn-primary" id="aq-wc-save" onclick="aqSubmitWaterChange()">Save Water Change</button>

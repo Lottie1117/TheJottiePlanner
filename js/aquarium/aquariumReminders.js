@@ -21,7 +21,9 @@ function _aqDueKey(task) {
 
 function aqCheckReminders() {
   if (!AQ_HOST.db() || !AQ_HOST.me()) return;
+  if (AQ_STATE.tanks.some(t => t.awayUntil && !aqAway(t))) { aqEndHoliday(); return; }   // holiday over
   AQ_STATE.tanks.forEach(tank => {
+    if (aqAway(tank)) return;
     aqTaskList(tank).forEach(task => {
       if (aqTaskStatus(task).state !== 'due') return;
       const dueKey = _aqDueKey(task);

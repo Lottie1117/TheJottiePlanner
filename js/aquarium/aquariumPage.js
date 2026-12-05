@@ -857,29 +857,94 @@ function aqSubmitDoseEdit() {
   aqUpdateLogEntry(_aqOpenTankId, 'doses', e.id, data).then(() => AQ_HOST.toast('Dose updated')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
+// Water change form: log it as a % of the tank or as an amount of water, from a few common
+// options or "Other". Remembers which way you logged last time (this device).
+const _aqWc = { mode: 'pct', value: AQ_DEFAULT_WC_PERCENT, other: false };
+const AQ_WC_PCTS = [10, 20, 25, 30, 50];
+const _aqWcVols = () => aqUS() ? [1, 2, 3, 5, 10] : [5, 10, 15, 20, 30];   // in the user's unit
+
 function aqOpenWaterChangeSheet(percent, editing) {
   if (!editing) _aqEdit = null;
   _aqOpenSheet('aquarium-wc', 'Log Water Change');
   const e = _aqEdit && _aqEdit.entry;
   document.getElementById('aq-wc-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
-  document.getElementById('aq-wc-percent').value = e ? e.percent : (percent || AQ_DEFAULT_WC_PERCENT);
   document.getElementById('aq-wc-notes').value = e ? (e.notes || '') : '';
+  if (e) Object.assign(_aqWc, { mode: 'pct', value: Number(e.percent) || AQ_DEFAULT_WC_PERCENT });
+  else if (percent) Object.assign(_aqWc, { mode: 'pct', value: percent });
+  else {
+    const mode = AQ_HOST.local.get('wcMode') === 'vol' ? 'vol' : 'pct';
+    const last = Number(AQ_HOST.local.get('wcValue'));
+    Object.assign(_aqWc, { mode, value: last > 0 ? last : (mode === 'pct' ? AQ_DEFAULT_WC_PERCENT : _aqWcVols()[1]) });
+  }
+  const presets = _aqWc.mode === 'pct' ? AQ_WC_PCTS : _aqWcVols();
+  _aqWc.other = !presets.includes(_aqWc.value);
   _aqFormMode('aq-wc', e ? 'Edit Water Change' : 'Log Water Change', e ? 'Save Changes' : 'Save Water Change');
+  aqRenderWcAmount();
+}
+
+function aqWcMode(mode) {
+  if (_aqWc.mode === mode) return;
+  const vol = aqVolumeLitres(aqTankById(_aqOpenTankId));
+  const { litres } = _aqWcAmount();
+  _aqWc.mode = mode;
+  // Carry the amount across, then snap to the nearest option
+  const v = mode === 'pct' ? (vol ? litres / vol * 100 : AQ_DEFAULT_WC_PERCENT) : aqVolNum(litres);
+  const presets = mode === 'pct' ? AQ_WC_PCTS : _aqWcVols();
+  _aqWc.value = presets.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
+  _aqWc.other = false;
+  aqRenderWcAmount();
+}
+
+function aqWcPick(v) {
+  if (v === 'other') { _aqWc.other = true; aqRenderWcAmount(); setTimeout(() => { const i = document.getElementById('aq-wc-other'); if (i) i.focus(); }, 50); return; }
+  _aqWc.other = false; _aqWc.value = v; aqRenderWcAmount();
+}
+
+/** { percent, litres } from the form. */
+function _aqWcAmount() {
+  const vol = aqVolumeLitres(aqTankById(_aqOpenTankId));
+  if (_aqWc.mode === 'pct') {
+    const percent = _aqWc.value;
+    return { percent, litres: Math.round(vol * percent / 10) / 10 };
+  }
+  const litres = Math.round(aqVolToL(_aqWc.value) * 10) / 10;
+  return { percent: vol ? Math.round(litres / vol * 1000) / 10 : 0, litres };
+}
+
+function aqRenderWcAmount() {
+  const el = document.getElementById('aq-wc-amount'); if (!el) return;
+  const vol = aqVolumeLitres(aqTankById(_aqOpenTankId));
+  const pct = _aqWc.mode === 'pct';
+  const presets = pct ? AQ_WC_PCTS : _aqWcVols().filter(v => !vol || aqVolToL(v) <= vol);
+  const chip = v => {
+    const other = pct ? `${aqVolTxt(vol * v / 100)}` : vol ? `${Math.round(aqVolToL(v) / vol * 100)}%` : '';
+    return `<button class="aq-dose-choice${!_aqWc.other && _aqWc.value === v ? ' active' : ''}" onclick="aqWcPick(${v})"><b>${pct ? v + '%' : v + ' ' + aqVolUnit()}</b>${other ? `<span>${other}</span>` : ''}</button>`;
+  };
+  el.innerHTML = `
+    <div class="aq-form-label">How much did you change?</div>
+    <div class="aq-feed-sched aq-wc-mode" role="radiogroup">
+      <button role="radio" aria-checked="${pct}" class="${pct ? 'active' : ''}" onclick="aqWcMode('pct')">Percentage</button>
+      <button role="radio" aria-checked="${!pct}" class="${!pct ? 'active' : ''}" onclick="aqWcMode('vol')">${aqUS() ? 'Gallons' : 'Litres'}</button>
+    </div>
+    <div class="aq-dose-choices">${presets.map(chip).join('')}
+      <button class="aq-dose-choice${_aqWc.other ? ' active' : ''}" onclick="aqWcPick('other')"><b>Other</b><span>${pct ? '%' : aqVolWord()}</span></button>
+    </div>
+    ${_aqWc.other ? `<input type="number" inputmode="decimal" min="0" step="any" id="aq-wc-other" value="${_aqWc.value || ''}"
+        placeholder="${pct ? '% of the tank' : aqUS() ? 'Gallons' : 'Litres'}" oninput="_aqWc.value = Number(this.value) || 0; aqPreviewWaterChange()">` : ''}`;
   aqPreviewWaterChange();
 }
 
 function aqPreviewWaterChange() {
-  const tank = aqTankById(_aqOpenTankId);
-  const pct = Number(document.getElementById('aq-wc-percent').value) || 0;
-  const litres = Math.round(aqVolumeLitres(tank) * pct / 10) / 10;
-  document.getElementById('aq-wc-litres').textContent = pct ? `≈ ${aqVolNum(litres)} ${aqVolWord()}` : '';
+  const { percent, litres } = _aqWcAmount();
+  document.getElementById('aq-wc-litres').textContent = percent > 0
+    ? (_aqWc.mode === 'pct' ? `≈ ${aqVolNum(litres)} ${aqVolWord()}` : `≈ ${Math.round(percent)}% of the tank`) : '';
   return litres;
 }
 
 function aqSubmitWaterChange() {
-  const percent = Number(document.getElementById('aq-wc-percent').value);
-  if (!percent || percent <= 0 || percent > 100) { AQ_HOST.toast('Enter a % between 1 and 100'); return; }
-  const litres = aqPreviewWaterChange();
+  const { percent, litres } = _aqWcAmount();
+  if (!percent || percent <= 0 || percent > 100) { AQ_HOST.toast(_aqWc.mode === 'pct' ? 'Enter a % between 1 and 100' : 'That\'s more water than the tank holds'); return; }
+  if (!_aqEdit) { AQ_HOST.local.set('wcMode', _aqWc.mode); AQ_HOST.local.set('wcValue', String(_aqWc.value)); }
   const at = _aqEntryTs(document.getElementById('aq-wc-date').value);
   const notes = document.getElementById('aq-wc-notes').value.trim();
   AQ_HOST.closeSheet();
@@ -1073,7 +1138,7 @@ Object.assign(window, {
   aqToggleStockEdit, aqApplySuggested, aqStockUndoRemove,
   aqGuideAdd, aqShowSpecies, aqCloseSpecies,
   aqStockQty,
-  aqOpenWaterChangeSheet, aqPreviewWaterChange, aqSubmitWaterChange,
+  aqOpenWaterChangeSheet, aqPreviewWaterChange, aqWcMode, aqWcPick, aqRenderWcAmount, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
   aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle, aqToggleOnDashboard, aqPickTankIcon,

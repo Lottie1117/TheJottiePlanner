@@ -138,6 +138,37 @@ function _aqCompleteLinked(tankId, link, at) {
 /** Feeds per day from the tank's schedule (1 or 2; once a day if not set). */
 function aqFeedTarget(tank) { return tank && tank.feedPerDay === 2 ? 2 : 1; }
 
+/** Holiday mode: the date the household is away until (YYYY-MM-DD), while it's still running; else null. */
+function aqAway(tank) { return tank && tank.awayUntil && tank.awayUntil >= AQ_HOST.todayKey() ? tank.awayUntil : null; }
+
+/** A fast day: set for today from the feed picker, or the tank's regular weekly fast day. */
+function aqIsFastDay(tank) {
+  if (!tank) return false;
+  if (tank.fastDay === AQ_HOST.todayKey()) return true;
+  return tank.fastWeekday != null && tank.fastWeekday !== '' && new Date().getDay() === Number(tank.fastWeekday);
+}
+
+/** Start holiday mode on every tank; marks each task as already reminded so no reminders go out while away. */
+function aqStartHoliday(until) {
+  return Promise.all(AQ_STATE.tanks.map(t => {
+    const patch = { awayUntil: until };
+    aqTaskList(t).forEach(task => {
+      if (!task.freqDays) return;
+      patch[`tasks.${task.id}.remindedFor`] = task.lastDone ? `${task.lastDone.toMillis()}:${task.freqDays}` : `never:${task.freqDays}`;
+    });
+    return aqUpdateTank(t.id, patch);
+  }));
+}
+
+/** End holiday mode everywhere; reminders for anything now due go out again. */
+function aqEndHoliday() {
+  return Promise.all(AQ_STATE.tanks.filter(t => t.awayUntil).map(t => {
+    const patch = { awayUntil: null };
+    aqTaskList(t).forEach(task => { if (task.freqDays) patch[`tasks.${task.id}.remindedFor`] = null; });
+    return aqUpdateTank(t.id, patch);
+  }));
+}
+
 function aqFeedsToday(tank) {
   const f = tank && tank.feeds;
   return f && f.dateKey === AQ_HOST.todayKey() ? f : { dateKey: AQ_HOST.todayKey(), count: 0, lastAt: null, lastBy: null };
@@ -388,3 +419,4 @@ window.aqAddParams = aqAddParams;
 window.aqDeleteLogEntry = aqDeleteLogEntry;
 window.aqUpdateLogEntry = aqUpdateLogEntry;
 window.aqLogActivity = aqLogActivity;
+Object.assign(window, { aqAway, aqIsFastDay, aqStartHoliday, aqEndHoliday });
