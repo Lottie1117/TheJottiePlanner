@@ -16,7 +16,6 @@ let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. j
 let _aqLogUnsubs = [];
 const _aqLogs = { waterChanges: [], params: [], doses: [], activity: [], glimmers: [] };
 const AQ_LOG_PREVIEW = 5;                 // log rows shown before "Show all"
-const _aqLogsAll = { waterChanges: false, params: false, doses: false };
 
 // ── Formatting helpers ───────────────────────────────────────────
 function aqEsc(v) { return AQ_HOST.esc(v == null ? '' : String(v)); }
@@ -36,20 +35,7 @@ function aqFmtTime(ts) {
   return ts && ts.toDate ? ts.toDate().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }) : '';
 }
 
-function aqStatusChip(task) {
-  const s = aqTaskStatus(task);
-  if (s.state === 'unscheduled') return '<span class="dash-chip chip-either">No schedule</span>';
-  if (s.state === 'due') {
-    const over = s.dueAt ? Math.floor((Date.now() - s.dueAt) / 86400000) : 0;
-    return `<span class="dash-chip aq-chip-due">${over > 0 ? `Overdue ${over}d` : 'Due now'}</span>`;
-  }
-  if (s.state === 'soon') return '<span class="dash-chip chip-near">Due tomorrow</span>';
-  return `<span class="dash-chip chip-far">Due in ${s.daysLeft} days</span>`;
-}
 
-function aqDueCount(tank) {
-  return aqTaskList(tank).filter(t => aqTaskStatus(t).state === 'due').length;
-}
 
 /** Date input value → Timestamp (now if today, otherwise midday on that date). */
 function aqTimestampFromInput(val) {
@@ -104,7 +90,6 @@ function aqCloseTank() {
 function _aqListenLogs(id) {
   _aqLogUnsubs.forEach(u => u());
   Object.keys(_aqLogs).forEach(k => { _aqLogs[k] = []; });
-  _aqLogsAll.waterChanges = false; _aqLogsAll.params = false; _aqLogsAll.doses = false;
   _aqLogUnsubs = Object.keys(_aqLogs).map(kind =>
     aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || _aqTab === 'history' || (_aqTab === 'tank' && kind === 'activity') || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
 }
@@ -247,41 +232,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
     </div>`;
 }
 
-function _aqCareHtml(tank) {
-  const rows = aqTaskList(tank).map(t => {
-    const doneToday = t.lastDone && aqDaysAgo(t.lastDone) === 'today';
-    const last = t.lastDone ? `Done ${aqDaysAgo(t.lastDone)}${t.lastDoneBy ? ' by ' + aqEsc(t.lastDoneBy) : ''}` : 'Not done yet';
-    const freq = t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}` : '';
-    return `
-      <div class="aq-task-row">
-        <button class="note-item-check${doneToday ? ' checked' : ''}" onclick="aqTickTask('${t.id}')" aria-label="Mark done">✓</button>
-        <div class="aq-task-body" onclick="aqOpenTaskMenu('${t.id}')">
-          <div class="aq-task-label">${aqEsc(t.icon)} ${aqEsc(t.label)}</div>
-          <div class="aq-task-meta">${last}${freq ? ' · ' + freq : ''}</div>
-        </div>
-        ${aqStatusChip(t)}
-      </div>`;
-  }).join('');
-  return `
-    <div class="add-card">
-      <div class="aq-card-hdr">
-        <div class="add-card-title">Maintenance & cleaning</div>
-        <span class="aq-link" onclick="aqAddTaskPrompt()">+ Add</span>
-      </div>
-      ${rows || '<div class="dash-empty">No tasks yet</div>'}
-      <div class="aq-hint">Tap a task to set how often it's due — you'll both get a reminder when it is.</div>
-    </div>`;
-}
 
-function _aqLogSlice(kind) {
-  return _aqLogsAll[kind] ? _aqLogs[kind] : _aqLogs[kind].slice(0, AQ_LOG_PREVIEW);
-}
-function _aqLogMore(kind) {
-  const n = _aqLogs[kind].length;
-  if (n <= AQ_LOG_PREVIEW) return '';
-  return `<button class="aq-link-btn aq-log-more" onclick="aqToggleLogAll('${kind}')">${_aqLogsAll[kind] ? 'Show less' : `Show all ${n}`}</button>`;
-}
-function aqToggleLogAll(kind) { _aqLogsAll[kind] = !_aqLogsAll[kind]; aqRenderTank(); }
 
 /** "Water change recommended: 35%" — when the last test is above the ideal range. */
 function _aqAdviceHtml(tank) {
@@ -1088,34 +1039,17 @@ async function aqAddTaskPrompt() {
   if (label && _aqOpenTankId) aqAddTask(_aqOpenTankId, label);
 }
 
-// ── Tank options menu ────────────────────────────────────────────
-function aqOpenTankMenu() {
-  const btn = document.getElementById('aq-tank-menu-cycle');
-  if (btn) btn.textContent = aqIsCycling(aqTankById(_aqOpenTankId)) ? '🔄 Stop Cycle Tracker' : '🔄 Track Tank Cycle';
-  document.getElementById('aq-tank-menu-overlay').classList.add('open');
-  document.getElementById('aq-tank-menu').classList.add('open');
-}
 
-function aqCloseTankMenu() {
-  document.getElementById('aq-tank-menu-overlay').classList.remove('open');
-  document.getElementById('aq-tank-menu').classList.remove('open');
-}
 
 function aqTankMenuCycle() {
-  aqCloseTankMenu();
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) return;
   if (aqIsCycling(tank)) aqCycleStop(tank.id);
   else aqCycleStart(tank.id).then(() => aqSetTab('water'));
 }
 
-function aqTankMenuEdit() {
-  aqCloseTankMenu();
-  aqOpenTankSheet(_aqOpenTankId);
-}
 
 async function aqTankMenuDelete() {
-  aqCloseTankMenu();
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) return;
   const ok = await AQ_HOST.confirm(`Delete ${tank.name} and all of its logs?`, { title: 'Delete Tank', confirmLabel: 'Delete', danger: true });
@@ -1144,7 +1078,7 @@ Object.assign(window, {
   aqOpenWaterChangeSheet, aqPreviewWaterChange, aqWcMode, aqWcPick, aqRenderWcAmount, aqSubmitWaterChange,
   aqOpenParamsSheet, aqSubmitParams, aqDeleteLog,
   aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt,
-  aqOpenTankMenu, aqCloseTankMenu, aqTankMenuEdit, aqTankMenuDelete, aqTankMenuCycle, aqToggleOnDashboard, aqPickTankIcon,
-  aqSetChartPeriod, aqToggleLogAll, aqLineChart, aqEditLog, aqDeleteEditing, aqSubmitDoseEdit, aqOpenIdealSheet, aqRenderIdealSheet, aqIdealSource,
-  aqDaysAgo, aqDueCount,
+  aqTankMenuDelete, aqTankMenuCycle, aqToggleOnDashboard, aqPickTankIcon,
+  aqSetChartPeriod, aqLineChart, aqEditLog, aqDeleteEditing, aqSubmitDoseEdit, aqOpenIdealSheet, aqRenderIdealSheet, aqIdealSource,
+  aqDaysAgo,
 });

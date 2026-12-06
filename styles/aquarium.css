@@ -6,24 +6,6 @@
 :root { --aq-blue: #2E86C1; --aq-blue-light: #E3F2FD; }
 
 /* ── Tank list ─────────────────────────────────────── */
-.aq-tank-card {
-  display: flex; align-items: center; gap: 12px;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: 16px; padding: 14px; margin-bottom: 10px;
-  box-shadow: var(--shadow); cursor: pointer;
-}
-.aq-tank-card:active { opacity: 0.8; }
-.aq-tank-card-icon {
-  width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center; font-size: 24px;
-  background: linear-gradient(135deg, var(--aq-blue-light), var(--primary-light));
-}
-.aq-tank-card-body { flex: 1; min-width: 0; }
-.aq-tank-card-name { font-size: 15px; font-weight: 700; }
-.aq-tank-card-meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
-.aq-chevron { font-size: 22px; color: var(--muted); }
-.aq-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.aq-chip-due { background: #FDECEA; color: #C62828; }
 
 /* ── Detail tabs ───────────────────────────────────── */
 .aq-tabs {
@@ -57,11 +39,11 @@
   font-size: 14px; font-weight: 700; color: var(--muted);
 }
 
-.aq-stock-row, .aq-task-row, .aq-log-row {
+.aq-stock-row, .aq-log-row {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 0; border-bottom: 1px solid var(--border);
 }
-.aq-stock-row:last-child, .aq-task-row:last-of-type, .aq-log-row:last-child { border-bottom: none; }
+.aq-stock-row:last-child, .aq-log-row:last-child { border-bottom: none; }
 .aq-stock-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; }
 .aq-count-badge {
   min-width: 26px; height: 22px; padding: 0 8px; border-radius: 99px; flex-shrink: 0;
@@ -87,7 +69,6 @@
 .aq-guide-bar input { flex: 1; margin-bottom: 0 !important; }
 .aq-guide-bar .aq-chart-pill { white-space: nowrap; flex-shrink: 0; }
 .aq-guide-bar .aq-chart-pill:disabled { opacity: 0.45; cursor: default; }
-.aq-guide-note { font-size: 11px; color: var(--muted); margin: 8px 2px 4px; }
 .aq-guide-list { max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
 .aq-guide-row { display: flex; align-items: center; gap: 10px; padding: 11px 2px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .aq-guide-row:active { opacity: 0.7; }
@@ -152,15 +133,10 @@ html.dark .aq-suggest-warn { color: #FF8A80; }
   padding: 4px; cursor: pointer; opacity: 0.6; flex-shrink: 0;
 }
 
-.aq-task-row .note-item-check { flex-shrink: 0; }
-.aq-task-body { flex: 1; min-width: 0; cursor: pointer; }
-.aq-task-label { font-size: 14px; font-weight: 600; }
-.aq-task-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
 .aq-log-list { margin-top: 8px; }
 .aq-log-main { flex: 1; min-width: 0; font-size: 13px; }
 .aq-log-notes { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.aq-log-by { font-size: 11px; color: var(--muted); flex-shrink: 0; }
 
 /* Latest parameter reading */
 .aq-param-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
@@ -287,8 +263,6 @@ html.dark .aq-health-unknown { --aq-health: #5F6B78; }
 .aq-check-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 
 /* Cycle tracker */
-.aq-chip-cycle { background: #FFF4E0; color: #B26A00; }
-html.dark .aq-chip-cycle { background: #3A2E1A; color: #F0B65A; }
 .aq-dash-cycle { font-size: 11px; font-weight: 700; color: #B26A00; margin-left: 4px; }
 html.dark .aq-dash-cycle { color: #F0B65A; }
 .aq-cyc-steps { display: flex; align-items: flex-start; margin: 6px 0 12px; }
@@ -357,7 +331,6 @@ html.dark .aq-ideal-src.rec { color: #81C784; }
 .aq-advice .aq-suggest-warn { margin-bottom: 10px; }
 
 /* Fish illustrations */
-.aq-stock-art { width: 44px; height: 30px; object-fit: contain; flex-shrink: 0; margin-right: 8px; }
 .aq-guide-art { width: 46px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .aq-guide-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .aq-sp-art { display: block; width: 78%; max-height: 150px; object-fit: contain; margin: -4px auto 8px; }
@@ -495,7 +468,6 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .aq-dash-count { font-size: 17px; font-weight: 800; color: var(--aq-blue); line-height: 1.1; }
 .aq-dash-tasks.has-pending { border-color: var(--aq-blue); }
 .aq-dash-tasks.open { background: var(--aq-blue-light); }
-.aq-dash-card .aq-dash-body { margin-top: 10px; }
 
 /* Tank icon picker */
 .aq-icon-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -700,8 +672,6 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-divider.active { background: var(--card); color: var(--text); padding-top: 11px; margin-top: -2px; }
 .aq-guide-page { background: var(--card); border: 1.5px solid var(--border); border-radius: 16px; padding: 14px 14px 6px; margin-bottom: 20px; }
 .aq-guide-page .aq-guide-list { max-height: none; overflow: visible; }
-.aq-guide-for { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); margin: 10px 0 0; }
-.aq-guide-for select { flex: 1; margin: 0 !important; }
 .aq-guide-chips { margin: 10px 0 4px; }
 .aq-guide-chips .aq-chart-pill:disabled { opacity: .45; cursor: default; }
 .aq-guide-main { flex: 1; min-width: 0; }
