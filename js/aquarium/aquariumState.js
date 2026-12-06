@@ -88,9 +88,6 @@ function aqCompleteTask(tankId, taskId, at) {
   return aqSetTaskField(tankId, taskId, { lastDone: at || _aqNow(), lastDoneBy: AQ_HOST.me() });
 }
 
-function aqUncompleteTask(tankId, taskId) {
-  return aqSetTaskField(tankId, taskId, { lastDone: null, lastDoneBy: null });
-}
 
 function aqAddTask(tankId, label) {
   const tank = aqTankById(tankId);
@@ -395,7 +392,6 @@ window.aqDeleteTank = aqDeleteTank;
 window.aqSetLivestock = aqSetLivestock;
 window.aqSetTaskField = aqSetTaskField;
 window.aqCompleteTask = aqCompleteTask;
-window.aqUncompleteTask = aqUncompleteTask;
 window.aqAddTask = aqAddTask;
 window.aqDeleteTask = aqDeleteTask;
 window.aqTaskList = aqTaskList;

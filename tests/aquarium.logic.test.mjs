@@ -1,0 +1,238 @@
+/**
+ * Aquarium logic tests — the numbers people rely on, no browser or database needed.
+ *
+ *   node --test tests/aquarium.logic.test.mjs
+ *
+ * Loads the real aquarium scripts into a sandbox with a stand-in AQ_HOST (the only
+ * Jottie touchpoint), then checks water change advice, dosing, units, compatibility,
+ * plant checks, task schedules, fast days and holiday mode.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const DAY = 86400000;
+const ts = ms => ({ toMillis: () => ms, toDate: () => new Date(ms) });
+
+/** A fresh sandbox with the aquarium scripts loaded. */
+function load() {
+  const store = {}, patches = [];
+  const ctx = { console, Date, Math, JSON, Number, String, Object, Array, Set, Map, Promise, isNaN, parseInt };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  ctx.AQ_HOST = {
+    db: () => null, me: () => 'Tester', now: () => ts(Date.now()), fromDate: d => ts(+d), deleteField: () => null,
+    has: () => true, esc: s => String(s), toast() {}, todayKey: () => new Date().toISOString().slice(0, 10),
+    local: { get: k => store[k] ?? null, set: (k, v) => { store[k] = v; } },
+  };
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle']) {
+    vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
+  }
+  // Writes are recorded instead of going to Firestore
+  ctx.aqUpdateTank = (id, patch) => { patches.push({ id, patch }); return Promise.resolve(); };
+  vm.runInContext('aqUpdateTank = window.aqUpdateTank', ctx);
+  return { aq: ctx, store, patches };
+}
+
+const tank60 = extra => ({ id: 't1', name: 'Tank', lengthCm: 60, widthCm: 30, heightCm: 35, fish: [], plants: [], tasks: {}, ...extra });
+
+// ── Volume and units ──────────────────────────────────────────────
+test('tank volume from cm', () => {
+  const { aq } = load();
+  assert.equal(aq.aqVolumeLitres(tank60()), 63);
+  assert.equal(aq.aqVolumeLitres({ lengthCm: 30, widthCm: 30 }), 0);
+});
+
+test('units: litres/cm/°C by default, gallons/inches/°F when set', () => {
+  const { aq, store } = load();
+  assert.equal(aq.aqVolTxt(63), '63 L');
+  assert.equal(aq.aqTempNum(25), 25);
+  store['unitVol'] = 'gal'; store['unitTemp'] = 'F';
+  assert.equal(aq.aqVolTxt(63), '16.6 gal');
+  assert.equal(aq.aqLenNum(60), 23.6);
+  assert.equal(aq.aqLenToCm(23.6), 59.9);
+  assert.equal(aq.aqTempNum(25), 77);
+  assert.equal(aq.aqTempToC(77), 25);
+  assert.equal(aq.aqTempRangeTxt([24, 28]), '75–82°F');
+  assert.equal(aq.aqMinTankTxt(54), '14 gal');
+  const temp = aq.AQ_PARAMS.find(p => p.id === 'temp'), nitrate = aq.AQ_PARAMS.find(p => p.id === 'nitrate');
+  assert.equal(aq.aqParamFromInput(temp, '77'), 25);       // °F typed → °C stored
+  assert.equal(aq.aqParamFromInput(nitrate, '20'), 20);    // other readings unchanged
+  assert.equal(aq.aqParamUnit(temp), '°F');
+});
+
+// ── Dosing ────────────────────────────────────────────────────────
+test('dose scales with the water treated', () => {
+  const { aq } = load();
+  const prime = { amount: 5, unit: 'ml', perLitres: 200 };
+  assert.equal(aq.aqDoseFor(prime, 50), 1.25);
+  assert.equal(aq.aqDoseFor(prime, 200), 5);
+  assert.equal(aq.aqDoseFor(prime, 0), 0);
+  assert.equal(aq.aqDoseFor({ amount: 0, perLitres: 10 }, 50), 0);
+});
+
+// ── Water change advice ───────────────────────────────────────────
+const tested = (params, extra) => tank60({ ideal: { nitrate: [0, 20] }, lastParams: { at: ts(Date.now() - DAY), ...params }, ...extra });
+
+test('water change advice: nitrate a little high → a modest change', () => {
+  const { aq } = load();
+  const a = aq.aqWaterChangeAdvice(tested({ nitrate: 25 }));
+  assert.equal(a.percent, 30);              // 25 → 18 needs 28%, rounded up to 30
+  assert.equal(a.repeat, false);
+  assert.equal(a.litres, 18.9);
+});
+
+test('water change advice: very high nitrate is capped, with a repeat', () => {
+  const { aq } = load();
+  const a = aq.aqWaterChangeAdvice(tested({ nitrate: 80 }));
+  assert.equal(a.percent, 50);
+  assert.equal(a.repeat, true);
+});
+
+test('water change advice allows for nitrate in the tap water', () => {
+  const { aq } = load();
+  aq.AQ_STATE.tapTests = [{ at: ts(Date.now()), nitrate: 10 }];
+  const a = aq.aqWaterChangeAdvice(tested({ nitrate: 25 }));
+  assert.equal(a.percent, 50);              // tap at 10 means more water has to change
+  assert.equal(a.tap, true);
+});
+
+test('water change advice: tap at or above the max → stuck, no %', () => {
+  const { aq } = load();
+  aq.AQ_STATE.tapTests = [{ at: ts(Date.now()), nitrate: 25 }];
+  const a = aq.aqWaterChangeAdvice(tested({ nitrate: 30 }));
+  assert.equal(a.percent, 0);
+  assert.equal(a.reasons[0].stuck, true);
+});
+
+test('water change advice: any ammonia halves it, even with no ideal set', () => {
+  const { aq } = load();
+  const a = aq.aqWaterChangeAdvice(tank60({ lastParams: { at: ts(Date.now()), ammonia: 0.5 } }));
+  assert.equal(a.percent, 50);
+});
+
+test('no advice when in range, after a newer water change, or during a fishless cycle', () => {
+  const { aq } = load();
+  assert.equal(aq.aqWaterChangeAdvice(tested({ nitrate: 15 })), null);
+  assert.equal(aq.aqWaterChangeAdvice(tested({ nitrate: 40 }, { lastWaterChange: { at: ts(Date.now()) } })), null);
+  assert.equal(aq.aqWaterChangeAdvice(tested({ nitrate: 40 }, { cycle: { startedAt: ts(Date.now() - 5 * DAY), method: 'fishless' } })), null);
+});
+
+// ── Tasks ─────────────────────────────────────────────────────────
+test('task schedule status', () => {
+  const { aq } = load();
+  assert.equal(aq.aqTaskStatus({ freqDays: null }).state, 'unscheduled');
+  assert.equal(aq.aqTaskStatus({ freqDays: 7 }).state, 'due');
+  assert.equal(aq.aqTaskStatus({ freqDays: 7, lastDone: ts(Date.now() - 8 * DAY) }).state, 'due');
+  assert.equal(aq.aqTaskStatus({ freqDays: 7, lastDone: ts(Date.now() - 6.5 * DAY) }).state, 'soon');
+  assert.equal(aq.aqTaskStatus({ freqDays: 7, lastDone: ts(Date.now() - 2 * DAY) }).state, 'ok');
+});
+
+// ── Species and plants ────────────────────────────────────────────
+test('typed names match the guide', () => {
+  const { aq } = load();
+  assert.equal(aq.aqMatchSpecies('Neon tetras')[0], 'Neon tetra');
+  assert.equal(aq.aqMatchSpecies('black neon')[0], 'Black neon tetra');
+  assert.equal(aq.aqMatchSpecies('Wonderfish'), null);
+  assert.equal(aq.aqMatchPlant('java fern')[0], 'Java fern');
+  assert.equal(aq.aqMatchPlant('frogbit')[0], 'Amazon frogbit');
+  assert.ok(Object.keys(aq.AQ_FISH_INFO).length === aq.AQ_SPECIES.length, 'every species has fish info');
+  aq.AQ_SPECIES.forEach(sp => assert.ok(aq.AQ_FISH_INFO[sp[0]], `${sp[0]} has fish info`));
+});
+
+test('suggested ranges are the overlap of every fish', () => {
+  const { aq } = load();
+  const s = aq.aqSuggestRanges({ fish: [{ name: 'Neon tetra', qty: 6 }, { name: 'Corydoras', qty: 6 }] });
+  assert.deepEqual([...s.ranges.temp], [22, 26]);
+  const clash = aq.aqSuggestRanges({ fish: [{ name: 'Goldfish', qty: 2 }, { name: 'Discus', qty: 5 }] });
+  assert.ok(clash.conflicts.some(c => c.param.id === 'temp'));
+});
+
+// ── Compatibility ─────────────────────────────────────────────────
+const sp = (aq, n) => aq.aqMatchSpecies(n);
+
+test('compatibility: predators, fin-nippers, shrimp, temperatures', () => {
+  const { aq } = load();
+  const has = (a, b, re) => aq.aqPairIssues(sp(aq, a), sp(aq, b)).some(t => re.test(t));
+  assert.ok(has('Angelfish', 'Neon tetra', /Angelfish may eat Neon tetra/));
+  assert.ok(has('Tiger barb', 'Betta', /fin-nipper/));
+  assert.ok(has('Betta', 'Cherry shrimp', /may eat Cherry shrimp/));
+  assert.ok(has('Betta', 'Dwarf gourami', /labyrinth/));
+  assert.ok(has('Goldfish', 'Discus', /different temperatures/));
+  assert.equal(aq.aqPairIssues(sp(aq, 'Neon tetra'), sp(aq, 'Corydoras')).length, 0);
+});
+
+test('compatibility: group size, tank size and stable keys for hiding', () => {
+  const { aq } = load();
+  const issues = aq.aqCompatIssues(tank60({ fish: [{ name: 'Corydoras', qty: 4 }, { name: 'Clown loach', qty: 5 }] }));
+  const g = issues.find(x => x.key === 'g:Corydoras'), t = issues.find(x => x.key === 't:Clown loach');
+  assert.ok(g && /group of 6/.test(g.text));
+  assert.ok(t && t.level === 'bad');
+  // Keys don't change with the count, so a hidden flag stays hidden
+  const again = aq.aqCompatIssues(tank60({ fish: [{ name: 'Corydoras', qty: 5 }] }));
+  assert.ok(again.some(x => x.key === 'g:Corydoras'));
+});
+
+test('stocking level from adult sizes', () => {
+  const { aq } = load();
+  const st = aq.aqStocking(tank60({ fish: [{ name: 'Neon tetra', qty: 8 }, { name: 'Betta', qty: 1 }, { name: 'Corydoras', qty: 4 }] }));
+  assert.equal(st.label, 'Fully stocked');
+  assert.equal(aq.aqStocking(tank60({ fish: [{ name: 'Neon tetra', qty: 6 }] })).label, 'Lightly stocked');
+  assert.equal(aq.aqStocking(tank60()), null);
+});
+
+test('plant checks: temperature, plant-eaters, CO₂ and light', () => {
+  const { aq } = load();
+  const plant = n => aq.aqMatchPlant(n);
+  const cold = tank60({ ideal: { temp: [16, 20] }, fish: [{ name: 'Goldfish', qty: 2 }] });
+  assert.ok(aq.aqPlantIssues(cold, plant('Amazon sword')).some(x => x.key === 'pl:temp:Amazon sword'));
+  assert.ok(aq.aqPlantIssues(cold, plant('Amazon sword')).some(x => /Goldfish may eat/.test(x.text)));
+  assert.ok(!aq.aqPlantIssues(cold, plant('Anubias nana')).some(x => /may eat/.test(x.text)), 'anubias is tough');
+  const plain = tank60({ equipment: [{ type: 'light', strength: 'low' }] });
+  assert.ok(aq.aqPlantIssues(plain, plant('Monte Carlo')).some(x => /needs CO₂/.test(x.text)));
+  assert.ok(aq.aqPlantIssues(plain, plant('Rotala rotundifolia')).some(x => x.key === 'pl:light:Rotala rotundifolia' && x.level === 'warn'));
+  assert.ok(!aq.aqPlantIssues(plain, plant('Java fern')).length);
+});
+
+// ── Fast days and holiday mode ────────────────────────────────────
+test('fast days: one-off and weekly', () => {
+  const { aq } = load();
+  const today = aq.AQ_HOST.todayKey();
+  assert.equal(aq.aqIsFastDay(tank60()), false);
+  assert.equal(aq.aqIsFastDay(tank60({ fastDay: today })), true);
+  assert.equal(aq.aqIsFastDay(tank60({ fastWeekday: new Date().getDay() })), true);
+  assert.equal(aq.aqIsFastDay(tank60({ fastWeekday: (new Date().getDay() + 1) % 7 })), false);
+});
+
+test('holiday mode marks every scheduled task as reminded, in the server\'s key format', async () => {
+  const { aq, patches } = load();
+  const done = Date.now() - 3 * DAY;
+  aq.AQ_STATE.tanks = [tank60({ tasks: {
+    glass: { label: 'Clean glass', freqDays: 7, lastDone: ts(done) },
+    filter: { label: 'Rinse filter', freqDays: 30 },
+    plants: { label: 'Trim plants', freqDays: null },
+  } })];
+  const until = new Date(Date.now() + 5 * DAY).toISOString().slice(0, 10);
+  await aq.aqStartHoliday(until);
+  const p = patches[0].patch;
+  assert.equal(p.awayUntil, until);
+  // Same keys functions.js sendAquariumReminders compares against
+  assert.equal(p['tasks.glass.remindedFor'], `${done}:7`);
+  assert.equal(p['tasks.filter.remindedFor'], 'never:30');
+  assert.ok(!('tasks.plants.remindedFor' in p), 'unscheduled tasks are left alone');
+  assert.equal(aq.aqAway(tank60({ awayUntil: until })), until);
+  assert.equal(aq.aqAway(tank60({ awayUntil: '2000-01-01' })), null);
+
+  aq.AQ_STATE.tanks[0].awayUntil = until;
+  await aq.aqEndHoliday();
+  const end = patches[1].patch;
+  assert.equal(end.awayUntil, null);
+  assert.equal(end['tasks.glass.remindedFor'], null);
+});
+
+test('the server reminder key format still matches', () => {
+  // If functions.js changes how it builds dueKey, holiday mode needs updating too
+  const src = fs.readFileSync(new URL('../functions.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('`${task.lastDone.toMillis()}:${task.freqDays}` : `never:${task.freqDays}`'));
+});
