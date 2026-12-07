@@ -18,7 +18,6 @@ const AQ_WC_CHOICES = [10, 25, 50];
 const _aqDashAnimating = new Set();   // tankIds mid-animation (don't re-render under them)
 let _aqDashWcOpen = null;             // tankId whose 10/25/50 picker is open
 const _aqDashDose = {};               // tankId → litres just changed (shows a conditioner bubble)
-const _aqDashOpen = new Set();        // tankIds with today's task bubbles expanded
 
 const AQ_HEALTH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true">
   <path class="aq-drop" d="M12 2.2C8.6 6.9 4.8 10.9 4.8 15a7.2 7.2 0 0 0 14.4 0c0-4.1-3.8-8.1-7.2-12.8z"/>
@@ -123,10 +122,6 @@ function _aqDashHealthShort(h) {
   return h.label;
 }
 
-function aqDashToggleTasks(tankId) {
-  if (_aqDashOpen.has(tankId)) _aqDashOpen.delete(tankId); else _aqDashOpen.add(tankId);
-  aqRenderDashWidget();
-}
 
 function _aqDashCard(tank, opts) {
   const inList = !!(opts && opts.inList);
@@ -256,5 +251,5 @@ aqOnUpdate(() => {
 });
 
 Object.assign(window, {
-  aqDashWidgetIds, aqDashDefaultSize, aqTankIcon, aqRenderDashWidget, _aqDashCard, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc, aqDashToggleTasks,
+  aqDashWidgetIds, aqDashDefaultSize, aqTankIcon, aqRenderDashWidget, _aqDashCard, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc,
 });
