@@ -225,7 +225,7 @@ function aqRenderDose() {
     <div class="aq-dose-result" id="aq-dose-result"></div>
     ${p.note ? `<div class="aq-dose-note">📝 ${aqEsc(p.note)}</div>` : ''}
     <div class="aq-hint">Always double-check against the product label.</div>
-    <button class="btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>`;
+    <button class="aq-btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>`;
   aqRenderDoseResult();
 }
 
@@ -269,9 +269,9 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
       </div>`;
   }).join('');
   return `
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">🧴 Dosing</div>
+        <div class="aq-card-title">🧴 Dosing</div>
         <span class="aq-link" onclick="aqOpenProductSheet()">+ Add product</span>
       </div>
       ${products || '<div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label — the app works out how much to add for any amount of water.</div>'}

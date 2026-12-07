@@ -198,9 +198,9 @@ ${hasFoods ? `    <div class="aq-feed-recent">
         <span class="aq-food-name">${aqEsc(f)}</span>
         <span class="aq-food-last">${last ? (last === 'today' ? 'today' : last) : 'not yet'}</span>
       </button>`; }).join('')}</div>` : ''}
-    ${hasFoods ? `<button class="btn-primary aq-feed-go" id="aq-feed-go" onclick="aqFeedSelected()" disabled>Choose what you're feeding</button>
+    ${hasFoods ? `<button class="aq-btn-primary aq-feed-go" id="aq-feed-go" onclick="aqFeedSelected()" disabled>Choose what you're feeding</button>
     <button class="aq-link-btn aq-feed-plain" onclick="aqFeedSelected(true)">Just log a feed</button>`
-      : `<button class="btn-primary aq-feed-go" onclick="aqFeedSelected(true)">Log a feed</button>`}
+      : `<button class="aq-btn-primary aq-feed-go" onclick="aqFeedSelected(true)">Log a feed</button>`}
     ${!aqFeedsToday(tank).count ? `<button class="aq-btn-ghost aq-fast-btn" onclick="aqSetFastDay(${fastToday ? 'false' : 'true'})">${fastToday ? 'Not a fast day after all' : '🌙 Fast day today'}</button>` : ''}
     <div class="aq-hint">${hasFoods ? 'Change your foods' : 'Add your foods to choose what you feed'} in <span class="aq-link" onclick="AQ_HOST.closeSheet(); aqSetTab('setup')">⚙ Setup</span>.</div>`;
 }
@@ -266,11 +266,11 @@ function _aqFoodsCardHtml(tank) {
   const foods = tank.foods || [];
   const sugg = AQ_FOOD_SUGGEST.filter(s => !foods.some(f => f.toLowerCase() === s.toLowerCase()));
   return `
-    <div class="add-card">
-      <div class="add-card-title">🍤 Foods</div>
+    <div class="aq-card">
+      <div class="aq-card-title">🍤 Foods</div>
       ${foods.length ? `<div class="aq-food-chips">${foods.map((f, i) => `<span class="aq-food-chip">${_aqFoodIcon(f)} ${aqEsc(f)}<button onclick="aqRemoveFood(${i})" aria-label="Remove ${aqEsc(f)}">✕</button></span>`).join('')}</div>`
         : '<div class="aq-feed-line">Add the foods you use and Feed will ask which one — handy for mixing up their diet.</div>'}
-      <div class="row aq-food-add">
+      <div class="aq-row aq-food-add">
         <input type="text" id="aq-food-new" placeholder="Add a food…" maxlength="40" onkeydown="if(event.key==='Enter') aqAddFoodInput()">
         <button class="aq-btn-ghost" onclick="aqAddFoodInput()">Add</button>
       </div>
@@ -402,8 +402,8 @@ function _aqHistoryTabHtml(tank) {
   return `
     <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
     <div class="aq-chart-pills aq-hist-pills">${pills}</div>
-    <div class="add-card aq-hist">
-      ${rows || `<div class="dash-empty">${_aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : 'Nothing here yet'}</div>`}
+    <div class="aq-card aq-hist">
+      ${rows || `<div class="aq-empty-line">${_aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : 'Nothing here yet'}</div>`}
       ${list.length > shown.length ? `<button class="aq-link-btn aq-log-more" onclick="aqHistoryMore()">Show more</button>` : ''}
     </div>`;
 }
@@ -451,9 +451,9 @@ function _aqSetupHtml(tank) {
       <div class="aq-setup-title">⚙ Tank setup</div>
     </div>
 
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</div>
+        <div class="aq-card-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</div>
         <span class="aq-link" onclick="aqOpenTankSheet('${tank.id}')">Edit</span>
       </div>
       <div class="aq-dims">${aqLenNum(tank.lengthCm)} × ${aqLenNum(tank.widthCm)} × ${aqLenNum(tank.heightCm)} ${aqLenUnit()} <span>(L × W × H)</span></div>
@@ -468,34 +468,34 @@ function _aqSetupHtml(tank) {
 
     ${_aqFoodsCardHtml(tank)}
 
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">🔌 Equipment</div>
+        <div class="aq-card-title">🔌 Equipment</div>
         <span class="aq-link" onclick="aqOpenEquipSheet()">+ Add</span>
       </div>
       ${equip || '<div class="aq-feed-line">Keep a note of your filter, heater, light and so on — make, model, when you got it, and what\'s inside.</div>'}
     </div>
 
-    <div class="add-card">
-      <div class="add-card-title">📝 Notes</div>
+    <div class="aq-card">
+      <div class="aq-card-title">📝 Notes</div>
       <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
         onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
     </div>
 
-    <div class="add-card">
-      <div class="add-card-title">🏖 Holiday mode</div>
+    <div class="aq-card">
+      <div class="aq-card-title">🏖 Holiday mode</div>
       ${aqAway(tank) ? `
       <div class="aq-feed-line">Away until <b>${_aqDayTxt(aqAway(tank))}</b>. Reminders are paused and nothing shows as due for any of your tanks.</div>
       <button class="aq-btn-ghost aq-wide-btn" onclick="aqEndHolidayAsk()">I'm back — end holiday mode</button>` : `
       <div class="aq-feed-line">Going away? Pause reminders for all your tanks until you're back. It switches off by itself after that day.</div>
-      <div class="row aq-food-add">
+      <div class="aq-row aq-food-add">
         <input type="date" id="aq-away-until" min="${AQ_HOST.todayKey()}" aria-label="Away until">
         <button class="aq-btn-ghost" onclick="aqStartHolidayFromSetup()">Start</button>
       </div>`}
     </div>
 
-    <div class="add-card">
-      <div class="add-card-title">✨ Settings</div>
+    <div class="aq-card">
+      <div class="aq-card-title">✨ Settings</div>
       ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
       ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation the first time you log each task in a day')}
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
@@ -534,7 +534,7 @@ function aqOpenEquipSheet(i) {
     <input type="date" id="aq-eq-since" value="${aqEsc(e.since || '')}">
     <div class="aq-form-label">Notes <span class="aq-opt">(optional)</span></div>
     <textarea id="aq-eq-notes" placeholder="e.g. sponge + ceramic rings, set to 25 °C" maxlength="300">${aqEsc(e.notes || '')}</textarea>
-    <button class="btn-primary" onclick="aqSubmitEquip()">${_aqEquipIdx != null ? 'Save changes' : 'Add'}</button>
+    <button class="aq-btn-primary" onclick="aqSubmitEquip()">${_aqEquipIdx != null ? 'Save changes' : 'Add'}</button>
     ${_aqEquipIdx != null ? '<button class="aq-btn-ghost aq-btn-danger" onclick="aqDeleteEquip()">🗑 Remove</button>' : ''}`;
 }
 

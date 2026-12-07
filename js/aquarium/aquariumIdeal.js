@@ -40,8 +40,8 @@ function _aqIdealSummaryHtml(tank) {
     : src === 'recommended' ? '<span class="aq-ideal-src rec">✓ Recommended ranges applied</span>'
     : '<span class="aq-ideal-src">✎ Custom ranges applied</span>';
   return `
-    <div class="add-card">
-      <div class="add-card-title">🎯 Ideal ranges</div>
+    <div class="aq-card">
+      <div class="aq-card-title">🎯 Ideal ranges</div>
       ${set.length ? `<div class="aq-param-grid">${tiles}</div>` : `<div class="aq-hint" style="margin-top:0">Ideal ranges drive the 💧 health drop, the test results, the chart and water change advice.${canRecommend ? ' Recommended ranges are ready for your fish.' : ''}</div>`}
       <div class="aq-ideal-foot">
         <div class="aq-ideal-status">${status}</div>
@@ -81,7 +81,7 @@ function _aqIdealRowsHtml(tank) {
     <div class="aq-hint" style="margin-top:0">Drag to set the healthy range for this tank. These drive the 💧 health drop, the test results, the chart and water change advice.</div>
     ${_aqSuggestHtml(tank)}
     ${rows}
-    <button class="btn-primary" style="margin-top:14px" onclick="AQ_HOST.closeSheet()">Done</button>`;
+    <button class="aq-btn-primary" style="margin-top:14px" onclick="AQ_HOST.closeSheet()">Done</button>`;
 }
 
 let _aqIdealDragging = false;

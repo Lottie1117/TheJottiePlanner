@@ -104,7 +104,7 @@ function aqSetTab(tab) {
 function aqRenderList() {
   const el = document.getElementById('aq-list-view');
   if (!el) return;
-  if (!AQ_STATE.loaded) { el.innerHTML = '<div class="loading">Loading…</div>'; return; }
+  if (!AQ_STATE.loaded) { el.innerHTML = '<div class="aq-loading">Loading…</div>'; return; }
   const switcher = `
     <div class="aq-switch" role="tablist">
       <button role="tab" aria-selected="true" class="active">🐠 My tanks</button>
@@ -112,8 +112,8 @@ function aqRenderList() {
     </div>`;
   if (!AQ_STATE.tanks.length) {
     el.innerHTML = `${switcher}
-      <div class="empty"><div class="emo">🐠</div><p>No tanks yet — add your first one!</p></div>
-      <button class="btn-primary" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
+      <div class="aq-empty"><div class="aq-empty-emo">🐠</div><p>No tanks yet — add your first one!</p></div>
+      <button class="aq-btn-primary" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
     return;
   }
   // The same cards as the dashboard (squarish tanks half width), each with a "show on Today" pin
@@ -219,15 +219,15 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         <button class="aq-undo-btn" onclick="aqStockUndoRemove('${kind}', ${n})">Undo</button>
       </div>`).join('') : '');
   return `
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">${title}</div>
+        <div class="aq-card-title">${title}</div>
         <div class="aq-card-actions">
           <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
           ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
       </div>
-      ${!rows ? `<div class="dash-empty">${emptyText}</div>`
+      ${!rows ? `<div class="aq-empty-line">${emptyText}</div>`
         : kind === 'fish' && !editing ? `<div class="aq-fish-tiles">${rows}</div>` : rows}
     </div>`;
 }
@@ -245,12 +245,12 @@ function _aqAdviceHtml(tank) {
   const tapNote = a.tap ? `Allows for your tap water (${a.reasons.filter(r => r.tap != null).map(r => `${r.param.label} ${_aqFmtNum(r.tap)}${u(r)}`).join(', ')}).`
                         : 'Assumes your fresh water has none of these — log a tap test below to include it.';
   return `
-    <div class="add-card aq-advice">
+    <div class="aq-card aq-advice">
       <div class="aq-advice-title">💧 ${a.percent ? `Water change recommended: ${a.percent}%` : `${a.reasons.map(r => r.param.label).join(' & ')} above range`}</div>
       ${why ? `<div class="aq-advice-why">${why}</div>` : ''}
       ${stuck}
       ${a.repeat ? `<div class="aq-advice-why">That's more than it's safe to change in one go — do ${a.percent}% now, then test again tomorrow.</div>` : ''}
-      ${a.percent ? `<button class="btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${aqVolTxt(a.litres)}</button>` : ''}
+      ${a.percent ? `<button class="aq-btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${aqVolTxt(a.litres)}</button>` : ''}
       <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. ${tapNote} A guide only — keep an eye on your fish and ask your fish shop if you're unsure.</div>
     </div>`;
 }
@@ -267,24 +267,24 @@ function _aqWaterHtml(tank) {
   return `
     ${aqCycleCardHtml(tank, _aqLogs.params)}
     ${_aqAdviceHtml(tank)}
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">🧪 Water parameters</div>
+        <div class="aq-card-title">🧪 Water parameters</div>
         ${_aqLogs.params.length ? `<span class="aq-link" onclick="aqHistoryFilter('test')">All tests ›</span>` : ''}
       </div>
       ${latest ? `<div class="aq-hint" style="margin-top:0">Latest test · ${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div><div class="aq-param-grid">${tiles}</div>`
                : '<div class="aq-feed-line">No tests logged yet</div>'}
-      <button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
+      <button class="aq-btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
     </div>
     ${_aqChartCardHtml(tank)}
     ${_aqIdealSummaryHtml(tank)}
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">💧 Water changes</div>
+        <div class="aq-card-title">💧 Water changes</div>
         ${_aqLogs.waterChanges.length ? `<span class="aq-link" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
       </div>
       <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqVolTxt(last.litres)})` : 'No water changes logged yet'}</div>
-      <button class="btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
+      <button class="aq-btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
     </div>
     <div id="aq-dosing-card">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>
     ${aqTapCardHtml(tank)}`;

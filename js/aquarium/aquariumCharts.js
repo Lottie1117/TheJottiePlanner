@@ -38,11 +38,11 @@ function _aqChartCardHtml(tank) {
   const ideal = aqIdeal(tank, param.id);
   const chart = pts.length
     ? aqLineChart({ series: [{ name: param.label, cls: '', pts }], band: ideal && [aqParamVal(param, ideal[0]), aqParamVal(param, ideal[1])], unit: aqParamUnit(param), label: `${param.label} readings over time` })
-    : `<div class="dash-empty" style="padding:22px 0">No ${param.label} readings in this period</div>`;
+    : `<div class="aq-empty-line" style="padding:22px 0">No ${param.label} readings in this period</div>`;
   return `
-    <div class="add-card">
+    <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">📈 Readings over time</div>
+        <div class="aq-card-title">📈 Readings over time</div>
         <div class="aq-feed-sched aq-period" role="group" aria-label="Period">${periods}</div>
       </div>
       <div class="aq-chart-pills">${pills}</div>

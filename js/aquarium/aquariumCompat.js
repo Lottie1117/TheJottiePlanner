@@ -281,8 +281,8 @@ function aqStockingCardHtml(tank) {
         <div class="aq-stock-lbl"><b>${st.label}</b> · about ${st.pct}%</div>
       </div>`;
   return `
-    <div class="add-card aq-stocking">
-      <div class="add-card-title">⚖️ Stocking & compatibility</div>
+    <div class="aq-card aq-stocking">
+      <div class="aq-card-title">⚖️ Stocking & compatibility</div>
       ${st && !meterHidden ? `<div class="aq-flag-row">${meter(st)}${hideBtn('stocking')}</div>` : ''}
       ${shown.length ? shown.map(x => `<div class="aq-flag-row aq-compat aq-compat-${x.level}"><span>${icon[x.level]} ${aqEsc(x.text)}</span>${hideBtn(x.key)}</div>`).join('')
         : `<div class="aq-compat aq-compat-ok">✓ ${tucked.length ? 'Nothing else flagged' : 'No problems spotted with your fish or plants'}</div>`}

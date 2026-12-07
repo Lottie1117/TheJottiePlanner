@@ -91,7 +91,7 @@ function aqShowSpecies(i, opts) {
       <div class="aq-sp-note">A general guide — check your own fish's needs with your fish shop.</div>
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
-        ${fromTank || !tank ? '' : `<button class="btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to ${aqEsc(tank.name)}</button>`}
+        ${fromTank || !tank ? '' : `<button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to ${aqEsc(tank.name)}</button>`}
       </div>
     </div>`;
   pop.classList.add('open');
