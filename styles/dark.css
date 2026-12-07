@@ -15,8 +15,6 @@
   --card: #211C2C;
   --border: #352D47;
   --shadow: 0 2px 14px rgba(0,0,0,0.35);
-  --aq-blue: #6FB6E8;
-  --aq-blue-light: #1C2E3D;
 }
 /* Surfaces that hard-code white */
 html.dark .bottom-nav,
@@ -63,16 +61,6 @@ html.dark .chip-either {
   color: #C9C3D6;
 }
 /* Pastel status chips/backgrounds: keep their colour but darken them */
-html.dark .aq-chip-due {
-  background: #3A1E22;
-  color: #FF9A9A;
-}
-html.dark .aq-feed-line.fed {
-  color: #7FD48A;
-}
-html.dark .aq-param-val {
-  color: var(--aq-blue);
-}
 /* Header gradient stays — just a touch deeper so it isn't glaring at night */
 html.dark header {
   filter: brightness(0.88);

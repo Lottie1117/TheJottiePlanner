@@ -73,27 +73,27 @@ function _aqDashCardBody(tank) {
     const advice = aqWaterChangeAdvice(tank), rec = advice && advice.percent ? advice.percent : 0;
     return `
       <div class="aq-dash-ask">Water change — how much?${rec ? ` <span class="aq-rec-note">★ recommended</span>` : ''}</div>
-      <div class="luna-dash-scroll aq-wc-pick">
+      <div class="aq-steps aq-wc-pick">
         ${[...new Set([...AQ_WC_CHOICES, ...(rec ? [rec] : [])])].sort((a, b) => a - b).map(p => `
-          <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashWaterChange('${tank.id}', ${p}, this)">
-            <div class="luna-dash-step-circle aq-wc-pct${p === rec ? ' aq-wc-rec' : ''}">${p}%</div>
-            <div class="luna-dash-step-label">${aqVolTxt(aqVolumeLitres(tank) * p / 100)}</div>
+          <div class="aq-step" onclick="event.stopPropagation(); aqDashWaterChange('${tank.id}', ${p}, this)">
+            <div class="aq-step-circle aq-wc-pct${p === rec ? ' aq-wc-rec' : ''}">${p}%</div>
+            <div class="aq-step-label">${aqVolTxt(aqVolumeLitres(tank) * p / 100)}</div>
           </div>`).join('')}
-        <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashCloseWc('${tank.id}')">
-          <div class="luna-dash-step-circle aq-wc-cancel">✕</div>
-          <div class="luna-dash-step-label">Cancel</div>
+        <div class="aq-step" onclick="event.stopPropagation(); aqDashCloseWc('${tank.id}')">
+          <div class="aq-step-circle aq-wc-cancel">✕</div>
+          <div class="aq-step-label">Cancel</div>
         </div>
       </div>`;
   }
   const steps = _aqDashSteps(tank);
   if (!steps.length) {
     const next = _aqDashNext(tank);
-    return `<div class="luna-dash-alldone aq-dash-done">All done ✨${next ? `<div class="aq-dash-next">${next}</div>` : ''}</div>`;
+    return `<div class="aq-steps-alldone aq-dash-done">All done ✨${next ? `<div class="aq-dash-next">${next}</div>` : ''}</div>`;
   }
-  return `<div class="luna-dash-scroll">` + steps.map(s => `
-    <div class="luna-dash-step" onclick="event.stopPropagation(); aqDashStep('${tank.id}','${s.key}', this)">
-      <div class="luna-dash-step-circle${s.alert ? ' aq-step-alert' : ''}">${s.icon}${s.badge ? `<span class="aq-dash-badge">${s.badge}</span>` : ''}</div>
-      <div class="luna-dash-step-label">${s.label}</div>
+  return `<div class="aq-steps">` + steps.map(s => `
+    <div class="aq-step" onclick="event.stopPropagation(); aqDashStep('${tank.id}','${s.key}', this)">
+      <div class="aq-step-circle${s.alert ? ' aq-step-alert' : ''}">${s.icon}${s.badge ? `<span class="aq-dash-badge">${s.badge}</span>` : ''}</div>
+      <div class="aq-step-label">${s.label}</div>
     </div>`).join('') + `</div>`;
 }
 
@@ -129,9 +129,9 @@ function _aqDashCard(tank, opts) {
   const c = _aqDashTaskCounts(tank);
   const pending = c.total - c.done;
   return `
-    <div class="dash-card-sm aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
-      <div class="dash-hdr">
-        <div class="dash-hdr-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}${aqAway(tank) ? ' <span class="aq-dash-cycle">🏖 Away</span>' : ''}</div>
+    <div class="aq-dcard aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
+      <div class="aq-dcard-hdr">
+        <div class="aq-dcard-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}${aqAway(tank) ? ' <span class="aq-dash-cycle">🏖 Away</span>' : ''}</div>
         ${inList ? `<button class="aq-pin${tank.onDashboard !== false ? ' on' : ''}" onclick="event.stopPropagation(); aqToggleOnDashboard('${tank.id}')"
             aria-pressed="${tank.onDashboard !== false}" title="${tank.onDashboard !== false ? 'Shown on Today — tap to hide' : 'Hidden from Today — tap to show'}">${tank.onDashboard !== false ? '📌 On Today' : 'Show on Today'}</button>` : ''}
       </div>
@@ -162,7 +162,7 @@ function aqRenderDashWidget() {
     if (!holder) return;
     const oldScene = holder.querySelector('.aq-scene');
     holder.innerHTML = tank ? _aqDashCard(tank)
-      : `<div class="dash-card-sm"><div class="dash-empty">${AQ_STATE.loaded ? 'Tank removed' : 'Loading…'}</div></div>`;
+      : `<div class="aq-dcard"><div class="aq-empty-line">${AQ_STATE.loaded ? 'Tank removed' : 'Loading…'}</div></div>`;
     // Keep the little tank's fish mid-swim when nothing in it changed
     const newScene = holder.querySelector('.aq-scene');
     if (oldScene && newScene && oldScene.dataset.key === newScene.dataset.key) newScene.replaceWith(oldScene);
@@ -181,11 +181,11 @@ function aqDashOpenTank(tankId, tab) {
 function _aqDashAnimate(tankId, el, run) {
   if (_aqDashAnimating.has(tankId)) return;
   _aqDashAnimating.add(tankId);
-  el.classList.add('luna-dash-step-done');
-  const circle = el.querySelector('.luna-dash-step-circle');
+  el.classList.add('aq-step-done');
+  const circle = el.querySelector('.aq-step-circle');
   if (circle) circle.textContent = '✓';
   setTimeout(() => {
-    el.classList.add('luna-dash-step-leaving');
+    el.classList.add('aq-step-leaving');
     setTimeout(async () => {
       try { await run(); } catch (e) { AQ_HOST.toast('⚠️ Couldn\'t save — try again'); }
       _aqDashAnimating.delete(tankId);

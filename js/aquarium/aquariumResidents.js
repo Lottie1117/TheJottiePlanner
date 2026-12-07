@@ -184,8 +184,8 @@ function aqFishGoodbyeStart() {
       <div class="aq-fs-step-title">👋 Say goodbye</div>
       ${_aqPickerHtml(f, 'are leaving')}
       <div class="aq-fs-reasons">
-        <button class="btn-primary" onclick="aqFishGoodbye('died')">🌈 Passed away</button>
-        <button class="btn-primary aq-btn-alt" onclick="aqFishGoodbye('rehomed')">🏡 Rehomed</button>
+        <button class="aq-btn-primary" onclick="aqFishGoodbye('died')">🌈 Passed away</button>
+        <button class="aq-btn-primary aq-btn-alt" onclick="aqFishGoodbye('rehomed')">🏡 Rehomed</button>
       </div>
       <div class="aq-hint">They'll be remembered in the 🌟 Hall of fame on the Residents tab.</div>
     </div>`;
@@ -213,7 +213,7 @@ function aqFishMoveStart() {
       <div class="aq-fs-step-title">🔀 Move to another tank</div>
       <select id="aq-fs-to" aria-label="Move to">${others.map(t => `<option value="${t.id}">${aqEsc(t.name)}</option>`).join('')}</select>
       ${_aqPickerHtml(f, 'are moving')}
-      <button class="btn-primary" onclick="aqFishMove()">Move</button>
+      <button class="aq-btn-primary" onclick="aqFishMove()">Move</button>
     </div>`;
 }
 
@@ -267,7 +267,7 @@ function aqFameCardHtml(tank) {
   return `
     <div class="aq-fame">
       <button class="aq-fame-toggle" onclick="aqToggleFame()">🌟 Hall of fame · ${past.length} ${_aqFameOpen ? '▴' : '▾'}</button>
-      ${_aqFameOpen ? `<div class="add-card aq-fame-card">${rows}</div>` : ''}
+      ${_aqFameOpen ? `<div class="aq-card aq-fame-card">${rows}</div>` : ''}
     </div>`;
 }
 

@@ -114,7 +114,7 @@ function xmRenderList() {
   // A new, empty year can start from last year's people (and budgets)
   const lastYear = xmYearRecipients(year - 1).length ? year - 1 : null;
   const copyBtn = !people.length && lastYear
-    ? `<button class="aq-btn-ghost xm-copy-year" onclick="xmStartNextYear(${lastYear}, ${year})">📋 Copy everyone from Christmas ${lastYear}</button>` : '';
+    ? `<button class="j-btn-ghost xm-copy-year" onclick="xmStartNextYear(${lastYear}, ${year})">📋 Copy everyone from Christmas ${lastYear}</button>` : '';
 
   const countdown = days > 1 ? `${days} days to go` : days === 1 ? 'Christmas Eve tomorrow!' : days === 0 ? 'Merry Christmas! 🎅' : 'Christmas is done 🎁';
   const pct = t.budget ? Math.min(100, Math.round(t.spent / t.budget * 100)) : 0;
@@ -132,7 +132,7 @@ function xmRenderList() {
   const chips = `
     <div class="xm-filters">
       ${[['all', 'All'], ['todo', 'To buy'], ['sorted', 'Sorted']].map(([k, l]) =>
-        `<button class="aq-chart-pill${_xmFilter === k ? ' active' : ''}" onclick="xmSetFilter('${k}')">${l}</button>`).join('')}
+        `<button class="j-pill${_xmFilter === k ? ' active' : ''}" onclick="xmSetFilter('${k}')">${l}</button>`).join('')}
     </div>`;
 
   const cards = shown.map(r => {
@@ -185,16 +185,16 @@ function xmRenderPerson() {
       <div class="xm-budget-line"><b>${xmMoney(spent)}</b> spent${budget ? ` of ${xmMoney(budget)}` : ''}</div>
       ${budget ? `<div class="xm-meter ${xmMeterClass(spent, budget)}"><div style="width:${pct}%"></div></div>
         <div class="xm-budget-left">${left >= 0 ? `${xmMoney(left)} left` : `${xmMoney(-left)} over budget`}</div>`
-        : `<div class="xm-budget-left"><span class="aq-link" onclick="xmOpenPersonSheet('${r.id}')">Set a budget</span></div>`}
+        : `<div class="xm-budget-left"><span class="j-link" onclick="xmOpenPersonSheet('${r.id}')">Set a budget</span></div>`}
       ${r.private ? '<div class="xm-hint">🤫 Private — only you can see this person and their gifts.</div>' : ''}
     </div>
 
     ${r.notes ? `<div class="add-card"><div class="add-card-title">📝 Notes</div><div class="xm-notes">${xmEsc(r.notes).replace(/\n/g, '<br>')}</div></div>` : ''}
 
     <div class="add-card">
-      <div class="aq-card-hdr">
+      <div class="j-card-hdr">
         <div class="add-card-title">💡 Gift ideas</div>
-        <span class="aq-link" onclick="xmOpenGiftSheet('${r.id}')">+ Add</span>
+        <span class="j-link" onclick="xmOpenGiftSheet('${r.id}')">+ Add</span>
       </div>
       ${ideas.length ? ideas.map(g => _xmGiftRow(r, g)).join('') : '<div class="dash-empty">No ideas yet — paste a link or jot one down</div>'}
     </div>

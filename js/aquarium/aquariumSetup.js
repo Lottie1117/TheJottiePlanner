@@ -36,7 +36,7 @@ function _aqRenderSetup() {
         oninput="_aqNew.name = this.value" onkeydown="if (event.key === 'Enter') aqSetupGo(1)">
       <div class="aq-form-label">Pick an icon</div>
       <div class="aq-icon-pick">${AQ_TANK_ICONS.map(i => `<button type="button" class="${n.icon === i ? 'active' : ''}" onclick="_aqNew.icon = '${i}'; _aqRenderSetup()" aria-label="Icon ${i}">${i}</button>`).join('')}</div>
-      <button class="btn-primary aq-setup-next" onclick="aqSetupGo(1)">Next</button>`;
+      <button class="aq-btn-primary aq-setup-next" onclick="aqSetupGo(1)">Next</button>`;
   } else if (n.step === 2) {
     const u = aqLenUnit();
     body = `
@@ -48,7 +48,7 @@ function _aqRenderSetup() {
             oninput="_aqNew.${k} = this.value; _aqSetupVolPreview()"></label>`).join('')}
       </div>
       <div class="aq-setup-vol" id="aq-new-vol">${vol ? `≈ <b>${aqVolNum(vol)} ${aqVolWord()}</b>` : 'Enter all three to work out the volume'}</div>
-      <button class="btn-primary aq-setup-next" onclick="aqSetupGo(1)">Next</button>`;
+      <button class="aq-btn-primary aq-setup-next" onclick="aqSetupGo(1)">Next</button>`;
   } else if (n.step === 3) {
     body = `
       <div class="aq-setup-q">Is it a new tank?</div>
@@ -70,7 +70,7 @@ function _aqRenderSetup() {
       ${chosen.length ? `<div class="aq-setup-chosen">${chosen.map(([name, q]) => `<span>${q} × ${aqEsc(name)}</span>`).join('')}</div>` : ''}
       <input type="text" id="aq-new-q" value="${aqEsc(n.q)}" placeholder="Search fish, shrimp, snails…" autocomplete="off" oninput="_aqNew.q = this.value; _aqSetupFishList()">
       <div class="aq-setup-fish" id="aq-new-fish"></div>
-      <button class="btn-primary aq-setup-next" onclick="aqSetupFinish()" ${n.busy ? 'disabled' : ''}>${n.busy ? 'Setting up…' : chosen.length ? 'Create tank' : n.start === 'new' ? 'Not yet — create tank' : 'Skip for now — create tank'}</button>`;
+      <button class="aq-btn-primary aq-setup-next" onclick="aqSetupFinish()" ${n.busy ? 'disabled' : ''}>${n.busy ? 'Setting up…' : chosen.length ? 'Create tank' : n.start === 'new' ? 'Not yet — create tank' : 'Skip for now — create tank'}</button>`;
   } else {
     const t = aqTankById(n.createdId);
     const count = Object.values(n.fish).reduce((s, q) => s + q, 0);
@@ -84,7 +84,7 @@ function _aqRenderSetup() {
           ${n.start === 'new' ? '<li>Cycle tracker on — test your water every few days and it\'ll guide you</li>' : ''}
           <li>Maintenance tasks ready to schedule</li>
         </ul>
-        <button class="btn-primary" onclick="aqSetupOpenTank()">See your tank</button>
+        <button class="aq-btn-primary" onclick="aqSetupOpenTank()">See your tank</button>
       </div>`;
   }
   el.innerHTML = `${dots}${back}${body}`;
@@ -121,7 +121,7 @@ function _aqSetupFishList() {
           <button onclick="aqSetupFish(${i}, 1)" aria-label="Add ${aqEsc(sp[0])}">+</button>
         </div>
       </div>`;
-  }).join('') : '<div class="dash-empty" style="padding:14px 2px">No matches — you can add it from the tank later</div>';
+  }).join('') : '<div class="aq-empty-line" style="padding:14px 2px">No matches — you can add it from the tank later</div>';
 }
 
 function aqSetupFish(i, d) {

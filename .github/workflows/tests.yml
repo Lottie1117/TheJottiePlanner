@@ -1,0 +1,23 @@
+# Runs the aquarium logic tests (water change advice, dosing, units, compatibility,
+# holiday mode…) on every pull request and on main. No install needed — plain Node.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  aquarium-logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Aquarium logic tests
+        run: node --test tests/aquarium.logic.test.mjs

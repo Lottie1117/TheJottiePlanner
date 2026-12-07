@@ -45,7 +45,7 @@ function _aqRenderGlimmerSheet() {
     ${tags.length ? `
       <div class="aq-form-label">Who's it about? <span class="aq-opt">(optional)</span></div>
       <div class="aq-chart-pills">${tags.map(t => `<button class="aq-chart-pill${g.fish.has(t) ? ' active' : ''}" onclick="aqGlimTag(this)" data-tag="${aqEsc(t)}">${aqEsc(t)}</button>`).join('')}</div>` : ''}
-    <button class="btn-primary" id="aq-glim-save" onclick="aqSaveGlimmer()">${e ? 'Save changes' : 'Save glimmer'}</button>
+    <button class="aq-btn-primary" id="aq-glim-save" onclick="aqSaveGlimmer()">${e ? 'Save changes' : 'Save glimmer'}</button>
     ${e ? '<button class="aq-btn-ghost aq-btn-danger aq-wide-btn" onclick="aqDeleteGlimmer()">🗑 Delete glimmer</button>' : ''}`;
 }
 

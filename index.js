@@ -352,7 +352,7 @@ function appBack() {
   if (drawer && drawer.classList.contains('open')) { closeDrawer(); return true; }
   // A detail view's own back button (‹ Tanks, ‹ Notes, ‹ …)
   const active = document.querySelector('.section.active');
-  const backBtn = active && [...active.querySelectorAll('.note-back-btn, .glimmer-detail-back')].find(_visible);
+  const backBtn = active && [...active.querySelectorAll('.note-back-btn, .glimmer-detail-back, .aq-back-btn')].find(_visible);
   if (backBtn) { backBtn.click(); return true; }
   if (active && active.id !== 'today-section') { navTo('today'); return true; }
   return false;

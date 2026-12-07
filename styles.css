@@ -2491,7 +2491,7 @@
   border-radius: 12px; background: var(--primary-light); color: var(--primary); font-family: ui-monospace, Menlo, monospace;
 }
 .hh-pref-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.hh-pref-actions .aq-btn-ghost { flex: 1 1 auto !important; height: 40px; font-size: 13px; padding: 0 10px; }
+.hh-pref-actions .j-btn-ghost { flex: 1 1 auto !important; height: 40px; font-size: 13px; padding: 0 10px; }
 .hh-admin-list { margin-top: 10px; }
 .hh-admin-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .hh-admin-row:last-child { border-bottom: none; }
@@ -2501,11 +2501,11 @@
 /* Household settings rows */
 .hh-row { display: flex; gap: 8px; align-items: center; }
 .hh-row .hh-inline { margin-bottom: 0; flex: 1; }
-.hh-row .aq-btn-ghost { height: 44px; flex: 0 0 auto !important; }
+.hh-row .j-btn-ghost { height: 44px; flex: 0 0 auto !important; }
 .hh-toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
 .hh-toggle-row:last-of-type { border-bottom: none; }
 .hh-toggle-row input { width: 20px; height: 20px; accent-color: var(--primary); }
-.hh-pref-name .aq-link-btn, .hh-pref-members .aq-link-btn { font-size: 12px; margin-left: 4px; }
+.hh-pref-name .j-link-btn, .hh-pref-members .j-link-btn { font-size: 12px; margin-left: 4px; }
 /* Pet emoji stand-in where there's no pet photo */
 .pet-emoji { display: inline-flex; align-items: center; justify-content: center; }
 .luna-hero-img.pet-emoji, .pet-emoji.luna-hero-img { font-size: 44px; width: 100%; height: 100%; }
@@ -2543,10 +2543,22 @@
 .pe-face { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: var(--primary-light); display: flex; align-items: center; justify-content: center; }
 .pe-face-img { width: 100%; height: 100%; object-fit: cover; font-size: 38px; display: flex; align-items: center; justify-content: center; }
 .pe-photo-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.pe-photo-actions .aq-btn-ghost { height: 40px; }
+.pe-photo-actions .j-btn-ghost { height: 40px; }
 .pet-dash-holder, .pet-dash-holder > .dash-card-sm { height: 100%; }
 .dash-luna-face.pet-emoji { font-size: 18px; }
 .hh-chip-btn { border: none; cursor: pointer; font-family: inherit; }
 img.dash-luna-face { object-fit: cover; }
 
 img.luna-hero-img, img.luna-tile-img, img.dash-luna-face { object-fit: cover; }
+
+/* ── Small shared controls (Jottie's own; the aquarium has its own aq- versions) ── */
+.j-btn-ghost { flex: 0 0 auto !important; padding: 0 18px; border-radius: 11px; cursor: pointer; border: 1.5px solid var(--border); background: var(--bg);
+  font-size: 14px; font-weight: 700; color: var(--muted); }
+.j-card-hdr { display: flex; justify-content: space-between; align-items: baseline; }
+.j-link { font-size: 13px; font-weight: 700; color: var(--primary); cursor: pointer; }
+.j-link-btn { border: none; background: none; color: var(--primary); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; padding: 4px 0; }
+.j-form-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+.j-remove { background: none; border: none; color: var(--muted); font-size: 13px; padding: 4px; cursor: pointer; opacity: 0.6; flex-shrink: 0; }
+.j-pill { border: 1.5px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.j-pill.active { background: #2E86C1; border-color: #2E86C1; color: white; }
+html.dark .j-pill.active { background: #6FB6E8; border-color: #6FB6E8; }

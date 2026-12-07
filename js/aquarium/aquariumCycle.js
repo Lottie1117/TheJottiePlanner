@@ -98,9 +98,9 @@ function aqCycleCardHtml(tank, readings) {
       <b>NH₃ ${val('ammonia')}</b> · <b>NO₂ ${val('nitrite')}</b> · <b>NO₃ ${val('nitrate')}</b> ppm</div>` : '';
   const chart = _aqCycleChart(tank, readings);
   return `
-    <div class="add-card aq-cyc-card">
+    <div class="aq-card aq-cyc-card">
       <div class="aq-card-hdr">
-        <div class="add-card-title">🔄 Cycling · day ${day}</div>
+        <div class="aq-card-title">🔄 Cycling · day ${day}</div>
         <div class="aq-feed-sched" role="radiogroup" aria-label="Cycling method">
           ${[['fishless', 'Fishless'], ['fish-in', 'Fish-in']].map(([m, l]) =>
             `<button role="radio" aria-checked="${method === m}" class="${method === m ? 'active' : ''}" onclick="aqCycleSetMethod('${tank.id}','${m}')">${l}</button>`).join('')}
@@ -110,10 +110,10 @@ function aqCycleCardHtml(tank, readings) {
       ${latest}
       <div class="aq-cyc-tip">${aqEsc(_aqCycleTip(info.stage, method))}</div>
       ${chart}
-      <div class="row">
+      <div class="aq-row">
         ${info.stage === 4
-          ? `<button class="btn-primary" onclick="aqCycleFinish('${tank.id}')">🎉 Mark as cycled</button>`
-          : `<button class="btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>`}
+          ? `<button class="aq-btn-primary" onclick="aqCycleFinish('${tank.id}')">🎉 Mark as cycled</button>`
+          : `<button class="aq-btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>`}
       </div>
       <div class="aq-hint">Usually takes 4–8 weeks. Test every ${AQ_CYCLE_TEST_EVERY_DAYS} days — the dashboard will nudge you.
         <span class="aq-link" onclick="aqCycleStop('${tank.id}')">Stop tracking</span></div>

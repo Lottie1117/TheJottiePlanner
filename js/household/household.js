@@ -488,21 +488,21 @@ async function hhRenderPrefsCard() {
   const full = (HH.data.members || []).length >= HH_MAX_MEMBERS;
   const pet = hhPet();
   el.innerHTML = `
-    <div class="hh-pref-name">${esc(HH.data.name || 'Your household')} <button class="aq-link-btn" onclick="hhEditField('name')">Rename</button></div>
+    <div class="hh-pref-name">${esc(HH.data.name || 'Your household')} <button class="j-link-btn" onclick="hhEditField('name')">Rename</button></div>
     <div class="hh-pref-members">${names.map(n => `<span class="hh-chip">${esc(n)}</span>`).join('')}
-      <button class="aq-link-btn" onclick="hhEditField('me')">Change my name</button></div>
+      <button class="j-link-btn" onclick="hhEditField('me')">Change my name</button></div>
     ${full ? '<div class="hh-pref-hint">You\'re both in ✓</div>' : `
       <div class="hh-pref-hint">Invite your partner — they sign in with Google, then use this code or link:</div>
       <div class="hh-code-big" id="hh-invite-code">${esc(HH.data.inviteCode || '—')}</div>
       <div class="hh-pref-actions">
-        <button class="aq-btn-ghost" onclick="hhShareInvite()">📤 Share link</button>
-        <button class="aq-btn-ghost" onclick="hhCopy(hhInviteLink())">📋 Copy link</button>
-        <button class="aq-btn-ghost" onclick="hhRegenInvite()">↻ New code</button>
+        <button class="j-btn-ghost" onclick="hhShareInvite()">📤 Share link</button>
+        <button class="j-btn-ghost" onclick="hhCopy(hhInviteLink())">📋 Copy link</button>
+        <button class="j-btn-ghost" onclick="hhRegenInvite()">↻ New code</button>
       </div>`}
     <div class="add-card-title" style="margin-top:16px">🐾 Pets</div>
     <div class="hh-pref-members">
       ${hhPets().map(p => `<button class="hh-chip hh-chip-btn" onclick="petSelect('${p.id}'); closeNotificationSettings(); navTo('luna')">${hhPetEmoji(p)} ${esc(p.name)}</button>`).join('') || '<span class="hh-pref-hint" style="margin:0">No pets yet</span>'}
-      <button class="aq-link-btn" onclick="petAdd()">${hhPets().length && !hhHas('multiPet') ? '🔒 ' : '+ '}Add a dog</button>
+      <button class="j-link-btn" onclick="petAdd()">${hhPets().length && !hhHas('multiPet') ? '🔒 ' : '+ '}Add a dog</button>
     </div>
     <div class="hh-pref-hint" style="margin-top:4px">Tap a pet to see its page — rename, add a photo or remove it there.</div>
 
@@ -526,8 +526,8 @@ async function hhRenderPrefsCard() {
 
     <div class="add-card-title" style="margin-top:16px">Account</div>
     <div class="hh-pref-actions">
-      <button class="aq-btn-ghost" onclick="hhLeave()">🚪 Leave household</button>
-      <button class="aq-btn-ghost hh-danger" onclick="hhDeleteAccount()">🗑️ Delete my account</button>
+      <button class="j-btn-ghost" onclick="hhLeave()">🚪 Leave household</button>
+      <button class="j-btn-ghost hh-danger" onclick="hhDeleteAccount()">🗑️ Delete my account</button>
     </div>
 
     ${hhIsAdmin() ? `
@@ -624,8 +624,8 @@ async function hhAdminRenderList() {
           <b>${esc(c.code)}</b> <span class="hh-plus-badge${c.plan === 'plus' ? '' : ' free'}">${c.plan === 'plus' ? '✨ Plus' : 'Free'}</span>${c.note ? ` · ${esc(c.note)}` : ''}
           <div class="hh-pref-hint" style="margin:2px 0 0">${c.usedBy ? '✅ Used' : 'Not used yet'}</div>
         </div>
-        ${c.usedBy ? '' : `<button class="aq-link-btn" onclick="hhCopy('${esc(c.code)}')">Copy</button>
-        <button class="aq-remove" onclick="hhAdminDelete('${esc(c.code)}')" aria-label="Delete code">✕</button>`}
+        ${c.usedBy ? '' : `<button class="j-link-btn" onclick="hhCopy('${esc(c.code)}')">Copy</button>
+        <button class="j-remove" onclick="hhAdminDelete('${esc(c.code)}')" aria-label="Delete code">✕</button>`}
       </div>`).join('') : '<div class="dash-empty">No codes yet</div>';
   } catch (e) { el.innerHTML = '<div class="dash-empty">Couldn\'t load codes</div>'; }
 }

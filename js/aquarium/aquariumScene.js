@@ -128,14 +128,14 @@ function aqLookCardHtml(tank, opts) {
           onchange="aqSetLookColour('${tank.id}','${key}',this.value)">
       </label>`;
   return `
-    <div class="${inSheet ? 'aq-look-sheet' : 'add-card'}">
-      ${inSheet ? '' : '<div class="add-card-title">🎨 Tank look</div>'}
+    <div class="${inSheet ? 'aq-look-sheet' : 'aq-card'}">
+      ${inSheet ? '' : '<div class="aq-card-title">🎨 Tank look</div>'}
       <div class="aq-look-preview">${aqSceneHtml(tank, { compact: true })}</div>
       <div class="aq-form-label">Water</div>
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`, look.waterColor)}</div>
       <div class="aq-form-label">Substrate</div>
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_SANDS, 'sand', look.sand, o => `linear-gradient(180deg, ${o.light[1]} 0 45%, ${o.light[0]} 45%)`, look.sandColor)}</div>
-      ${inSheet ? '<button class="btn-primary" onclick="AQ_HOST.closeSheet()">Done</button>' : ''}
+      ${inSheet ? '<button class="aq-btn-primary" onclick="AQ_HOST.closeSheet()">Done</button>' : ''}
     </div>`;
 }
 

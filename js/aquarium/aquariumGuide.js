@@ -76,9 +76,9 @@ function _aqRenderGuideShell() {
   const tank = _aqCtxTank();
   const what = _aqGuideKind === 'fish' ? 'fish' : 'plant';
   el.innerHTML = `
-    <div class="note-detail-header">
-      <button class="note-back-btn" onclick="aqCloseGuide()" aria-label="Back">‹ ${aqEsc(back ? back.name : 'Tanks')}</button>
-      <div class="note-detail-title">📖 Guide</div>
+    <div class="aq-detail-header">
+      <button class="aq-back-btn" onclick="aqCloseGuide()" aria-label="Back">‹ ${aqEsc(back ? back.name : 'Tanks')}</button>
+      <div class="aq-detail-title">📖 Guide</div>
     </div>
     <div class="aq-dividers" role="tablist">
       ${[['fish', '🐟 Fish', AQ_SPECIES.length], ['plants', '🌿 Plants', AQ_PLANTS.length]].map(([k, l, n]) => `
@@ -135,7 +135,7 @@ function aqRenderGuide() {
         </div>
         ${_aqTempPill(sp[5])}
       </div>`).join('')
-    : (tank && q ? '' : '<div class="dash-empty" style="padding:14px 2px">No matches</div>'))
+    : (tank && q ? '' : '<div class="aq-empty-line" style="padding:14px 2px">No matches</div>'))
     + _aqAddAnywayHtml('fish', tank, q, raw, AQ_SPECIES.flatMap(sp => [sp[0], ...sp[1]]));
 }
 
@@ -189,7 +189,7 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
         </div>
         ${_aqLevelPill(p[2].level)}
       </div>`).join('')
-    : (tank && q ? '' : '<div class="dash-empty" style="padding:14px 2px">No matches</div>'))
+    : (tank && q ? '' : '<div class="aq-empty-line" style="padding:14px 2px">No matches</div>'))
     + _aqAddAnywayHtml('plants', tank, q, raw, AQ_PLANTS.flatMap(p => [p[0], ...p[1]]));
 }
 
@@ -232,7 +232,7 @@ function aqShowPlant(i, opts) {
       ${have ? `<div class="aq-sp-have">🌿 ${have} in ${aqEsc(tank.name)}</div>` : ''}
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
-        ${fromTank || !tank ? '' : `<button class="btn-primary" onclick="aqCloseSpecies(); aqGuideAddPlant(${i})">Add to ${aqEsc(tank.name)}</button>`}
+        ${fromTank || !tank ? '' : `<button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAddPlant(${i})">Add to ${aqEsc(tank.name)}</button>`}
       </div>
     </div>`;
   pop.classList.add('open');

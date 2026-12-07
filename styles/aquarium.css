@@ -4,6 +4,62 @@
    ══════════════════════════════════════════════════════════════════ */
 
 :root { --aq-blue: #2E86C1; --aq-blue-light: #E3F2FD; }
+:root.dark { --aq-blue: #6FB6E8; --aq-blue-light: #1C2E3D; }
+
+/* ── Building blocks (the aquarium's own copies, so it doesn't lean on Jottie's styles) ── */
+.aq-card { background: var(--card); border-radius: 18px; padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.aq-card-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 12px; }
+.aq-row { display: flex; gap: 9px; }
+.aq-row > * { flex: 1; }
+.aq-btn-primary { width: 100%; padding: 13px; background: var(--primary); color: white; border: none; border-radius: 11px; font-size: 15px; font-weight: 700;
+  cursor: pointer; transition: background 0.18s, transform 0.1s; letter-spacing: 0.2px; }
+.aq-btn-primary:active { transform: scale(0.98); background: #6a4daa; }
+.aq-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.aq-empty { text-align: center; padding: 36px 20px; color: var(--muted); }
+.aq-empty .aq-empty-emo { font-size: 44px; margin-bottom: 10px; }
+.aq-empty p { font-size: 14px; }
+.aq-loading { text-align: center; padding: 24px; color: var(--muted); font-size: 14px; }
+.aq-empty-line { font-size: 13px; color: var(--muted); padding: 4px 0; }
+/* Tank header */
+.aq-detail-header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 2px 0 12px; border-bottom: 1.5px solid var(--border);
+  position: sticky; top: 0; background: var(--bg); z-index: 10; }
+.aq-back-btn { background: none; border: none; color: var(--primary); font-size: 16px; font-weight: 600; cursor: pointer; padding: 4px 8px 4px 0;
+  flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
+.aq-detail-title { flex: 1; font-size: 18px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aq-header-btn { background: none; border: none; font-size: 22px; color: var(--muted); cursor: pointer; padding: 4px 0 4px 8px; flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent; }
+/* Slide-up menu (task options) */
+.aq-menu-overlay { display: none; position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,0.3); }
+.aq-menu-overlay.open { display: block; }
+.aq-menu { position: fixed; bottom: -100%; left: 0; right: 0; background: var(--card); border-radius: 20px 20px 0 0; padding: 12px 0 32px; z-index: 401;
+  transition: bottom 0.3s cubic-bezier(0.4,0,0.2,1); box-shadow: 0 -4px 24px rgba(0,0,0,0.15); }
+.aq-menu.open { bottom: 0; }
+.aq-menu button { display: block; width: 100%; text-align: left; padding: 14px 24px; background: none; border: none; font-size: 16px; color: var(--text);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.aq-menu button:active { background: var(--bg); }
+.aq-menu-danger { color: #e53935 !important; }
+/* Small card (Today page / tank list) */
+.aq-dcard { background: var(--card); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.aq-dcard-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.aq-dcard-title { font-size: 15px; font-weight: 800; color: var(--primary); }
+.aq-dcard .aq-empty-line { font-size: 12px; padding: 8px 0; }
+/* Step bubbles (water change steps on the Today card) */
+.aq-steps { display: flex; overflow-x: auto; padding: 4px 2px 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.aq-steps::-webkit-scrollbar { display: none; }
+.aq-step { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 64px; margin-right: 14px; flex-shrink: 0; overflow: hidden; cursor: pointer;
+  transition: width .35s ease, margin-right .35s ease, opacity .3s ease, transform .3s ease; }
+.aq-step:last-child { margin-right: 0; }
+.aq-step-circle { width: 52px; height: 52px; border-radius: 50%; background: var(--primary-light); display: flex; align-items: center; justify-content: center;
+  font-size: 24px; flex-shrink: 0; transition: background .25s ease, color .25s ease; }
+.aq-step-label { font-size: 11px; font-weight: 700; color: var(--text); text-align: center; line-height: 1.2; }
+@keyframes aq-step-pop { 0% { transform: scale(1); } 45% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.aq-step-done .aq-step-circle { background: var(--green); color: #fff; animation: aq-step-pop .4s ease; }
+.aq-step-leaving { width: 0; margin-right: 0; opacity: 0; transform: scale(.6); }
+.aq-steps-alldone { text-align: center; font-size: 13.5px; font-weight: 700; color: var(--primary); padding: 16px 4px 6px; }
+/* Dark mode bits (Jottie sets html.dark) */
+html.dark .aq-feed-line.fed { color: #7FD48A; }
+html.dark .aq-param-val { color: var(--aq-blue); }
+
 
 /* ── Tank list ─────────────────────────────────────── */
 
@@ -100,7 +156,7 @@
 .aq-sp-fit.no { color: #C62828; }
 .aq-sp-have { font-size: 13px; color: var(--muted); margin-top: 6px; }
 .aq-sp-actions { display: flex; gap: 8px; margin-top: 16px; }
-.aq-sp-actions .btn-primary { flex: 1; margin: 0; }
+.aq-sp-actions .aq-btn-primary { flex: 1; margin: 0; }
 .aq-sp-actions .aq-btn-ghost { height: auto; }
 html.dark .aq-sp-ok, html.dark .aq-sp-fit.ok { color: #7FD48A; }
 html.dark .aq-sp-no, html.dark .aq-sp-fit.no { color: #FF8A80; }
@@ -216,11 +272,11 @@ html.dark .aq-suggest-warn { color: #FF8A80; }
 
 /* ── Dashboard cards (one per tank) ───────────────── */
 .aq-dash-holder { height: 100%; }
-.aq-dash-holder > .dash-card-sm { height: 100%; }
+.aq-dash-holder > .aq-dcard { height: 100%; }
 .aq-dash-card { cursor: pointer; }
-.aq-dash-card .dash-hdr { align-items: center; }
-.aq-dash-card .dash-hdr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aq-dash-card .luna-dash-step-circle { position: relative; background: var(--aq-blue-light); }
+.aq-dash-card .aq-dcard-hdr { align-items: center; }
+.aq-dash-card .aq-dcard-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-dash-card .aq-step-circle { position: relative; background: var(--aq-blue-light); }
 .aq-dash-badge {
   position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px;
   border-radius: 99px; background: var(--aq-blue); color: #fff; font-size: 11px; font-weight: 800;
@@ -419,7 +475,7 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .aq-fs-step-title { font-weight: 800; margin-bottom: 10px; }
 .aq-fs-pick .aq-check-row { margin: 2px 0 8px; }
 .aq-fs-reasons { display: flex; gap: 8px; }
-.aq-fs-reasons .btn-primary { flex: 1; }
+.aq-fs-reasons .aq-btn-primary { flex: 1; }
 .aq-btn-alt { background: var(--aq-blue) !important; }
 .aq-name-bubble {
   position: absolute; z-index: 6; transform: translate(-50%, -115%); pointer-events: none;
@@ -477,7 +533,7 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 /* Aquarium list: the dashboard cards, squarish tanks half width */
 .aq-list-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .aq-list-card.full { grid-column: span 2; }
-.aq-list-card > .dash-card-sm { height: 100%; }
+.aq-list-card > .aq-dcard { height: 100%; }
 .aq-add-tank { width: 100%; height: 46px; }
 .aq-pin { border: 1px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer; flex-shrink: 0; }
 .aq-pin.on { border-color: var(--aq-blue); color: var(--aq-blue); background: var(--aq-blue-light); }
@@ -487,7 +543,7 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .dash-widget-slot:not(.dash-slot-full) .aq-dash-tank .aq-scene, .aq-list-card:not(.full) .aq-dash-tank .aq-scene { aspect-ratio: var(--ar, 1); height: auto; min-height: 0; }
 .dash-widget-slot:not(.dash-slot-full) .aq-dash-side, .aq-list-card:not(.full) .aq-dash-side { flex-direction: row; }
 .dash-widget-slot:not(.dash-slot-full) .aq-dash-side-btn, .aq-list-card:not(.full) .aq-dash-side-btn { min-height: 54px; }
-.aq-list-card:not(.full) .dash-hdr { flex-wrap: wrap; gap: 4px; }
+.aq-list-card:not(.full) .aq-dcard-hdr { flex-wrap: wrap; gap: 4px; }
 
 /* Tank look picker (Details) */
 .aq-look-preview .aq-scene { height: 120px; margin: 0 0 12px; border-width: 2px; border-radius: 14px; }
@@ -511,7 +567,7 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 }
 html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; border-color: rgba(232, 196, 176, 0.5); }
 .aq-look-sheet .aq-look-preview .aq-scene { height: 130px; }
-.aq-look-sheet .btn-primary { margin-top: 4px; }
+.aq-look-sheet .aq-btn-primary { margin-top: 4px; }
 
 /* ✎ on log rows; Delete inside the edit form */
 .aq-log-edit { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--border); background: var(--bg);
@@ -559,10 +615,9 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-act.done { background: #EEF8EE; border-color: #A5D6A7; }
 .aq-act.done .aq-act-sub { color: #2E7D32; font-weight: 700; }
 .aq-acts-hint { text-align: center; margin-top: 10px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-act.done { background: #1F3322; border-color: #3C6E40; } :root:not([data-theme="light"]) .aq-act.done .aq-act-sub { color: #8BD18F; } :root:not([data-theme="light"]) .aq-nudge { background: #1E3446; } }
-:root[data-theme="dark"] .aq-act.done { background: #1F3322; border-color: #3C6E40; }
-:root[data-theme="dark"] .aq-act.done .aq-act-sub { color: #8BD18F; }
-:root[data-theme="dark"] .aq-nudge { background: #1E3446; }
+html.dark .aq-act.done { background: #1F3322; border-color: #3C6E40; }
+html.dark .aq-act.done .aq-act-sub { color: #8BD18F; }
+html.dark .aq-nudge { background: #1E3446; }
 
 /* ── History tab ─────────────────────────────────────────────────── */
 .aq-hist-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px 10px; padding: 0 2px; }
@@ -604,7 +659,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-equip-notes { font-size: 12px; margin-top: 2px; }
 .aq-equip-types { display: flex; flex-wrap: wrap; gap: 6px; }
 #aq-equip-sheet textarea, #aq-equip-sheet input { width: 100%; box-sizing: border-box; }
-#aq-equip-sheet .btn-primary { margin-top: 14px; }
+#aq-equip-sheet .aq-btn-primary { margin-top: 14px; }
 #aq-equip-sheet .aq-btn-ghost { width: 100%; margin-top: 8px; }
 
 /* ── Living tank off: dashboard tile ─────────────────────────────── */
@@ -709,9 +764,8 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-compat { font-size: 13px; line-height: 1.4; padding: 6px 0; border-top: 1px solid var(--border); }
 .aq-compat-bad { color: #C62828; }
 .aq-compat-ok { color: #2E7D32; }
-:root[data-theme="dark"] .aq-sp-clash { background: #3A2A14; border-color: #7A5420; }
-:root[data-theme="dark"] .aq-compat-bad { color: #FF8A80; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-sp-clash { background: #3A2A14; border-color: #7A5420; } :root:not([data-theme="light"]) .aq-compat-bad { color: #FF8A80; } }
+html.dark .aq-sp-clash { background: #3A2A14; border-color: #7A5420; }
+html.dark .aq-compat-bad { color: #FF8A80; }
 .aq-flag-row { display: flex; align-items: center; gap: 8px; }
 .aq-flag-row > span, .aq-flag-row > .aq-stock-meter { flex: 1; min-width: 0; }
 .aq-flag-hide { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); color: var(--muted);
@@ -721,8 +775,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-flag-toggle { display: block; margin: 6px 0 0; }
 .aq-flag-hidden .aq-compat { color: var(--muted); }
 .aq-guide-tip { font-size: 13px; line-height: 1.4; background: var(--aq-blue-light); border-radius: 12px; padding: 9px 12px; margin: 0 0 10px; }
-:root[data-theme="dark"] .aq-guide-tip { background: #1E3446; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-guide-tip { background: #1E3446; } }
+html.dark .aq-guide-tip { background: #1E3446; }
 .aq-guide-groups { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -2px; margin-right: -2px; padding: 0 2px; }
 .aq-guide-groups::-webkit-scrollbar { display: none; }
 .aq-guide-groups .aq-chart-pill { white-space: nowrap; flex-shrink: 0; }
@@ -763,8 +816,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-food-btn.selected .aq-food-tick { display: flex; }
 .aq-feed-go { margin-top: 14px; }
 .aq-feed-go:disabled { opacity: .5; }
-:root[data-theme="dark"] .aq-food-btn.selected { background: #1E3446; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-food-btn.selected { background: #1E3446; } }
+html.dark .aq-food-btn.selected { background: #1E3446; }
 .aq-wc-mode { display: flex; margin: 0 0 10px; }
 .aq-wc-mode button { flex: 1; }
 #aq-wc-amount .aq-dose-choices { margin-bottom: 8px; }
@@ -797,8 +849,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-setup-done { text-align: center; padding: 6px 0 4px; }
 .aq-setup-done-icon { font-size: 54px; }
 .aq-setup-done ul { text-align: left; margin: 8px 0 18px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--muted); }
-:root[data-theme="dark"] .aq-setup-choice.active, :root[data-theme="dark"] .aq-setup-chosen span { background: #1E3446; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aq-setup-choice.active, :root:not([data-theme="light"]) .aq-setup-chosen span { background: #1E3446; } }
+html.dark .aq-setup-choice.active, html.dark .aq-setup-chosen span { background: #1E3446; }
 
 /* ── Glimmers ───────────────────────────────────────────────────── */
 #aq-glimmer-sheet textarea { width: 100%; box-sizing: border-box; min-height: 90px; }
@@ -808,7 +859,7 @@ html.dark .aq-scene-edit { background: rgba(30, 30, 46, 0.75); color: #E8C4B0; b
 .aq-glim-preview img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 14px; display: block; }
 .aq-glim-preview button { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: none;
   background: rgba(0,0,0,.55); color: #fff; cursor: pointer; }
-#aq-glimmer-sheet .btn-primary { margin-top: 14px; }
+#aq-glimmer-sheet .aq-btn-primary { margin-top: 14px; }
 .aq-glim-add { margin: 0 0 10px; }
 .aq-glim-thumb { display: block; width: 100%; max-width: 240px; max-height: 180px; object-fit: cover; border-radius: 12px; margin: 6px 0 2px; cursor: zoom-in; }
 .aq-glim-tags { display: block; font-size: 12px; color: var(--aq-blue); font-weight: 700; margin-top: 2px; }
