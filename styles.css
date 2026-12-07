@@ -2553,12 +2553,12 @@ img.luna-hero-img, img.luna-tile-img, img.dash-luna-face { object-fit: cover; }
 
 /* ── Small shared controls (Jottie's own; the aquarium has its own aq- versions) ── */
 .j-btn-ghost { flex: 0 0 auto !important; padding: 0 18px; border-radius: 11px; cursor: pointer; border: 1.5px solid var(--border); background: var(--bg);
-  font-size: 14px; font-weight: 700; color: var(--muted); font-family: inherit; }
+  font-size: 14px; font-weight: 700; color: var(--muted); }
 .j-card-hdr { display: flex; justify-content: space-between; align-items: baseline; }
 .j-link { font-size: 13px; font-weight: 700; color: var(--primary); cursor: pointer; }
 .j-link-btn { border: none; background: none; color: var(--primary); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; padding: 4px 0; }
 .j-form-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
 .j-remove { background: none; border: none; color: var(--muted); font-size: 13px; padding: 4px; cursor: pointer; opacity: 0.6; flex-shrink: 0; }
-.j-pill { border: 1.5px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.j-pill { border: 1.5px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .j-pill.active { background: #2E86C1; border-color: #2E86C1; color: white; }
 html.dark .j-pill.active { background: #6FB6E8; border-color: #6FB6E8; }

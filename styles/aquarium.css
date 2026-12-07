@@ -12,7 +12,7 @@
 .aq-row { display: flex; gap: 9px; }
 .aq-row > * { flex: 1; }
 .aq-btn-primary { width: 100%; padding: 13px; background: var(--primary); color: white; border: none; border-radius: 11px; font-size: 15px; font-weight: 700;
-  cursor: pointer; transition: background 0.18s, transform 0.1s; letter-spacing: 0.2px; font-family: inherit; }
+  cursor: pointer; transition: background 0.18s, transform 0.1s; letter-spacing: 0.2px; }
 .aq-btn-primary:active { transform: scale(0.98); background: #6a4daa; }
 .aq-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .aq-empty { text-align: center; padding: 36px 20px; color: var(--muted); }
@@ -24,7 +24,7 @@
 .aq-detail-header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 2px 0 12px; border-bottom: 1.5px solid var(--border);
   position: sticky; top: 0; background: var(--bg); z-index: 10; }
 .aq-back-btn { background: none; border: none; color: var(--primary); font-size: 16px; font-weight: 600; cursor: pointer; padding: 4px 8px 4px 0;
-  flex-shrink: 0; -webkit-tap-highlight-color: transparent; font-family: inherit; }
+  flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
 .aq-detail-title { flex: 1; font-size: 18px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aq-header-btn { background: none; border: none; font-size: 22px; color: var(--muted); cursor: pointer; padding: 4px 0 4px 8px; flex-shrink: 0;
   -webkit-tap-highlight-color: transparent; }
@@ -35,7 +35,7 @@
   transition: bottom 0.3s cubic-bezier(0.4,0,0.2,1); box-shadow: 0 -4px 24px rgba(0,0,0,0.15); }
 .aq-menu.open { bottom: 0; }
 .aq-menu button { display: block; width: 100%; text-align: left; padding: 14px 24px; background: none; border: none; font-size: 16px; color: var(--text);
-  cursor: pointer; -webkit-tap-highlight-color: transparent; font-family: inherit; }
+  cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .aq-menu button:active { background: var(--bg); }
 .aq-menu-danger { color: #e53935 !important; }
 /* Small card (Today page / tank list) */
