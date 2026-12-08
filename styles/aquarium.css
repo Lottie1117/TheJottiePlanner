@@ -1145,3 +1145,73 @@ html.dark .aq-wrapped-banner { background: linear-gradient(100deg, #1E3446, #2E2
   .aq-game-pick-icon { font-size: 24px; }
   .aq-game-pick-text { font-size: 12px; }
 }
+
+/* ── Fish-sitter sheet ─────────────────────────────── */
+.aq-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.aq-chip { border: 1.5px solid var(--border); border-radius: 99px; padding: 7px 13px; background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.aq-chip.active { border-color: var(--primary); background: var(--primary-light, rgba(108,92,231,.12)); color: var(--primary); font-weight: 700; }
+.aq-sitter-intro { margin-bottom: 10px; }
+.aq-sitter-in { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+.aq-sitter-check { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; font-size: 15px; }
+.aq-sitter-check input { width: 20px; height: 20px; }
+.aq-sitter-contact { margin-bottom: 0; }
+.aq-sitter-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.aq-sitter-btns button { width: 100%; min-height: 46px; }
+
+/* ── Settling in ───────────────────────────────────── */
+.aq-settle-entry { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px;
+  background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.aq-settle-entry .aq-nudge-text { display: flex; flex-direction: column; gap: 2px; }
+.aq-settle-entry .aq-nudge-text span { font-size: 13px; color: var(--muted); }
+.aq-settle-card { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 8px; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 16px;
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.aq-settle-card.aq-settle-sug { border-color: var(--primary); }
+.aq-settle-card-icon { font-size: 26px; }
+.aq-settle-card-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.aq-settle-card-text b { font-size: 15px; color: var(--text); }
+.aq-settle-card-time { font-weight: 700; color: var(--primary); }
+.aq-settle-tag { font-size: 11px; font-weight: 800; color: #fff; background: var(--primary); padding: 3px 8px; border-radius: 99px; }
+.aq-settle-note { margin-top: 10px; }
+.aq-settle-back { display: inline-block; margin-bottom: 10px; background: none; border: none; font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
+.aq-settle-name { width: 100%; box-sizing: border-box; font-weight: 700; }
+.aq-settle-step { display: flex; gap: 10px; margin-bottom: 12px; }
+.aq-settle-num { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; margin-top: 8px; }
+.aq-settle-step-body { flex: 1; min-width: 0; }
+.aq-settle-text { width: 100%; box-sizing: border-box; min-height: 0; margin-bottom: 6px; }
+.aq-settle-step-opts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.aq-settle-step-opts label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+#aq-settle-sheet .aq-settle-step-opts input { flex: none; width: 60px; height: 36px; min-height: 0; padding: 4px 6px; margin: 0; text-align: center; display: inline-block; }
+.aq-settle-step-tools { margin-left: auto; display: flex; gap: 4px; }
+.aq-settle-step-tools button { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text); cursor: pointer; }
+.aq-settle-step-tools button:disabled { opacity: .3; cursor: default; }
+.aq-settle-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.aq-settle-actions button { width: 100%; min-height: 46px; }
+.aq-settle-run { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.aq-settle-run .aq-wide-btn { margin-top: 4px; }
+.aq-settle-progress { display: flex; gap: 6px; }
+.aq-settle-progress i { width: 26px; height: 6px; border-radius: 99px; background: var(--border); }
+.aq-settle-progress i.done { background: var(--primary); opacity: .45; }
+.aq-settle-progress i.now { background: var(--primary); }
+.aq-settle-now { font-size: 20px; font-weight: 800; line-height: 1.3; margin: 4px 0; }
+.aq-settle-ring { --p: 0; width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 6px 0;
+  background: radial-gradient(closest-side, var(--card) 82%, transparent 83%), conic-gradient(var(--primary) calc(var(--p) * 360deg), var(--border) 0); }
+.aq-settle-ring span { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.aq-settle-ring.up { background: radial-gradient(closest-side, var(--card) 82%, transparent 83%), conic-gradient(#4CAF7D 360deg, #4CAF7D 0); }
+.aq-settle-up { font-weight: 800; color: #2E8B57; }
+.aq-settle-more { background: none; border: none; font: inherit; font-weight: 700; cursor: pointer; }
+.aq-settle-next { font-size: 13px; color: var(--muted); }
+.aq-settle-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+.aq-settle-done-icon { font-size: 54px; }
+.aq-settle-done-title { font-size: 22px; font-weight: 900; }
+
+/* ── Treatment courses ─────────────────────────────── */
+.aq-course-nums label { display: flex; flex-direction: column; }
+.aq-course-opt { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
+#aq-course-sheet textarea, #aq-course-sheet input[type=text] { width: 100%; box-sizing: border-box; }
+.aq-course-link { width: 100%; margin-top: 12px; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.aq-course-dots { display: flex; gap: 6px; margin: 2px 0 8px; }
+.aq-course-dots i { flex: 1; max-width: 40px; height: 8px; border-radius: 99px; background: var(--border); }
+.aq-course-dots i.on { background: var(--primary); }
+.aq-course-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 15px; cursor: pointer; }
+.aq-course-item input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; }
+.aq-course-item.done span { text-decoration: line-through; color: var(--muted); }

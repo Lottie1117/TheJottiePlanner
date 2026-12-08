@@ -298,8 +298,20 @@ function aqRenderDose() {
     ${p.note ? `<div class="aq-dose-note">📝 ${aqEsc(p.note)}</div>` : ''}
     <div class="aq-hint">Always double-check against the product label.</div>
     <button class="aq-btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>
-    ${_aqDoseScheduleHtml(tank, p)}`;
+    ${_aqDoseScheduleHtml(tank, p)}
+    ${_aqDoseCourseHtml(tank, p)}`;
   aqRenderDoseResult();
+}
+
+/** Medication (and "other"): start or see a course of treatment. */
+function _aqDoseCourseHtml(tank, p) {
+  const c = typeof aqCourseFor === 'function' ? aqCourseFor(tank, p.id) : null;
+  if (!c && !['medication', 'other'].includes(p.type)) return '';
+  const pr = c ? aqCourseProgress(c, _aqLogs.doses) : null;
+  return `
+    <button class="aq-setting aq-course-link" onclick="aqOpenCourseSheet('${p.id}')">
+      <span><b>💊 ${c ? 'Course' : 'Start a course'}</b><span class="aq-setting-hint">${c ? `Dose ${Math.min(pr.given + 1, pr.total)} of ${pr.total} · edit or stop` : 'Several doses, days apart, as the label says'}</span></span><span class="aq-health-go">›</span>
+    </button>`;
 }
 
 function aqRenderDoseResult() {
@@ -320,7 +332,7 @@ function aqSubmitDose() {
   AQ_HOST.closeSheet();
   const at = AQ_HOST.now();
   aqLogDose(tank.id, p, litres)
-    .then(ref => { _aqCompleteLinked(tank.id, 'dose:' + p.id, at); aqPlayAnim('dose', tank.id); return ref; })
+    .then(ref => { _aqCompleteLinked(tank.id, 'dose:' + p.id, at); aqPlayAnim('dose', tank.id); if (typeof aqCourseAfterDose === 'function') aqCourseAfterDose(tank.id, p.id, ref && ref.id); return ref; })
     .then(ref => AQ_HOST.toast(`🧴 ${p.name} dosed`, { label: 'Undo', onClick: () => ref.delete() }))
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
@@ -336,7 +348,7 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
       <div class="aq-prod-row">
         <div class="aq-prod-body" onclick="aqOpenDoseSheet('${p.id}')">
           <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${cond && cond.id === p.id ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
-          <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}${aqDoseTask(tank, p.id) && aqDoseTask(tank, p.id).freqDays ? ` · ⏰ every ${aqDoseTask(tank, p.id).freqDays === 1 ? 'day' : aqDoseTask(tank, p.id).freqDays + ' days'}` : ''}</div>
+          <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}${typeof aqCourseFor === 'function' && aqCourseFor(tank, p.id) ? ' · 💊 course running' : ''}${aqDoseTask(tank, p.id) && aqDoseTask(tank, p.id).freqDays ? ` · ⏰ every ${aqDoseTask(tank, p.id).freqDays === 1 ? 'day' : aqDoseTask(tank, p.id).freqDays + ' days'}` : ''}</div>
         </div>
         <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
         <button class="aq-dose-go" onclick="aqOpenDoseSheet('${p.id}')">Dose</button>
