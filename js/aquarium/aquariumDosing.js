@@ -99,8 +99,45 @@ async function aqSaveProduct(id, data) {
 async function aqDeleteProduct(id) {
   const ref = AQ_HOST.db().collection('aquariumProducts').doc(id);
   const data = (await ref.get()).data();
+  // Its reminders go too (undo brings them back)
+  const tasks = AQ_STATE.tanks.map(t => ({ t, task: (t.tasks || {})[aqDoseTaskId(id)] })).filter(x => x.task);
   await ref.delete();
-  return () => ref.set(data);
+  await Promise.all(tasks.map(({ t }) => aqDeleteTask(t.id, aqDoseTaskId(id))));
+  return () => Promise.all([ref.set(data), ...tasks.map(({ t, task }) => aqUpdateTank(t.id, { [`tasks.${aqDoseTaskId(id)}`]: task }))]);
+}
+
+// ── Dosing schedules: a product's reminder is a task on the Tank tab that opens the calculator ──
+const AQ_DOSE_EVERY = [[0, 'Off'], [1, 'Every day'], [2, 'Every 2 days'], [3, 'Every 3 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month']];
+function aqDoseTaskId(productId) { return 'dose_' + productId; }
+function aqDoseTask(tank, productId) { return ((tank && tank.tasks) || {})[aqDoseTaskId(productId)] || null; }
+
+function aqDoseSchedule(productId, days) {
+  const tank = aqTankById(_aqOpenTankId), p = aqProductById(productId); if (!tank || !p) return;
+  const id = aqDoseTaskId(productId), cur = aqDoseTask(tank, productId);
+  days = Number(days) || 0;
+  if (!days) {
+    if (cur) aqDeleteTask(tank.id, id).then(() => AQ_HOST.toast(`⏰ ${p.name} reminder off`));
+    return;
+  }
+  if (cur) { aqSetTaskField(tank.id, id, { freqDays: days, hidden: AQ_HOST.deleteField(), parkedFreq: AQ_HOST.deleteField() }); }
+  else {
+    const last = (_aqLogs.doses || []).find(d => d.productId === productId);
+    aqUpdateTank(tank.id, { [`tasks.${id}`]: { icon: aqProductType(p).icon, label: p.name, link: 'dose:' + productId,
+      order: Object.keys(tank.tasks || {}).length, freqDays: days, lastDone: last ? last.at : null, lastDoneBy: last ? last.by || null : null, remindedFor: null } });
+  }
+  AQ_HOST.toast(`⏰ ${p.name}: ${AQ_DOSE_EVERY.find(x => x[0] === days)[1].toLowerCase()} — it's on the Tank tab`);
+}
+
+function _aqDoseScheduleHtml(tank, p) {
+  const cur = aqDoseTask(tank, p.id), days = cur ? (cur.freqDays || cur.parkedFreq || 0) : 0;
+  const opts = AQ_DOSE_EVERY.some(x => x[0] === days) ? AQ_DOSE_EVERY : [...AQ_DOSE_EVERY, [days, `Every ${days} days`]];
+  return `
+    <label class="aq-setting aq-dose-sched">
+      <span><b>⏰ Remind me</b><span class="aq-setting-hint">${cur ? `A ${aqEsc(p.name)} tile on the Tank tab` : 'For fertiliser or a course of treatment'}</span></span>
+      <select onchange="aqDoseSchedule('${p.id}', this.value)" aria-label="Remind me to dose">
+        ${opts.map(([d, l]) => `<option value="${d}"${d === days ? ' selected' : ''}>${l}</option>`).join('')}
+      </select>
+    </label>`;
 }
 
 // ── Dose log (per tank) ──────────────────────────────────────────
@@ -260,7 +297,8 @@ function aqRenderDose() {
     <div class="aq-dose-result" id="aq-dose-result"></div>
     ${p.note ? `<div class="aq-dose-note">📝 ${aqEsc(p.note)}</div>` : ''}
     <div class="aq-hint">Always double-check against the product label.</div>
-    <button class="aq-btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>`;
+    <button class="aq-btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>
+    ${_aqDoseScheduleHtml(tank, p)}`;
   aqRenderDoseResult();
 }
 
@@ -280,8 +318,9 @@ function aqSubmitDose() {
   const litres = tank ? _aqDoseLitres(tank) : 0;
   if (!p || !(litres > 0)) return;
   AQ_HOST.closeSheet();
+  const at = AQ_HOST.now();
   aqLogDose(tank.id, p, litres)
-    .then(ref => { aqPlayAnim('dose', tank.id); return ref; })
+    .then(ref => { _aqCompleteLinked(tank.id, 'dose:' + p.id, at); aqPlayAnim('dose', tank.id); return ref; })
     .then(ref => AQ_HOST.toast(`🧴 ${p.name} dosed`, { label: 'Undo', onClick: () => ref.delete() }))
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
@@ -297,7 +336,7 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
       <div class="aq-prod-row">
         <div class="aq-prod-body" onclick="aqOpenDoseSheet('${p.id}')">
           <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${cond && cond.id === p.id ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
-          <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}</div>
+          <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}${aqDoseTask(tank, p.id) && aqDoseTask(tank, p.id).freqDays ? ` · ⏰ every ${aqDoseTask(tank, p.id).freqDays === 1 ? 'day' : aqDoseTask(tank, p.id).freqDays + ' days'}` : ''}</div>
         </div>
         <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
         <button class="aq-dose-go" onclick="aqOpenDoseSheet('${p.id}')">Dose</button>
@@ -318,5 +357,6 @@ Object.assign(window, {
   AQ_PRODUCT_TYPES, AQ_DOSE_UNITS, aqListenProducts, aqProductById, aqConditioner, aqDoseFor, aqFmtDose, aqFmtLabel,
   aqSaveProduct, aqDeleteProduct, aqLogDose,
   aqOpenProductSheet, aqProductTypeChanged, aqSubmitProduct, aqDeleteProductFromSheet,
+  aqDoseTaskId, aqDoseTask, aqDoseSchedule,
   aqOpenDoseSheet, aqDoseChoose, aqDoseMode, aqRenderDose, aqRenderDoseResult, aqSubmitDose, aqDosingCardHtml,
 });

@@ -52,7 +52,7 @@ function _aqTankTabHtml(tank) {
     : fast ? tile(`aqTankAction('feed')`, '🍤', 'Feed', '🌙 Fast day', 'done')
     : tile(`aqTankAction('feed')`, '🍤', 'Feed', (fed ? `Fed ${feeds.count}/${target} ✓` : `${feeds.count}/${target} today`) + (_aqFoodsOn(0).length ? `<br>${aqEsc(_aqFoodsOn(0).join(', '))}` : ''), fed ? 'done' : 'due')];
   aqTaskList(tank).forEach(t => {
-    if (ed) { tiles.push(tile(`aqOpenTaskMenu('${t.id}')`, aqEsc(t.icon), t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing')); return; }
+    if (ed) { tiles.push(tile(`aqOpenTaskMenu('${t.id}')`, aqEsc(t.icon), t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing')); return; }
     if (t.hidden) return;
     const s = aqTaskStatus(t), today = t.lastDone && aqDaysAgo(t.lastDone) === 'today';
     const sub = today ? 'Done today ✓'
@@ -96,7 +96,12 @@ function _aqNudgeHtml(tank) {
   const a = aqWaterChangeAdvice(tank);
   if (a && a.percent) return n('💧', `<b>Water change recommended: ${a.percent}%</b> (${aqVolTxt(a.litres)})`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it');
   if (a) return n('⚠️', `${a.reasons.map(r => r.param.label).join(' & ')} above range`, "aqSetTab('water')");
-  if (aqTestDue(tank)) return n('🧪', tank.lastParams ? `Time for a water test — last one ${aqDaysAgo(tank.lastParams.at)}` : 'Log your first water test', 'aqOpenParamsSheet()', 'Test');
+  if (aqTestDue(tank)) {
+    const why = aqTestPlan(tank).reason;
+    return n('🧪', !tank.lastParams ? 'Log your first water test'
+      : why && why !== 'cycling' ? `Time to test again — ${aqEsc(why.charAt(0).toLowerCase() + why.slice(1))}`
+      : `Time for a water test — last one ${aqDaysAgo(tank.lastParams.at)}`, 'aqOpenParamsSheet()', 'Test');
+  }
   if (!tank.ideal || !Object.keys(tank.ideal).length) return n('🎯', 'Set ideal ranges so the app can check your water', "aqSetTab('water')");
   return '';
 }
@@ -134,27 +139,30 @@ function aqTankAction(id) {
   if (_aqIsToday(task.lastDone)) { _aqUndoTask(tank, id, task); return; }
   if (task.link === 'waterChange') { aqOpenWaterChangeSheet(); return; }
   if (task.link === 'params') { aqOpenParamsSheet(); return; }
+  if (String(task.link || '').startsWith('dose:') && aqProductById(task.link.slice(5))) { aqOpenDoseSheet(task.link.slice(5)); return; }
   aqTickTask(id);
 }
 
 /** Undo today's tick (or, for water change / test, today's log entry) and go back to the time before. */
 async function _aqUndoTask(tank, id, task) {
-  const kind = task.link === 'waterChange' ? 'waterChanges' : task.link === 'params' ? 'params' : null;
-  const todays = kind ? _aqLogs[kind].filter(e => _aqIsToday(e.at)) : [];
+  const doseOf = String(task.link || '').startsWith('dose:') ? task.link.slice(5) : null;
+  const kind = task.link === 'waterChange' ? 'waterChanges' : task.link === 'params' ? 'params' : doseOf ? 'doses' : null;
+  const mine = kind ? _aqLogs[kind].filter(e => !doseOf || e.productId === doseOf) : [];
+  const todays = mine.filter(e => _aqIsToday(e.at));
   if (todays.length) {
-    const what = kind === 'waterChanges' ? 'water change' : 'water test';
+    const what = kind === 'waterChanges' ? 'water change' : kind === 'doses' ? `${task.label} dose` : 'water test';
     const ok = await AQ_HOST.confirm(`Remove today's ${what}${todays.length > 1 ? ` (the latest of ${todays.length})` : ''}?`, { title: `Undo ${what}`, confirmLabel: 'Remove' });
     if (!ok) return;
-    const before = _aqLogs[kind].find(e => e.at && !_aqIsToday(e.at));
+    const before = mine.find(e => e.at && !_aqIsToday(e.at));
     await aqDeleteLogEntry(tank.id, kind, todays[0].id);
     if (todays.length === 1) aqSetTaskField(tank.id, id, { lastDone: before ? before.at : null, lastDoneBy: before ? before.by || null : null });
     return;
   }
   // A plain tick: back to the last time it was done before today (from the activity log)
-  const mine = _aqLogs.activity.filter(e => e.kind === 'task' && e.taskId === id);
-  const before = mine.find(e => e.at && !_aqIsToday(e.at));
-  await aqSetTaskField(tank.id, id, { lastDone: before ? before.at : null, lastDoneBy: before ? before.by || null : null });
-  mine.filter(e => _aqIsToday(e.at)).forEach(e => _aqActRef(e.id).delete());
+  const ticks = _aqLogs.activity.filter(e => e.kind === 'task' && e.taskId === id);
+  const prior = ticks.find(e => e.at && !_aqIsToday(e.at));
+  await aqSetTaskField(tank.id, id, { lastDone: prior ? prior.at : null, lastDoneBy: prior ? prior.by || null : null });
+  ticks.filter(e => _aqIsToday(e.at)).forEach(e => _aqActRef(e.id).delete());
 }
 
 // ── Foods: pick what you're feeding, see what was fed recently ───
@@ -505,6 +513,10 @@ function _aqSetupHtml(tank) {
       ${vol ? `<div class="aq-hint">≈ ${aqVolNum(vol)} ${aqVolWord()}</div>` : ''}
       ${aqTankSinceHtml(tank)}
       ${aqQuarantineSettingHtml(tank)}
+      <label class="aq-setting">
+        <span><b>Test sooner when the water's off</b><span class="aq-setting-hint">After a reading out of range (or nitrate creeping up), the test reminder comes in 2–4 days instead of a week</span></span>
+        <input type="checkbox" ${tank.adaptiveTest !== false ? 'checked' : ''} onchange="aqUpdateTank('${tank.id}', { adaptiveTest: this.checked }).then(() => _aqAdaptTestTask('${tank.id}'))">
+      </label>
       <label class="aq-setting">
         <span><b>Show on Today</b><span class="aq-setting-hint">This tank's card on your Today page</span></span>
         <input type="checkbox" ${tank.onDashboard !== false ? 'checked' : ''} onchange="aqToggleOnDashboard('${tank.id}')">

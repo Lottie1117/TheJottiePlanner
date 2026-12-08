@@ -44,11 +44,11 @@ async function aqTaskMenuFrequency() {
   const task = tank && tank.tasks[_aqMenuTaskId];
   if (!task) return;
   const val = await AQ_HOST.prompt('Every how many days? Enter 0 to turn off the schedule.', {
-    title: `${task.label} frequency`, defaultValue: task.freqDays ? String(task.freqDays) : '', placeholder: 'e.g. 7',
+    title: `${task.label} frequency`, defaultValue: task.baseFreq || task.freqDays ? String(task.baseFreq || task.freqDays) : '', placeholder: 'e.g. 7',
   });
   if (val === null) return; // cancelled
   const days = parseInt(val, 10);
-  aqSetTaskField(tank.id, _aqMenuTaskId, { freqDays: days > 0 ? days : null });
+  aqSetTaskField(tank.id, _aqMenuTaskId, { freqDays: days > 0 ? days : null, ...(task.baseFreq ? { baseFreq: AQ_HOST.deleteField() } : {}) });
 }
 
 async function aqTaskMenuRename() {
@@ -88,7 +88,7 @@ function aqTaskMenuHide(hide) {
   aqCloseTaskMenu();
   const tank = aqTankById(_aqOpenTankId), task = tank && tank.tasks[_aqMenuTaskId]; if (!task) return;
   aqSetTaskField(tank.id, _aqMenuTaskId, hide
-    ? { hidden: true, freqDays: null, parkedFreq: task.freqDays || null }
+    ? { hidden: true, freqDays: null, parkedFreq: task.baseFreq || task.freqDays || null, baseFreq: AQ_HOST.deleteField() }
     : { hidden: AQ_HOST.deleteField(), freqDays: task.parkedFreq || null, parkedFreq: AQ_HOST.deleteField() });
   AQ_HOST.toast(hide ? `🙈 ${task.label} hidden — tap ✎ to bring it back` : `👁 ${task.label} is back`);
 }

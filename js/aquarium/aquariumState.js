@@ -226,9 +226,13 @@ async function aqAddParams(tankId, reading) {
   const tank = aqTankById(tankId);
   const last = tank && tank.lastParams;
   if (!last || !last.at || last.at.toMillis() <= reading.at.toMillis()) {
-    await aqUpdateTank(tankId, { lastParams: _aqParamsSummary(reading) });
+    // Newest first: this reading, then what's already logged (only loaded for the open tank)
+    const prev = typeof _aqOpenTankId !== 'undefined' && _aqOpenTankId === tankId && typeof _aqLogs !== 'undefined' ? _aqLogs.params || [] : [];
+    const rising = aqRisingParams([reading, ...prev.filter(e => e.at && e.at.toMillis() < reading.at.toMillis())]);
+    await aqUpdateTank(tankId, { lastParams: { ..._aqParamsSummary(reading), ...(rising.length ? { rising } : {}) } });
   }
   _aqCompleteLinked(tankId, 'params', reading.at);
+  await _aqAdaptTestTask(tankId);
 }
 
 function _aqParamsSummary(r) {
@@ -240,13 +244,15 @@ function _aqParamsSummary(r) {
 /** Keeps the denormalised tank.lastParams (used by the dashboard health drop) in sync. */
 async function _aqRecalcLastParams(tankId) {
   try {
-    const snap = await _aqRef(tankId).collection('params').orderBy('at', 'desc').limit(1).get();
-    await aqUpdateTank(tankId, { lastParams: snap.empty ? null : _aqParamsSummary(snap.docs[0].data()) });
+    const snap = await _aqRef(tankId).collection('params').orderBy('at', 'desc').limit(3).get();
+    const docs = snap.docs.map(d => d.data()), rising = aqRisingParams(docs);
+    await aqUpdateTank(tankId, { lastParams: snap.empty ? null : { ..._aqParamsSummary(docs[0]), ...(rising.length ? { rising } : {}) } });
+    await _aqAdaptTestTask(tankId);
   } catch (e) { console.warn('lastParams:', e); }
 }
 
 // ── Cleaning (every scheduled task that isn't the water change or test) ──
-function aqIsCleaningTask(t) { return t.link !== 'waterChange' && t.link !== 'params'; }
+function aqIsCleaningTask(t) { return t.link !== 'waterChange' && t.link !== 'params' && !String(t.link || '').startsWith('dose:'); }
 
 function aqDueCleaningTasks(tank) {
   return aqTaskList(tank).filter(t => aqIsCleaningTask(t) && aqTaskStatus(t).state === 'due');
@@ -278,9 +284,47 @@ function aqLastTestAt(tank) {
   return Math.max(a, b) || null;
 }
 
-/** Days between water tests: more often while the tank is cycling. */
-function aqTestEveryDays(tank) {
-  return typeof aqIsCycling === 'function' && aqIsCycling(tank) ? AQ_CYCLE_TEST_EVERY_DAYS : AQ_TEST_EVERY_DAYS;
+/**
+ * How soon to test again, adapting to the last reading (unless tank.adaptiveTest is false):
+ *   cycling → 2 days · ammonia/nitrite up → 2 · anything else out of range → 3 ·
+ *   nitrate rising three tests running → 4 · otherwise every 7.
+ *   → { days, reason }   (reason is '' at the normal pace)
+ */
+const AQ_TEST_SOON = { toxic: 2, out: 3, rising: 4 };
+function aqTestPlan(tank) {
+  if (typeof aqIsCycling === 'function' && aqIsCycling(tank)) return { days: AQ_CYCLE_TEST_EVERY_DAYS, reason: 'cycling' };
+  const lp = tank && tank.lastParams;
+  if (!lp || tank.adaptiveTest === false) return { days: AQ_TEST_EVERY_DAYS, reason: '' };
+  const off = AQ_PARAMS.filter(p => aqOutOfRange(tank, p, lp[p.id]));
+  const toxic = off.filter(p => p.toxic);
+  if (toxic.length) return { days: AQ_TEST_SOON.toxic, reason: `${toxic[0].label} was up last time` };
+  if (off.length) return { days: AQ_TEST_SOON.out, reason: `${off[0].label} was ${Number(lp[off[0].id]) > aqIdeal(tank, off[0].id)[1] ? 'high' : 'low'} last time` };
+  if ((lp.rising || []).length) return { days: AQ_TEST_SOON.rising, reason: `${AQ_PARAMS.find(p => p.id === lp.rising[0]).label} has crept up three tests running` };
+  return { days: AQ_TEST_EVERY_DAYS, reason: '' };
+}
+
+/** Days between water tests (see aqTestPlan). */
+function aqTestEveryDays(tank) { return aqTestPlan(tank).days; }
+
+/** Params that went up on each of the last three readings (newest first). */
+function aqRisingParams(readings) {
+  const r = readings.slice(0, 3);
+  if (r.length < 3) return [];
+  return ['nitrate'].filter(id => r.every(x => x[id] != null && x[id] !== '' && !isNaN(Number(x[id])))
+    && Number(r[0][id]) > Number(r[1][id]) && Number(r[1][id]) > Number(r[2][id]));
+}
+
+/**
+ * The scheduled water-test task follows the plan too, so the server's reminders
+ * come sooner when the water's off; its usual frequency is kept in baseFreq.
+ */
+function _aqAdaptTestTask(tankId) {
+  const tank = aqTankById(tankId), t = aqTaskList(tank).find(x => x.link === 'params');
+  if (!t || t.hidden || !(t.freqDays || t.baseFreq)) return Promise.resolve();
+  const base = t.baseFreq || t.freqDays, plan = aqTestPlan(tank);
+  const want = plan.reason && plan.reason !== 'cycling' ? Math.min(base, plan.days) : base;
+  if (want === t.freqDays && (want === base ? !t.baseFreq : t.baseFreq === base)) return Promise.resolve();
+  return aqSetTaskField(tankId, t.id, want === base ? { freqDays: base, baseFreq: AQ_HOST.deleteField() } : { freqDays: want, baseFreq: base });
 }
 
 function aqTestDue(tank) {
@@ -406,6 +450,10 @@ window.aqLastTestAt = aqLastTestAt;
 window.aqTestDue = aqTestDue;
 window.aqWaterChangeAdvice = aqWaterChangeAdvice;
 window.aqTestEveryDays = aqTestEveryDays;
+window.aqTestPlan = aqTestPlan;
+window.aqRisingParams = aqRisingParams;
+window._aqAdaptTestTask = _aqAdaptTestTask;
+window._aqCompleteLinked = _aqCompleteLinked;
 window.aqWaterHealth = aqWaterHealth;
 window.aqLogFeed = aqLogFeed;
 window.aqUndoFeed = aqUndoFeed;
