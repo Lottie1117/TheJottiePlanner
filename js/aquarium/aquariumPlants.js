@@ -110,7 +110,7 @@ function aqMatchPlant(name) {
 }
 
 // Plants that have a picture in images/plants/ (file = the name in lower case with dashes)
-const AQ_PLANT_ART = new Set(['amazon-frogbit', 'amazon-sword', 'anubias-barteri', 'anubias-nana', 'bacopa-caroliniana', 'bucephalandra', 'christmas-moss', 'cryptocoryne-parva', 'cryptocoryne-wendtii', 'dwarf-baby-tears', 'dwarf-hairgrass', 'dwarf-sagittaria', 'hornwort', 'hygrophila-polysperma', 'java-fern', 'java-moss', 'ludwigia-repens', 'marimo-moss-ball', 'monte-carlo', 'pearlweed', 'pogostemon-helferi', 'red-root-floater', 'rotala-rotundifolia', 'tiger-lotus', 'vallisneria', 'water-sprite', 'water-wisteria']);
+const AQ_PLANT_ART = new Set(['alternanthera-reineckii', 'amazon-frogbit', 'amazon-sword', 'anubias-barteri', 'anubias-nana', 'bacopa-caroliniana', 'bucephalandra', 'christmas-moss', 'cryptocoryne-parva', 'cryptocoryne-wendtii', 'dwarf-baby-tears', 'dwarf-hairgrass', 'dwarf-sagittaria', 'hornwort', 'hygrophila-polysperma', 'java-fern', 'java-moss', 'ludwigia-repens', 'marimo-moss-ball', 'monte-carlo', 'pearlweed', 'pogostemon-helferi', 'red-root-floater', 'rotala-rotundifolia', 'staurogyne-repens', 'tiger-lotus', 'vallisneria', 'water-sprite', 'water-wisteria']);
 const _aqPlantSlug = name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** The plant's picture (a guide entry or a typed name), or null. */
