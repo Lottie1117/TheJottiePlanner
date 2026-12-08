@@ -52,7 +52,12 @@ async function aqTankCardCanvas(tank) {
   const water = dark ? [v('--w1d') || '#2B5C70', v('--w2d') || '#1F4A5E', v('--w3d') || '#163847'] : [v('--w1') || '#CFEFF6', v('--w2') || '#9ED8E8', v('--w3') || '#6DBCD6'];
   const sand = dark ? [v('--s1d') || '#9C7F55', v('--s2d') || '#B8986A'] : [v('--s1') || '#E6C48A', v('--s2') || '#F1D9A8'];
   const sr = scene.getBoundingClientRect();
-  const plantImgs = [...scene.querySelectorAll('.aq-plant img')].map(img => ({ img, r: img.getBoundingClientRect(), flip: !!img.closest('.aq-hs-flip') }));
+  // Hardscape can be turned: use its unturned box and turn it on the canvas
+  const plantImgs = [...scene.querySelectorAll('.aq-plant img')].map(img => {
+    const box = img.closest('.aq-plant'), hs = box.classList.contains('aq-plant-hardscape');
+    return { img, r: (hs ? box : img).getBoundingClientRect(), flip: box.classList.contains('aq-hs-flip'),
+      rot: hs ? (parseFloat(box.style.getPropertyValue('--rot')) || 0) * Math.PI / 180 : 0 };
+  });
   const fish = [...scene.querySelectorAll('.aq-swimmer img')].map(img => ({ img, r: img.getBoundingClientRect(), flip: _aqFlipped(img, scene) }));
 
   // Size: the tank in its real shape, then the fish and plant names; the card grows to fit (square at least)
@@ -108,8 +113,9 @@ async function aqTankCardCanvas(tank) {
   plantImgs.forEach((p, i) => {
     if (!pims[i]) return;
     const x = tx + (p.r.left - sr.left) * sx, y = ty + (p.r.top - sr.top) * sy, w = p.r.width * sx, h = p.r.height * sy;
-    if (p.flip) { ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(pims[i], 0, 0, w, h); ctx.restore(); }
-    else ctx.drawImage(pims[i], x, y, w, h);
+    if (!p.flip && !p.rot) { ctx.drawImage(pims[i], x, y, w, h); return; }
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(p.rot); if (p.flip) ctx.scale(-1, 1);
+    ctx.drawImage(pims[i], -w / 2, -h / 2, w, h); ctx.restore();
   });
   curve([[0, 10], [15, 7], [28, 13], [42, 10], [56, 7], [66, 6], [80, 11], [94, 16], [95, 12], [100, 9]], sand[1]);
   // fish where they are right now
