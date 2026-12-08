@@ -428,6 +428,14 @@ html.dark .aq-scene { border-color: #B97A5B; background: linear-gradient(180deg,
 .aq-sand-front { fill: var(--s2, #F1D9A8); stroke: #8A4B32; stroke-width: 0.35; vector-effect: non-scaling-stroke; }
 html.dark .aq-sand-back { fill: var(--s1d, #9C7F55); } html.dark .aq-sand-front { fill: var(--s2d, #B8986A); }
 .aq-swimmer-bottom { z-index: 3; }
+/* Plants: back sand → plants → front sand (hides their roots) → fish */
+.aq-scene-sand.aq-scene-sand-back { z-index: 1; }
+.aq-plant { position: absolute; z-index: 1; transform: translateX(-50%); pointer-events: none; }
+.aq-plant img { display: block; height: 100%; width: auto; user-select: none; -webkit-user-drag: none;
+  transform-origin: 50% 100%; animation: aq-sway var(--swaydur) ease-in-out infinite alternate; animation-delay: var(--swaydelay); }
+.aq-plant-floating img { transform-origin: 50% 0; }
+@keyframes aq-sway { from { transform: rotate(calc(var(--sway) * -1)); } to { transform: rotate(var(--sway)); } }
+@media (prefers-reduced-motion: reduce) { .aq-plant img { animation: none !important; } }
 
 /* Swimmers: drift right then back (flipping to face the way they swim), with a gentle bob */
 .aq-swimmer { position: absolute; cursor: pointer; animation: aq-swim var(--dur) ease-in-out infinite; animation-delay: var(--delay); }
@@ -792,6 +800,12 @@ html.dark .aq-guide-tip { background: #1E3446; }
 .aq-act.editing { border-style: dashed; border-color: var(--aq-blue); background: var(--card); }
 .aq-act.editing .aq-act-sub { color: var(--aq-blue); font-weight: 700; }
 .aq-act-add .aq-act-icon { color: var(--aq-blue); font-weight: 800; }
+.aq-act { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.aq-act[data-task-id] { touch-action: none; cursor: grab; }
+.aq-act-grip { position: absolute; top: 5px; right: 7px; font-size: 13px; color: var(--aq-blue); opacity: .7; line-height: 1; }
+.aq-act.aq-act-dragging { opacity: .3; }
+.aq-act-ghost { position: fixed; z-index: 9999; pointer-events: none; margin: 0; opacity: .92; transform: scale(1.06);
+  box-shadow: 0 10px 26px rgba(0,0,0,.22); cursor: grabbing; }
 
 /* ── Foods ───────────────────────────────────────────────────────── */
 .aq-feed-recent { font-size: 14px; line-height: 1.5; background: var(--bg); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
@@ -880,7 +894,6 @@ html.dark .aq-setup-choice.active, html.dark .aq-setup-chosen span { background:
 .aq-milestone-text { flex: 1; font-size: 14px; line-height: 1.35; }
 .aq-milestone .aq-flag-hide { flex: none; }
 html.dark .aq-milestone { background: linear-gradient(135deg, #3d3320, #3d2433); color: #f3e2d0; }
-.aq-dcard-since { font-size: 11px; font-weight: 500; opacity: .6; margin-top: 1px; }
 .aq-since-input { width: auto; max-width: 160px; }
 .aq-fs-notes { width: 100%; min-height: 70px; resize: vertical; box-sizing: border-box; }
 
@@ -890,7 +903,9 @@ html.dark .aq-milestone { background: linear-gradient(135deg, #3d3320, #3d2433);
 .aq-dash-feed.done { border-color: var(--border); color: var(--muted); }
 .aq-dash-feed-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aq-dash-feed-go { color: #fff; background: var(--aq-blue); border-radius: 99px; padding: 2px 10px; font-size: 11.5px; }
-.aq-hist-search { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.aq-hist-search { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 12px;
+  background: var(--card); color: var(--text); font: inherit; font-size: 15px; outline: none; -webkit-appearance: none; appearance: none; }
+.aq-hist-search:focus { border-color: var(--primary); }
 .aq-act.aq-act-hidden { opacity: .45; border-style: dashed; }
 .aq-food-rows { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; }
 .aq-food-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
@@ -923,7 +938,11 @@ html.dark .aq-qt-badge.done { color: #8fdcaa; background: #1f3a2a; }
 
 /* ── Share and export ──────────────────────────────────────────── */
 .aq-scene-share { right: 48px; }
-.aq-hist-tools { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.aq-hist-bar { display: flex; align-items: flex-start; gap: 8px; }
+.aq-hist-bar .aq-hist-pills { flex: 1; min-width: 0; }
+.aq-hist-tools { display: flex; gap: 6px; flex-shrink: 0; }
+.aq-hist-tool { width: 32px; height: 32px; padding: 0; }
+.aq-hist-tool.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 .aq-share-btns { display: flex; flex-direction: column; gap: 8px; }
 
 /* ── Plant pictures ────────────────────────────────────────────── */

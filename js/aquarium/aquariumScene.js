@@ -198,10 +198,46 @@ function aqSceneFish(tank) {
   return out;
 }
 
+// ── Plants in the tank ──────────────────────────────────────────
+// Each plant with a picture grows from the sand (its base tucked behind the front
+// sand, so it suits any sand colour). Tall background plants go towards the sides,
+// floating plants hang from the surface. Heights are % of the tank's height.
+const AQ_PLANT_SIZE = { background: [58, 72], midground: [36, 46], foreground: [17, 23], attach: [24, 32], floating: [34, 40] };
+const AQ_PLANT_SIZE_ART = { 'java-moss': [14, 18], 'marimo-moss-ball': [11, 14] };   // pictures wider than tall
+const AQ_SCENE_MAX_PLANTS = 10;
+
+/** [{ name, art, where, style }] for the plants in a tank that have pictures. */
+function aqScenePlants(tank) {
+  const out = [];
+  let side = 0;
+  (tank.plants || []).forEach((p, n) => {
+    const m = aqMatchPlant(p.name), art = m && aqPlantArt(m); if (!art) return;
+    const where = m[2].where || 'midground', slug = art.replace(/^.*\/|\.webp$/g, '');
+    const copies = (Number(p.qty) || 1) >= 3 && (where === 'foreground' || where === 'floating') ? 2 : 1;
+    for (let i = 0; i < copies; i++) {
+      const r = _aqSeeded(`${tank.id}|plant|${m[0]}|${n}|${i}`);
+      const [lo, hi] = AQ_PLANT_SIZE_ART[slug] || AQ_PLANT_SIZE[where] || AQ_PLANT_SIZE.midground;
+      const h = lo + r() * (hi - lo);
+      // centre of the plant, as % across the tank
+      const x = where === 'background' ? (side++ % 2 ? 78 + r() * 16 : 6 + r() * 16)
+        : where === 'midground' ? 18 + r() * 64
+        : where === 'floating' ? 10 + r() * 58      // clear of the buttons in the top-right corner
+        : 8 + r() * 84;
+      const base = where === 'background' ? 10 : where === 'midground' ? 8.5 : 6.5;   // further back → higher up the sand
+      const pos = where === 'floating' ? 'top:1.5%' : `bottom:${(base + r() * 1.5).toFixed(1)}%`;
+      out.push({ name: m[0], art, where, style:
+        `left:${x.toFixed(1)}%;${pos};height:${h.toFixed(1)}%;--sway:${(where === 'floating' ? 0.6 : 1 + r() * 1.5).toFixed(2)}deg;--swaydur:${(5 + r() * 4).toFixed(1)}s;--swaydelay:-${(r() * 8).toFixed(1)}s` });
+    }
+  });
+  // Back to front, so nearer plants overlap the ones behind them
+  const depth = { background: 0, floating: 1, midground: 2, attach: 3, foreground: 4 };
+  return out.slice(0, AQ_SCENE_MAX_PLANTS).sort((a, b) => depth[a.where] - depth[b.where]);
+}
+
 /** The scene (top of a tank's Overview; { compact: true } for the dashboard card). */
 function aqSceneHtml(tank, opts) {
   const compact = !!(opts && opts.compact);
-  const fish = aqSceneFish(tank);
+  const fish = aqSceneFish(tank), plants = aqScenePlants(tank);
   const murky = aqWaterHealth(tank).state === 'bad';
   const hidden = (tank.fish || []).filter(f => { const sp = aqMatchSpecies(f.name); return !(sp && aqSpeciesArt(sp)); }).length;
   const tap = f => compact ? '' : ` onclick="aqSceneTap(this, ${AQ_SPECIES.indexOf(f.sp)})" role="button"`;
@@ -213,14 +249,17 @@ function aqSceneHtml(tank, opts) {
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '') + f.art).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}" data-key="${aqEsc(_aqSeeded(fish.map(f => f.style + (f.name || '') + f.art).join('|') + plants.map(p => p.style + p.art).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
       <div class="aq-scene-rays"></div>
       ${compact ? '' : '<button class="aq-scene-edit" onclick="event.stopPropagation(); aqOpenLookSheet()" aria-label="Change the tank\'s look"><span class="aq-pencil">✎</span></button>'}
-      ${compact || !fish.length ? '' : '<button class="aq-scene-edit aq-scene-share" onclick="event.stopPropagation(); aqShareTank()" aria-label="Share a picture of your tank"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>'}
+      ${compact || (!fish.length && !plants.length) ? '' : '<button class="aq-scene-edit aq-scene-share" onclick="event.stopPropagation(); aqShareTank()" aria-label="Share a picture of your tank"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>'}
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
+      <svg class="aq-scene-sand aq-scene-sand-back" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 6 C 12 2, 22 9, 35 5 S 58 1, 70 6 S 90 9, 100 4 L100 20 L0 20 Z" class="aq-sand-back"/>
+      </svg>
+      ${plants.map(p => `<div class="aq-plant aq-plant-${p.where}" style="${p.style}" aria-label="${aqEsc(p.name)}"><img src="${p.art}" alt="" draggable="false"></div>`).join('')}
       ${swimmers}
       <svg class="aq-scene-sand" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 6 C 12 2, 22 9, 35 5 S 58 1, 70 6 S 90 9, 100 4 L100 20 L0 20 Z" class="aq-sand-back"/>
         <path d="M0 10 C 15 7, 28 13, 42 10 S 66 6, 80 11 S 95 12, 100 9 L100 20 L0 20 Z" class="aq-sand-front"/>
       </svg>
       ${!fish.length ? `<div class="aq-scene-empty">${compact ? '' : (tank.fish || []).length ? 'Your fish don\'t have pictures yet — more are on the way 🎨'
@@ -256,3 +295,4 @@ aqOnUpdate(() => aqRenderLookSheet());
 window.aqSceneAspect = _aqSceneAspect;
 window.aqSceneTap = aqSceneTap;
 window.aqSceneFish = aqSceneFish;
+window.aqScenePlants = aqScenePlants;

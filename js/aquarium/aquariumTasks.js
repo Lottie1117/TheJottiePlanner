@@ -83,6 +83,78 @@ function aqTaskMenuMove(dir) {
   aqUpdateTank(tank.id, update);
 }
 
+// ── Drag to reorder (edit mode) and hold to start editing ────────
+// Same feel as the Home dashboard: hold a tile to start editing, then drag tasks
+// into place. A short tap still opens the task menu; Feed and Dose stay put.
+let _aqDrag = null, _aqPressTimer = null, _aqSwallowClickUntil = 0;
+document.addEventListener('click', e => {
+  if (Date.now() < _aqSwallowClickUntil && e.target.closest && e.target.closest('.aq-acts')) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+function aqTaskPress(e) {
+  if (_aqTasksEditing || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const x = e.clientX, y = e.clientY;
+  const cancel = () => { clearTimeout(_aqPressTimer); document.removeEventListener('pointerup', cancel); document.removeEventListener('pointercancel', cancel); document.removeEventListener('pointermove', moved); };
+  const moved = ev => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 8) cancel(); };
+  clearTimeout(_aqPressTimer);
+  _aqPressTimer = setTimeout(() => {
+    cancel();
+    _aqSwallowClickUntil = Date.now() + 800;
+    if (navigator.vibrate) navigator.vibrate(15);
+    aqToggleTasksEdit();
+  }, 500);
+  document.addEventListener('pointerup', cancel); document.addEventListener('pointercancel', cancel); document.addEventListener('pointermove', moved);
+}
+
+function aqTaskDragStart(e, el) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  _aqDrag = { el, x: e.clientX, y: e.clientY, on: false, clone: null, dx: 0, dy: 0 };
+  document.addEventListener('pointermove', _aqDragMove, { passive: false });
+  document.addEventListener('pointerup', _aqDragEnd);
+  document.addEventListener('pointercancel', _aqDragEnd);
+}
+
+function _aqDragMove(e) {
+  const d = _aqDrag; if (!d) return;
+  if (!d.on) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+    const r = d.el.getBoundingClientRect();
+    d.on = true; d.dx = d.x - r.left; d.dy = d.y - r.top;
+    d.clone = d.el.cloneNode(true);
+    d.clone.removeAttribute('onclick'); d.clone.removeAttribute('onpointerdown');
+    d.clone.classList.add('aq-act-ghost');
+    Object.assign(d.clone.style, { width: r.width + 'px', height: r.height + 'px' });
+    document.body.appendChild(d.clone);
+    d.el.classList.add('aq-act-dragging');
+  }
+  e.preventDefault();
+  d.clone.style.left = (e.clientX - d.dx) + 'px';
+  d.clone.style.top = (e.clientY - d.dy) + 'px';
+  // Move the real tile into the slot under the finger, so the others shuffle round as you go
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const target = under && under.closest('[data-task-id]');
+  if (!target || target === d.el || target.parentNode !== d.el.parentNode) return;
+  const tiles = [...d.el.parentNode.querySelectorAll('[data-task-id]')];
+  d.el.parentNode.insertBefore(d.el, tiles.indexOf(target) > tiles.indexOf(d.el) ? target.nextSibling : target);
+}
+
+function _aqDragEnd() {
+  const d = _aqDrag; _aqDrag = null;
+  document.removeEventListener('pointermove', _aqDragMove);
+  document.removeEventListener('pointerup', _aqDragEnd);
+  document.removeEventListener('pointercancel', _aqDragEnd);
+  if (!d || !d.on) return;              // just a tap: the click opens the menu
+  _aqSwallowClickUntil = Date.now() + 400;
+  d.clone.remove(); d.el.classList.remove('aq-act-dragging');
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const ids = [...d.el.parentNode.querySelectorAll('[data-task-id]')].map(t => t.dataset.taskId);
+  const before = aqTaskList(tank).map(t => t.id);
+  if (ids.join() === before.join()) return;
+  const update = {};
+  ids.forEach((id, n) => { update[`tasks.${id}.order`] = n; });
+  aqUpdateTank(tank.id, update).catch(() => { AQ_HOST.toast('⚠️ Could not save the new order'); aqRenderTank(); });
+}
+
 /** Hidden tasks keep their history; the schedule is parked so no reminders go out. */
 function aqTaskMenuHide(hide) {
   aqCloseTaskMenu();
@@ -120,5 +192,5 @@ async function aqTankMenuDelete() {
 }
 
 Object.assign(window, {
-  aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuMove, aqTaskMenuHide, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt, aqTankMenuDelete, aqTankMenuCycle,
+  aqTickTask, aqTaskPress, aqTaskDragStart, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuMove, aqTaskMenuHide, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt, aqTankMenuDelete, aqTankMenuCycle,
 });
