@@ -213,7 +213,7 @@ ART STYLE (copy the reference):
 BACKGROUND: plain solid pure WHITE (#FFFFFF) only. No water, no fish, no tank, no pot, no gravel bed except what the
 notes below ask for, no border, no frame, no text, no labels, no watermark.
 `;
-const PLANT_BASE = 'Rooted plant: it grows from a small, low, rounded mound of golden aquarium sand at the very bottom of the image (just a little mound, flat underneath), with a few pale roots peeking into it.';
+const PLANT_BASE = 'Rooted plant, shown on its own: the stems / leaves gather at the base and end there, at the very bottom of the image, with just a few short pale roots. Draw NO sand, gravel, soil, mound, rock or pot under it — nothing below the plant at all (the app puts it in the user\'s own substrate).';
 const PLANT_ATTACH = 'It is attached to a small piece of brown driftwood (a short, chunky, rounded twig lying flat along the bottom of the image) — the plant grows out of the wood, NOT out of sand.';
 const PLANT_FLOAT = 'Floating plant, seen from the side: the leaves sit flat in a row along the very TOP of the image (as if resting on the water surface), with fine, dangling roots hanging straight down below them. No sand, no wood.';
 const PLANTS = [
