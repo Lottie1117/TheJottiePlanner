@@ -13,6 +13,7 @@
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
  *   node scripts/generate-fish-images.mjs --variants betta (colour variants of an existing picture)
  *   node scripts/generate-fish-images.mjs --no-wiki       (don't fetch Wikipedia reference photos)
+ *   node scripts/generate-fish-images.mjs --plants --batch 1   (plant pictures → images/plants/, zipped to plants-new.zip)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
  * For a fish that keeps coming out wrong, put a real photo of it in
@@ -194,6 +195,53 @@ const VARIANTS = {
     ['pink', 'PASTEL PINK: a soft pastel candy-pink body and fins, lighter towards the fin edges, with a gentle pearly shimmer.'],
   ],
 };
+// ── Plants: --plants (optionally --batch N / --only <file>) → images/plants/ ──
+const PLANT_STYLE = `
+Create ONE illustration of a single aquarium PLANT in EXACTLY the same art style as the reference image (a fish),
+so it looks like the same illustrator drew it — but it is a plant, so it has NO face, NO eyes, NO smile and NO blush.
+
+ART STYLE (copy the reference):
+- Cute, friendly storybook / sticker illustration drawn with soft coloured pencils and gouache on paper, with a
+  visible fine pencil-grain texture across all the colour. Not a photo, not realistic, not flat vector.
+- BOLD, smooth, even outline in warm reddish-brown (not black) around every leaf and stem, clearly visible at small sizes.
+- Simplified, slightly rounded, tidy shapes — a healthy, full specimen of the real plant, true to its leaf shape and colour.
+- RICH, saturated, fresh greens (and reds where the plant has them) with soft gradients and gentle leaf veins drawn
+  in a slightly darker tone.
+- Seen from the SIDE, as it would look growing in an aquarium, whole plant visible, centred, filling about 80% of the image height.
+- Soft even lighting. No cast shadow, no drop shadow.
+
+BACKGROUND: plain solid pure WHITE (#FFFFFF) only. No water, no fish, no tank, no pot, no gravel bed except what the
+notes below ask for, no border, no frame, no text, no labels, no watermark.
+`;
+const PLANT_BASE = 'Rooted plant: it grows from a small, low, rounded mound of golden aquarium sand at the very bottom of the image (just a little mound, flat underneath), with a few pale roots peeking into it.';
+const PLANT_ATTACH = 'It is attached to a small piece of brown driftwood (a short, chunky, rounded twig lying flat along the bottom of the image) — the plant grows out of the wood, NOT out of sand.';
+const PLANT_FLOAT = 'Floating plant, seen from the side: the leaves sit flat in a row along the very TOP of the image (as if resting on the water surface), with fine, dangling roots hanging straight down below them. No sand, no wood.';
+const PLANTS = [
+  // Batch 1 — the 10 most common
+  ['java-fern', 'Java fern (Microsorum pteropus)',
+    PLANT_ATTACH + ' Several long, tough, lance-shaped dark-green leaves (like long pointed tongues, slightly wavy edges, a clear central vein) rising from a thick, creeping horizontal brown RHIZOME that lies along the wood with small dark roots gripping it.', { batch: 1 }],
+  ['anubias-nana', 'Anubias barteri var. nana',
+    PLANT_ATTACH + ' A compact, low cluster of about eight thick, glossy, rounded-oval DARK green leaves on short stiff stems, all growing from a chunky green horizontal rhizome lying on the wood.', { batch: 1 }],
+  ['java-moss', 'Java moss (Taxiphyllum barbieri)',
+    PLANT_ATTACH + ' A soft, fluffy, irregular cushion of tiny, fine, branching bright-green moss strands draped over and around the wood, wispy at the edges.', { batch: 1 }],
+  ['amazon-sword', 'Amazon sword plant (Echinodorus)',
+    PLANT_BASE + ' A big, full rosette of many long, bright-green, lance / sword-shaped leaves on stems, fanning upwards and outwards from one central crown, with clear curved leaf veins.', { batch: 1 }],
+  ['cryptocoryne-wendtii', 'Cryptocoryne wendtii',
+    PLANT_BASE + ' A low, bushy rosette of medium-length leaves with gently WAVY / crinkled edges, olive-green on top shading to bronze-brown, with a hint of reddish-brown underneath.', { batch: 1 }],
+  ['vallisneria', 'Vallisneria (eelgrass)',
+    PLANT_BASE + ' Several very long, narrow, flat, ribbon-like bright-green leaves rising straight up from one crown, gently curving and swaying at the tips, plus one small baby plant on a runner beside it.', { batch: 1 }],
+  ['amazon-frogbit', 'Amazon frogbit (Limnobium laevigatum)',
+    PLANT_FLOAT + ' Five or six round, glossy, lily-pad-like bright-green leaves (each like a small coin), with long, fine, feathery white-and-pale-green roots dangling down below.', { batch: 1 }],
+  ['hornwort', 'Hornwort (Ceratophyllum demersum)',
+    PLANT_BASE + ' Two or three tall, upright, slightly bending stems densely covered in whorls of short, stiff, needle-like dark-green leaves, like soft bottle-brushes or fluffy fox tails.', { batch: 1 }],
+  ['marimo-moss-ball', 'Marimo moss ball (Aegagropila linnaei)',
+    'A perfectly round, soft, velvety ball of dense deep-green filaments (like a fuzzy green tennis ball) sitting on a tiny low mound of golden sand at the bottom of the image. Lighter green highlights on top, darker green underneath.', { batch: 1 }],
+  ['water-wisteria', 'Water wisteria (Hygrophila difformis)',
+    PLANT_BASE + ' Two or three upright stems with bright, light-green, deeply cut, lacy / fern-like leaves (each leaf split into many finger-like lobes) arranged in pairs up the stems.', { batch: 1 }],
+];
+const PLANT_MODE = process.argv.includes('--plants');
+if (PLANT_MODE) { FISH.length = 0; FISH.push(...PLANTS); }
+
 const VARIANT_OF = arg('variants', null);
 if (VARIANT_OF) {
   FISH.length = 0;
@@ -208,7 +256,7 @@ const url = `https://${host}/v1/projects/${PROJECT}/locations/${LOCATION}/publis
 const refs = ['reference.webp'].map(f => ({
   inlineData: { mimeType: 'image/webp', data: fs.readFileSync(path.join(ROOT, 'scripts/fish-style', f)).toString('base64') },
 }));
-const outDir = path.join(ROOT, 'images/fish');
+const outDir = path.join(ROOT, PLANT_MODE ? 'images/plants' : 'images/fish');
 fs.mkdirSync(outDir, { recursive: true });
 
 const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
@@ -289,7 +337,9 @@ async function draw([file, species, look, opts]) {
   } : {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
-      { text: `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
+      { text: PLANT_MODE
+          ? `IMPORTANT: the style reference above is a fish — copy only its ART STYLE. Draw a PLANT, not a fish: ${species}.\n\n${PLANT_STYLE}\n\nSUBJECT (draw THIS plant): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.`
+          : `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.6 },
   };
@@ -320,11 +370,11 @@ async function draw([file, species, look, opts]) {
 const queue = [...list];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await draw(queue.shift()); }));
 // Zip just this run's new images, ready to download
-const zipPath = path.join(ROOT, 'fish-new.zip');
+const zipPath = path.join(ROOT, PLANT_MODE ? 'plants-new.zip' : 'fish-new.zip');
 fs.rmSync(zipPath, { force: true });
 if (made.length) {
   execSync(`zip -j -q ${JSON.stringify(zipPath)} ${made.map(f => JSON.stringify(f)).join(' ')}`);
-  console.log(`\n📦 ${made.length} new image${made.length === 1 ? '' : 's'} zipped. Download them with:\n  cloudshell download fish-new.zip`);
+  console.log(`\n📦 ${made.length} new image${made.length === 1 ? '' : 's'} zipped. Download them with:\n  cloudshell download ${path.basename(zipPath)}`);
 } else {
   console.log('\nNothing new was made, so there\'s nothing to download.');
 }
