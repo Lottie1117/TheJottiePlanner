@@ -306,7 +306,16 @@ if (VARIANT_OF) {
 }
 
 // ── Run ─────────────────────────────────────────────────────────────
-const token = execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim();
+// Google sign-in tokens only last an hour, and a slow run can take longer: fetch a fresh one every 30 min
+let token = null, tokenAt = 0;
+function getToken(force) {
+  if (force || !token || Date.now() - tokenAt > 30 * 60000) {
+    token = execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim();
+    tokenAt = Date.now();
+  }
+  return token;
+}
+getToken();
 const host = LOCATION === 'global' ? 'aiplatform.googleapis.com' : `${LOCATION}-aiplatform.googleapis.com`;
 const url = `https://${host}/v1/projects/${PROJECT}/locations/${LOCATION}/publishers/google/models/${MODEL}:generateContent`;
 const refs = ['reference.webp'].map(f => ({
@@ -415,7 +424,7 @@ async function draw([file, species, look, opts]) {
     const TRIES = 6, WAITS = [30, 60, 120, 180, 240];
     for (let attempt = 1; ; attempt++) {
       try {
-        res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(360000) });
+        res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(360000) });
         json = await res.json();
       } catch (e) {
         if (e.name !== 'TimeoutError' && e.name !== 'AbortError') throw e;
@@ -423,6 +432,7 @@ async function draw([file, species, look, opts]) {
         log('no answer after 6 min, asking again…');
         continue;
       }
+      if (res.status === 401 && attempt < TRIES) { log('signing in again…'); getToken(true); continue; }   // token ran out
       const gotImage = res.ok && (json.candidates?.[0]?.content?.parts || []).some(p => p.inlineData);
       if (gotImage || attempt === TRIES || (res.status !== 429 && res.status !== 503 && !res.ok)) break;
       if (res.ok) { log('no picture, asking again…'); continue; }   // replied with text only
