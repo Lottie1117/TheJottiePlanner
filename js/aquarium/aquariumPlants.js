@@ -110,7 +110,7 @@ function aqMatchPlant(name) {
 }
 
 // Plants that have a picture in images/plants/ (file = the name in lower case with dashes)
-const AQ_PLANT_ART = new Set(['amazon-sword', 'anubias-nana', 'cryptocoryne-wendtii', 'java-fern', 'java-moss', 'vallisneria']);
+const AQ_PLANT_ART = new Set(['amazon-frogbit', 'amazon-sword', 'anubias-nana', 'cryptocoryne-wendtii', 'hornwort', 'java-fern', 'java-moss', 'marimo-moss-ball', 'vallisneria', 'water-wisteria']);
 const _aqPlantSlug = name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** The plant's picture (a guide entry or a typed name), or null. */
