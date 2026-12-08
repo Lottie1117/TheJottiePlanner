@@ -14,6 +14,7 @@
  *   node scripts/generate-fish-images.mjs --variants betta (colour variants of an existing picture)
  *   node scripts/generate-fish-images.mjs --no-wiki       (don't fetch Wikipedia reference photos)
  *   node scripts/generate-fish-images.mjs --plants --batch 1   (plant pictures → images/plants/, zipped to plants-new.zip)
+ *   node scripts/generate-fish-images.mjs --hardscape          (wood and rock → images/hardscape/, zipped to hardscape-new.zip)
  *   node scripts/generate-fish-images.mjs --model <id> --location <region>
  *
  * For a fish that keeps coming out wrong, put a real photo of it in
@@ -295,8 +296,57 @@ const PLANTS = [
   ['duckweed', 'Duckweed (Lemna minor)',
     PLANT_FLOAT + ' A scattered little group of very small, flat, oval bright-green leaves (each like a tiny lentil, some in clusters of two or three), each with a single short thin white root hanging straight down.', { batch: 4 }],
 ];
+
+// ── Hardscape: --hardscape (optionally --only <file>) → images/hardscape/ ──
+const HARDSCAPE_STYLE = `
+Create ONE illustration of a single piece of natural aquarium HARDSCAPE (wood or stone) in EXACTLY the same art style
+as the reference image (a fish), so it looks like the same illustrator drew it — but it is wood or stone, so it has
+NO face, NO eyes, NO smile and NO blush.
+
+ART STYLE (copy the reference):
+- Cute, friendly storybook / sticker illustration drawn with soft coloured pencils and gouache on paper, with a
+  visible fine pencil-grain texture across all the colour. Not a photo, not realistic, not flat vector.
+- BOLD, smooth, even outline in warm dark reddish-brown (not black) around the whole shape and its main parts.
+- Simplified, slightly rounded, tidy shapes, true to the real material's shape, colour and texture (grain, cracks, pits).
+- Natural, earthy colours with soft gradients and gentle shading; a soft highlight on the upper edges.
+- Seen from the SIDE, resting on the ground as it would sit in an aquarium, the whole piece visible and centred.
+  Its flat underside sits along the very bottom of the image.
+- Soft even lighting. No cast shadow, no drop shadow.
+
+ONLY the wood or stone: NO plants, NO moss, NO leaves, NO algae, NO fish, NO shells, NO ornaments.
+BACKGROUND: plain solid pure WHITE (#FFFFFF) only. No water, no tank, no sand, no gravel, no ground line, no border,
+no frame, no text, no labels, no watermark.
+`;
+const HARDSCAPE = [
+  ['spider-wood', 'Spider wood (azalea root)',
+    'A tall, airy tangle of many thin, twisting, branching light tan-to-honey-brown roots rising up and spreading out from a small base, like a little leafless tree with spidery branches. Smooth, pale, slightly glossy wood.'],
+  ['manzanita', 'Manzanita branch',
+    'A tall, elegant branch like a small bare tree: a sturdy trunk splitting into a few graceful, gently curving branches that fork into thinner twigs. Smooth, warm reddish-brown wood with paler orange-tan patches where the bark has worn away.'],
+  ['redmoor-root', 'Redmoor root',
+    'A tall, wild, gnarled root with long, thin, twisting reddish-brown arms reaching up and out in different directions, rising from a knobbly base. Warm red-brown wood with darker streaks.'],
+  ['mopani-wood', 'Mopani wood',
+    'A chunky, solid, gnarled piece of hardwood, a little wider than it is tall, with smooth rounded knobs, hollows and a couple of stubby branches. Clearly TWO-TONE: rich dark chocolate-brown wood with large smooth patches of pale honey-tan.'],
+  ['malaysian-driftwood', 'Malaysian driftwood',
+    'A heavy, dense, dark piece of driftwood, wider than it is tall, with a rough, ridged, deeply grooved surface and a couple of short, broken-off stubby branches pointing up. Very dark brown, almost black-brown, with lighter brown ridges.'],
+  ['cholla-wood', 'Cholla wood',
+    'A short, hollow cactus-skeleton log lying on its side, about three times as long as it is tall: light tan-beige wood with a woven, lattice-like surface full of many small oval HOLES, and an open hollow end showing the tube inside.'],
+  ['seiryu-stone', 'Seiryu stone',
+    'A tall, jagged, craggy mountain-like rock with sharp ridges and layered edges, a little taller than it is wide. Blue-grey to dark grey stone with fine bright WHITE VEINS running through it.'],
+  ['dragon-stone', 'Dragon stone (Ohko stone)',
+    'A chunky, irregular rock with a pitted, holey surface like a sponge or clay: many small round holes and deep crevices. Earthy clay-brown to tan-ochre stone with darker brown inside the holes.'],
+  ['pagoda-stone', 'Pagoda stone',
+    'A rock made of many thin, horizontal stacked LAYERS like a little stepped tower or pagoda, slightly taller than it is wide, with crisp layered ledges. Warm grey-brown stone with lighter tan bands between the layers.'],
+  ['lava-rock', 'Lava rock',
+    'A lumpy, rounded, VERY porous rock covered all over in tiny pits and bubbles, a little wider than it is tall. Deep rusty red-brown to charcoal-black, with dull reddish highlights.'],
+  ['slate', 'Slate',
+    'A low, flat stack of three or four thin, flat slate slabs with straight, slightly chipped edges, layered slightly offset from each other, much wider than it is tall. Smooth dark blue-grey to charcoal stone with subtle lighter grey edges.'],
+  ['river-pebbles', 'River pebbles',
+    'A small, low group of six or seven smooth, rounded river pebbles of different sizes nestled together, much wider than it is tall. Soft natural colours: pale grey, warm beige, light brown and one darker grey, each with a soft highlight.'],
+];
 const PLANT_MODE = process.argv.includes('--plants');
+const HARDSCAPE_MODE = process.argv.includes('--hardscape');
 if (PLANT_MODE) { FISH.length = 0; FISH.push(...PLANTS); }
+if (HARDSCAPE_MODE) { FISH.length = 0; FISH.push(...HARDSCAPE.map(h => [...h, { batch: 1 }])); }
 
 const VARIANT_OF = arg('variants', null);
 if (VARIANT_OF) {
@@ -321,7 +371,7 @@ const url = `https://${host}/v1/projects/${PROJECT}/locations/${LOCATION}/publis
 const refs = ['reference.webp'].map(f => ({
   inlineData: { mimeType: 'image/webp', data: fs.readFileSync(path.join(ROOT, 'scripts/fish-style', f)).toString('base64') },
 }));
-const outDir = path.join(ROOT, PLANT_MODE ? 'images/plants' : 'images/fish');
+const outDir = path.join(ROOT, HARDSCAPE_MODE ? 'images/hardscape' : PLANT_MODE ? 'images/plants' : 'images/fish');
 fs.mkdirSync(outDir, { recursive: true });
 
 const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
@@ -330,7 +380,7 @@ if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map
 
 const made = [];   // images created in this run
 // The zip is refreshed after every new picture, so stopping part-way (Ctrl+C) still leaves one to download
-const zipPath = path.join(ROOT, PLANT_MODE ? 'plants-new.zip' : 'fish-new.zip');
+const zipPath = path.join(ROOT, HARDSCAPE_MODE ? 'hardscape-new.zip' : PLANT_MODE ? 'plants-new.zip' : 'fish-new.zip');
 fs.rmSync(zipPath, { force: true });
 function zipMade() {
   fs.rmSync(zipPath, { force: true });
@@ -390,7 +440,7 @@ async function draw([file, species, look, opts]) {
   const photoExt = ['jpg', 'jpeg', 'png', 'webp'].find(e => fs.existsSync(path.join(ROOT, 'scripts/fish-refs', `${file}.${e}`)));
   let photoPath = photoExt ? path.join(ROOT, 'scripts/fish-refs', `${file}.${photoExt}`) : null;
   if (photoPath) log('using your photo');
-  else if (WIKI && !(opts && opts.base) && !file.endsWith('-glass')) {
+  else if (WIKI && !HARDSCAPE_MODE && !(opts && opts.base) && !file.endsWith('-glass')) {
     photoPath = await wikiPhoto(file, species, log);
   }
   const ext = photoPath ? path.extname(photoPath).slice(1).toLowerCase() : null;
@@ -411,7 +461,9 @@ async function draw([file, species, look, opts]) {
   } : {
     contents: [{ role: 'user', parts: [
       { text: 'Style reference image (copy this art style exactly):' }, ...refs, ...photo,
-      { text: PLANT_MODE
+      { text: HARDSCAPE_MODE
+          ? `IMPORTANT: the style reference above is a fish — copy only its ART STYLE. Draw a piece of aquarium hardscape, not a fish: ${species}.\n\n${HARDSCAPE_STYLE}\n\nSUBJECT (draw THIS): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.`
+          : PLANT_MODE
           ? `IMPORTANT: the style reference above is a fish — copy only its ART STYLE. Draw a PLANT, not a fish: ${species}.\n\n${PLANT_STYLE}\n\nSUBJECT (draw THIS plant): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.`
           : `IMPORTANT: the style reference above is a celestial pearl danio. Do NOT draw a celestial pearl danio and do NOT reuse its body, spots or colours. Draw a completely DIFFERENT animal: ${species}.\n\n${STYLE}\n\nSUBJECT (draw THIS animal): ${species}.\nWHAT IT MUST LOOK LIKE: ${look}\n\nReply with the finished image only.` },
     ] }],
