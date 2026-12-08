@@ -60,6 +60,7 @@ function aqOpenTank(id) {
   _aqPendingOpenId = null;
   _aqOpenTankId = id;
   _aqTab = 'tank';
+  aqEnsureMarimoTask(aqTankById(id));
   _aqStockEdit.fish = false; _aqStockEdit.plants = false;
   _aqStockRemoved.fish = []; _aqStockRemoved.plants = [];
   document.getElementById('aq-list-view').style.display = 'none';
@@ -126,7 +127,7 @@ function aqRenderList() {
     <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
   el.querySelectorAll('.aq-list-card').forEach(c => {
     const sc = c.querySelector('.aq-scene'), was = old[c.dataset.tank];
-    if (sc && was && was.dataset.key === sc.dataset.key) sc.replaceWith(was);
+    aqKeepScene(was, sc);
   });
 }
 
@@ -160,7 +161,7 @@ function aqRenderTank() {
 
   // Keep the living tank's swimmers mid-swim when nothing in it changed
   const newScene = body.querySelector('.aq-scene');
-  if (oldScene && newScene && oldScene.dataset.key === newScene.dataset.key) newScene.replaceWith(oldScene);
+  aqKeepScene(oldScene, newScene);
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
   if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
 }

@@ -5,7 +5,7 @@
  *
  * Loads the real aquarium scripts into a sandbox with a stand-in AQ_HOST (the only
  * Jottie touchpoint), then checks water change advice, dosing, units, compatibility,
- * plant checks, task schedules, fast days and holiday mode.
+ * plant checks, task schedules, fast days, holiday mode and the year in review.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ function load() {
     has: () => true, esc: s => String(s), toast() {}, todayKey: () => new Date().toISOString().slice(0, 10),
     local: { get: k => store[k] ?? null, set: (k, v) => { store[k] = v; } },
   };
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share']) {
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -367,4 +367,47 @@ test('history export: one row per entry, newest first, readings in columns, safe
   const csv = aq.aqRowsToCsv(rows);
   assert.ok(csv.includes('"Loves, ""flaring"""'));
   assert.ok(csv.startsWith('﻿Date,Time,'));
+});
+
+// ── Tank Wrapped ──────────────────────────────────────────────────
+test('tank wrapped: counts a year of logs, streak, bathtubs, in-range share', () => {
+  const { aq } = load();
+  const day = (m, d) => ts(+new Date(2026, m, d, 10));
+  const tank = tank60({ ideal: { nitrate: [0, 20] },
+    fish: [{ name: 'Neon tetra', qty: 6, since: day(3, 2) }, { name: 'Betta', qty: 1, nick: 'Bubbles', since: ts(+new Date(2025, 5, 1)) }] });
+  const s = aq.aqWrappedStats(tank, {
+    // weekly water changes for 4 weeks in a row in March, one in June, one the year before (ignored)
+    waterChanges: [day(2, 2), day(2, 9), day(2, 16), day(2, 23), day(5, 1)].map(at => ({ at, percent: 25, litres: 15 }))
+      .concat([{ at: ts(+new Date(2025, 11, 30)), percent: 50, litres: 30 }, { at: day(6, 1), percent: 50 }]),
+    params: [{ at: day(2, 3), nitrate: 10 }, { at: day(4, 3), nitrate: 40 }, { at: day(4, 4), ph: 7 }],
+    activity: [{ at: day(2, 1), kind: 'feed' }, { at: day(2, 2), kind: 'feed' }, { at: day(2, 5), kind: 'task', label: 'Clean glass' },
+               { at: day(3, 5), kind: 'task', label: 'Clean glass' }, { at: day(3, 6), kind: 'task', label: 'Rinse filter media' }],
+    doses: [], glimmers: [{ at: day(7, 7) }] }, 2026);
+  assert.equal(s.waterChanges, 6);
+  assert.equal(s.litres, 15 * 5 + 32);          // the one without litres uses half of the 63 L tank
+  assert.equal(s.streak, 4);
+  assert.equal(s.feeds, 2);
+  assert.equal(s.tests, 3);
+  assert.equal(s.inRange, 50);                   // the pH-only test has no range set, so isn't judged
+  assert.equal(s.tasks, 3);
+  assert.equal(s.topTask, 'Clean glass');
+  assert.equal(s.newFish, 6);                    // Bubbles joined the year before
+  assert.equal(s.busiestMonth, 'March');
+  const tiles = aq.aqWrappedTiles(s);
+  assert.equal(tiles[0][0], '💧');
+  assert.ok(tiles.length <= 8);
+  assert.equal(aq.aqWrappedYear(new Date(2027, 0, 10)), 2026);
+  assert.equal(aq.aqWrappedYear(new Date(2026, 11, 8)), 2026);
+});
+
+// ── Marimo ────────────────────────────────────────────────────────
+test('marimo: adding a moss ball adds a roll task once', () => {
+  const { aq } = load();
+  const tank = tank60({ tasks: { glass: { order: 0 } } });
+  const patch = aq.aqMarimoTaskPatch(tank, [{ name: 'Moss ball', qty: 2 }]);
+  assert.equal(patch['tasks.marimo'].label, 'Roll moss balls');
+  assert.equal(patch['tasks.marimo'].freqDays, 14);
+  assert.equal(patch.marimoTask, true);
+  assert.deepEqual({ ...aq.aqMarimoTaskPatch({ ...tank, marimoTask: true }, [{ name: 'Marimo' }]) }, {});   // removed later: stays gone
+  assert.deepEqual({ ...aq.aqMarimoTaskPatch(tank, [{ name: 'Java fern' }]) }, {});
 });

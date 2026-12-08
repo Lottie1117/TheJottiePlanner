@@ -33,7 +33,7 @@ function aqSetSetting(key, on) {
 }
 
 // ── Tank tab ─────────────────────────────────────────────────────
-const AQ_ACTION_ANIM = { waterChange: 'waterChange', waterTest: 'test', gravel: 'gravel', glass: 'glass', filter: 'filter', plants: 'plants' };
+const AQ_ACTION_ANIM = { waterChange: 'waterChange', waterTest: 'test', gravel: 'gravel', glass: 'glass', filter: 'filter', plants: 'plants', marimo: 'marimo' };
 
 function _aqTankTabHtml(tank) {
   const h = aqWaterHealth(tank);
@@ -76,6 +76,7 @@ function _aqTankTabHtml(tank) {
       <span><b>Water</b> · ${aqEsc(h.label)}</span><span class="aq-health-go">›</span>
     </button>
     ${aqMilestoneBannerHtml(tank)}
+    ${aqWrappedBannerHtml(tank)}
     ${aqQtNudgeHtml(tank)}
     ${_aqNudgeHtml(tank)}
     <div class="aq-acts-head">
@@ -334,6 +335,14 @@ function aqPlayAnim(kind, tankId) {
   const scene = document.querySelector('#aq-tank-body .aq-scene');
   if (!scene || _aqTab !== 'tank') return;
   scene.querySelectorAll('.aq-fx').forEach(x => x.remove());
+  if (kind === 'marimo') {
+    // The moss balls in the tank roll over (sparkles if none are showing)
+    const balls = [...scene.querySelectorAll('.aq-plant img[src*="marimo-moss-ball"]')];
+    balls.forEach((img, i) => { img.classList.remove('aq-roll'); void img.offsetWidth; img.style.animationDelay = `${i * 0.15}s`; img.classList.add('aq-roll');
+      setTimeout(() => { img.classList.remove('aq-roll'); img.style.animationDelay = ''; }, 2600 + i * 150); });
+    if (balls.length) return;
+    kind = 'sparkle';
+  }
   const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(1);
   const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
   const fx = {
@@ -442,6 +451,7 @@ function _aqHistoryTabHtml(tank) {
       <div class="aq-chart-pills aq-hist-pills">${pills}</div>
       <div class="aq-hist-tools">
         <button class="aq-icon-btn aq-hist-tool${_aqHistSearchOpen ? ' on' : ''}" onclick="aqToggleHistSearch()" aria-label="Search history" aria-expanded="${_aqHistSearchOpen}">${AQ_SVG_SEARCH}</button>
+        <button class="aq-icon-btn aq-hist-tool aq-hist-wrapped" onclick="aqOpenWrapped()" aria-label="${aqWrappedYear()} in review" title="${aqWrappedYear()} Tank Wrapped">🎁</button>
         <button class="aq-icon-btn aq-hist-tool" onclick="aqExportHistory()" aria-label="Export history as a spreadsheet" title="Export as a spreadsheet">${AQ_SVG_EXPORT}</button>
       </div>
     </div>
@@ -581,6 +591,7 @@ function _aqSetupHtml(tank) {
       <div class="aq-card-title">✨ Settings</div>
       ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
       ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation each time you log a task')}
+      ${toggle('dirt', AQ_HOST.local.get('dirt') !== 'off', 'Dirt that shows', 'Algae creeps over the glass and specks build up on the sand when cleaning is overdue')}
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
         <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>

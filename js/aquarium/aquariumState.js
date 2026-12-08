@@ -74,7 +74,23 @@ async function aqDeleteTank(id) {
 
 // ── Livestock (fish / plants arrays: [{ name, qty }]) ─────────────
 function aqSetLivestock(tankId, kind, list) {
-  return aqUpdateTank(tankId, { [kind]: list });
+  return aqUpdateTank(tankId, { [kind]: list, ...(kind === 'plants' ? aqMarimoTaskPatch(aqTankById(tankId), list) : {}) });
+}
+
+// Marimo moss balls like to be turned now and then: the first time a tank has one, it gets
+// a "Roll moss balls" task (every 2 weeks, starting from today). Only added once, so
+// removing the task keeps it gone.
+const AQ_MARIMO_TASK = { icon: '🟢', label: 'Roll moss balls', link: null, freqDays: 14 };
+function aqMarimoTaskPatch(tank, plants) {
+  if (!tank || tank.marimoTask || (tank.tasks || {}).marimo) return {};
+  const has = (plants || tank.plants || []).some(p => { const m = aqMatchPlant(p.name); return m && m[0] === 'Marimo moss ball'; });
+  if (!has) return {};
+  return { 'tasks.marimo': { ...AQ_MARIMO_TASK, order: Object.keys(tank.tasks || {}).length, lastDone: _aqNow(), lastDoneBy: null, remindedFor: null }, marimoTask: true };
+}
+/** Tanks that already had a marimo before the task existed. */
+function aqEnsureMarimoTask(tank) {
+  const patch = aqMarimoTaskPatch(tank);
+  if (Object.keys(patch).length) aqUpdateTank(tank.id, patch).catch(() => {});
 }
 
 // ── Maintenance tasks (map keyed by task id) ─────────────────────
@@ -434,6 +450,7 @@ window.aqCreateTank = aqCreateTank;
 window.aqUpdateTank = aqUpdateTank;
 window.aqDeleteTank = aqDeleteTank;
 window.aqSetLivestock = aqSetLivestock;
+Object.assign(window, { aqMarimoTaskPatch, aqEnsureMarimoTask });
 window.aqSetTaskField = aqSetTaskField;
 window.aqCompleteTask = aqCompleteTask;
 window.aqAddTask = aqAddTask;

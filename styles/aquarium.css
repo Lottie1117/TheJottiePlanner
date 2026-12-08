@@ -1001,3 +1001,48 @@ html.dark .aq-qt-badge.done { color: #8fdcaa; background: #1f3a2a; }
 .aq-sp-plant-art { max-height: 150px; }
 .aq-stock-plant-art { width: 30px; height: 30px; object-fit: contain; flex: none; margin-right: 8px; }
 .aq-stock-plant-none { display: inline-flex; align-items: center; justify-content: center; font-size: 18px; opacity: .55; }
+
+/* ── Background poster ─────────────────────────────── */
+.aq-scene-poster { position: absolute; inset: 0; pointer-events: none; }
+.aq-scene-poster svg, .aq-swatch-poster svg { display: block; width: 100%; height: 100%; }
+.aq-swatch-poster { overflow: hidden; background: linear-gradient(180deg, var(--w1, #CFEFF6), var(--w2, #9ED8E8) 45%, var(--w3, #6DBCD6)); }
+html.dark .aq-swatch-poster { background: linear-gradient(180deg, var(--w1d, #2B5C70), var(--w2d, #1F4A5E) 50%, var(--w3d, #163847)); }
+.aq-swatches-5 { grid-template-columns: repeat(5, 1fr); }
+.aq-swatches-5 .aq-swatch { padding-left: 2px; padding-right: 2px; }
+
+/* ── Dirt that shows: algae on the glass, specks on the sand ── */
+.aq-scene-algae { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: calc(var(--a, 0) * 0.9);
+  transition: opacity 1.4s ease 0.7s; mix-blend-mode: multiply; }
+.aq-scene-specks { position: absolute; left: 0; right: 0; bottom: 0; height: 14%; z-index: 2; pointer-events: none; opacity: var(--s, 0); transition: opacity 1.2s ease .5s; }
+.aq-scene-specks i { position: absolute; width: var(--sz); height: calc(var(--sz) * .7); border-radius: 50%; background: #5C4630; opacity: .7; }
+.aq-scene-arrange .aq-scene-algae { opacity: 0; }
+
+/* ── Marimo roll ───────────────────────────────────── */
+.aq-plant img.aq-roll { animation: aq-roll 2.4s ease-in-out both !important; transform-origin: 50% 50%; }
+@keyframes aq-roll { 0% { transform: none; } 45% { transform: translateX(55%) rotate(360deg); } 55% { transform: translateX(55%) rotate(360deg); } 100% { transform: none; } }
+
+/* ── Fish TV ───────────────────────────────────────── */
+.aq-scene-tvbtn { right: 88px; }
+.aq-tv { position: fixed; inset: 0; z-index: 10000; background: #000; display: flex; align-items: center; justify-content: center; cursor: none; }
+.aq-tv.aq-tv-show { cursor: auto; }
+.aq-tv .aq-scene { height: auto; max-height: 100dvh; margin: 0; border: none; border-radius: 0; box-shadow: none; }
+.aq-tv-turn { position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: rgba(255,255,255,.55);
+  font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; }
+@media (orientation: portrait) { .aq-tv.aq-tv-show .aq-tv-turn { opacity: 1; } }
+.aq-tv-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: max(14px, env(safe-area-inset-top)) 18px 14px; background: linear-gradient(180deg, rgba(0,0,0,.55), transparent);
+  color: #fff; font-weight: 800; font-size: 15px; opacity: 0; transform: translateY(-8px); transition: opacity .3s, transform .3s; pointer-events: none; }
+.aq-tv.aq-tv-show .aq-tv-bar { opacity: 1; transform: none; pointer-events: auto; }
+.aq-tv-bar button { border: none; border-radius: 99px; padding: 8px 14px; background: rgba(255,255,255,.92); color: #222; font: inherit; font-size: 14px; cursor: pointer; }
+body.aq-tv-open { overflow: hidden; }
+
+/* ── Tank Wrapped ──────────────────────────────────── */
+.aq-wrapped { position: fixed; inset: 0; z-index: 10000; background: rgba(10, 8, 20, .72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.aq-wrapped-box { width: min(440px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.aq-wrapped-box img { width: 100%; height: auto; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.aq-wrapped-actions { display: flex; gap: 10px; }
+.aq-wrapped-actions button { flex: 1; margin: 0; }
+.aq-wrapped-banner { position: relative; background: linear-gradient(100deg, #E3F4FA, #ECE6FA); }
+html.dark .aq-wrapped-banner { background: linear-gradient(100deg, #1E3446, #2E2545); }
+.aq-wrapped-x { border: none; background: transparent; color: var(--muted); font-size: 14px; padding: 4px 2px 4px 6px; cursor: pointer; }
+.aq-hist-wrapped { font-size: 16px; }
