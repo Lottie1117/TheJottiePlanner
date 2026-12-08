@@ -24,11 +24,11 @@ const AQ_PRODUCT_TYPES = [
 // round: 1 = whole numbers, 0.25 = quarters, 0.1 = one decimal place
 const AQ_DOSE_UNITS = [
   { id: 'drops',   one: 'drop',   many: 'drops',   round: 1 },
-  { id: 'ml',      one: 'ml',     many: 'ml',      round: 0.1 },
+  { id: 'ml',      one: 'ml',     many: 'ml',      round: 0.01 },
   { id: 'pumps',   one: 'pump',   many: 'pumps',   round: 1 },
   { id: 'capfuls', one: 'capful', many: 'capfuls', round: 0.25 },
   { id: 'tsp',     one: 'tsp',    many: 'tsp',     round: 0.25 },
-  { id: 'g',       one: 'g',      many: 'g',       round: 0.1 },
+  { id: 'g',       one: 'g',      many: 'g',       round: 0.01 },
 ];
 
 AQ_STATE.products = [];
@@ -70,13 +70,13 @@ function aqFmtDose(v, unitId) {
   const u = _aqUnit(unitId);
   if (!(v > 0)) return `0 ${u.many}`;
   const r = Math.round(v / u.round) * u.round;
-  if (r <= 0) return `less than ${u.round === 1 ? '1' : u.round === 0.25 ? '¼' : '0.1'} ${u.one}`;
+  if (r <= 0) return `less than ${u.round === 1 ? '1' : u.round === 0.25 ? '¼' : '0.01'} ${u.one}`;
   if (u.round === 0.25) {
     const whole = Math.floor(r), frac = Math.round((r - whole) * 4) / 4;
     const txt = `${whole || ''}${_AQ_QUARTERS[frac] || ''}`;
     return `${txt} ${r > 1 ? u.many : u.one}`;
   }
-  const n = u.round === 1 ? r : Math.round(r * 10) / 10;
+  const n = u.round === 1 ? r : Math.round(r * 100) / 100;   // ml and g: up to 2 decimal places
   return `${n} ${n === 1 ? u.one : u.many}`;
 }
 
@@ -177,13 +177,29 @@ async function aqDeleteProductFromSheet() {
 }
 
 // The calculator: product + how much water → the amount to add
-const _aqDose = { productId: null, choice: 25, litres: 0, wcLitres: 0 };
+// How much water: in litres/gallons (default) or as a % of the tank — remembered on this device.
+// choice: 'wc' (this water change) | 'whole' | 'other' | 'v<amount in the user's unit>' | 'p<percent>'
+const _aqDose = { productId: null, choice: null, litres: 0, wcLitres: 0 };
+const AQ_DOSE_PCTS = [10, 25, 50];
+const _aqDoseMode = () => AQ_HOST.local.get('doseMode') === 'pct' ? 'pct' : 'vol';
+function _aqDoseVols(vol) {
+  const opts = aqUS() ? [1, 2, 3, 5, 10, 20] : [5, 10, 15, 20, 30, 50];
+  return opts.filter(v => !vol || aqVolToL(v) < vol);
+}
+/** The usual choice for a fresh calculator: about a quarter of the tank. */
+function _aqDoseDefault(vol) {
+  if (_aqDoseMode() === 'pct') return 'p25';
+  const vs = _aqDoseVols(vol); if (!vs.length) return 'whole';
+  const want = aqVolNum(vol * 0.25);
+  return 'v' + vs.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a);
+}
 
 /** Opens the calculator. `wcLitres` = straight after a water change of that many litres. */
 function aqOpenDoseSheet(productId, wcLitres) {
   const p = aqProductById(productId);
   if (!p) return;
-  Object.assign(_aqDose, { productId, wcLitres: wcLitres || 0, choice: wcLitres ? 'wc' : 25 });
+  const tank = aqTankById(_aqOpenTankId);
+  Object.assign(_aqDose, { productId, wcLitres: wcLitres || 0, choice: wcLitres ? 'wc' : _aqDoseDefault(tank ? aqVolumeLitres(tank) : 0) });
   _aqOpenSheet('aquarium-dose', `${aqProductType(p).icon} ${p.name}`);
   aqRenderDose();
 }
@@ -193,7 +209,17 @@ function _aqDoseLitres(tank) {
   if (_aqDose.choice === 'wc') return _aqDose.wcLitres;
   if (_aqDose.choice === 'whole') return vol;
   if (_aqDose.choice === 'other') return aqVolToL((document.getElementById('aq-dose-other') || {}).value) || 0;
-  return vol * _aqDose.choice / 100;
+  const c = String(_aqDose.choice);
+  if (c[0] === 'p') return vol * Number(c.slice(1)) / 100;
+  if (c[0] === 'v') return aqVolToL(Number(c.slice(1)));
+  return 0;
+}
+
+function aqDoseMode(mode) {
+  AQ_HOST.local.set('doseMode', mode);
+  const tank = aqTankById(_aqOpenTankId);
+  if (_aqDose.choice !== 'wc' && _aqDose.choice !== 'whole' && _aqDose.choice !== 'other') _aqDose.choice = _aqDoseDefault(tank ? aqVolumeLitres(tank) : 0);
+  aqRenderDose();
 }
 
 function aqDoseChoose(choice) {
@@ -208,18 +234,27 @@ function aqRenderDose() {
   if (!el || !p || !tank) return;
   const vol = aqVolumeLitres(tank);
   const otherVal = (document.getElementById('aq-dose-other') || {}).value || '';
+  const pct = _aqDoseMode() === 'pct';
+  const pc = l => vol ? `${Math.round(l / vol * 100)}%` : '';
+  // [choice, big label, small label]
   const choices = [
-    ...(_aqDose.wcLitres ? [['wc', 'This water change', _aqDose.wcLitres]] : []),
-    [10, '10%', vol * 0.1], [25, '25%', vol * 0.25], [50, '50%', vol * 0.5], ['whole', 'Whole tank', vol], ['other', 'Other', null],
+    ...(_aqDose.wcLitres ? [['wc', 'This water change', `${aqVolTxt(_aqDose.wcLitres)}${vol ? ' · ' + pc(_aqDose.wcLitres) : ''}`]] : []),
+    ...(pct ? AQ_DOSE_PCTS.map(n => ['p' + n, n + '%', aqVolTxt(vol * n / 100)])
+            : _aqDoseVols(vol).map(v => ['v' + v, `${v} ${aqVolUnit()}`, pc(aqVolToL(v))])),
+    ['whole', 'Whole tank', aqVolTxt(vol)], ['other', 'Other', aqVolWord()],
   ];
   const litres = _aqDoseLitres(tank);
   el.innerHTML = `
     <div class="aq-dose-label">Label: ${aqEsc(aqFmtLabel(p))}</div>
     <div class="aq-form-label">How much water are you treating?</div>
+    <div class="aq-feed-sched aq-wc-mode" role="radiogroup">
+      <button role="radio" aria-checked="${!pct}" class="${!pct ? 'active' : ''}" onclick="aqDoseMode('vol')">${aqUS() ? 'Gallons' : 'Litres'}</button>
+      <button role="radio" aria-checked="${pct}" class="${pct ? 'active' : ''}" onclick="aqDoseMode('pct')">Percentage</button>
+    </div>
     <div class="aq-dose-choices">
-      ${choices.map(([c, l, L]) => `
-        <button class="aq-dose-choice${_aqDose.choice === c ? ' active' : ''}" onclick="aqDoseChoose(${typeof c === 'number' ? c : `'${c}'`})">
-          <b>${l}</b>${L != null ? `<span>${aqVolTxt(L)}</span>` : `<span>${aqVolWord()}</span>`}</button>`).join('')}
+      ${choices.map(([c, l, sub]) => `
+        <button class="aq-dose-choice${_aqDose.choice === c ? ' active' : ''}" onclick="aqDoseChoose('${c}')">
+          <b>${l}</b>${sub ? `<span>${sub}</span>` : ''}</button>`).join('')}
     </div>
     ${_aqDose.choice === 'other' ? `<input type="number" inputmode="decimal" min="0" step="0.5" id="aq-dose-other" placeholder="${aqUS() ? 'Gallons' : 'Litres'}" value="${aqEsc(otherVal)}" oninput="aqRenderDoseResult()">` : ''}
     <div class="aq-dose-result" id="aq-dose-result"></div>
@@ -283,5 +318,5 @@ Object.assign(window, {
   AQ_PRODUCT_TYPES, AQ_DOSE_UNITS, aqListenProducts, aqProductById, aqConditioner, aqDoseFor, aqFmtDose, aqFmtLabel,
   aqSaveProduct, aqDeleteProduct, aqLogDose,
   aqOpenProductSheet, aqProductTypeChanged, aqSubmitProduct, aqDeleteProductFromSheet,
-  aqOpenDoseSheet, aqDoseChoose, aqRenderDose, aqRenderDoseResult, aqSubmitDose, aqDosingCardHtml,
+  aqOpenDoseSheet, aqDoseChoose, aqDoseMode, aqRenderDose, aqRenderDoseResult, aqSubmitDose, aqDosingCardHtml,
 });

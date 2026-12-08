@@ -72,6 +72,18 @@ test('dose scales with the water treated', () => {
   assert.equal(aq.aqDoseFor({ amount: 0, perLitres: 10 }, 50), 0);
 });
 
+test('doses show up to 2 decimal places for ml and g, whole drops, quarter capfuls', () => {
+  const { aq } = load();
+  const optimus = { amount: 2.5, unit: 'ml', perLitres: 100 };
+  assert.equal(aq.aqFmtDose(aq.aqDoseFor(optimus, 10), 'ml'), '0.25 ml');    // not rounded up to 0.3
+  assert.equal(aq.aqFmtDose(aq.aqDoseFor(optimus, 7), 'ml'), '0.18 ml');
+  assert.equal(aq.aqFmtDose(1, 'ml'), '1 ml');
+  assert.equal(aq.aqFmtDose(0.004, 'ml'), 'less than 0.01 ml');
+  assert.equal(aq.aqFmtDose(0.126, 'g'), '0.13 g');
+  assert.equal(aq.aqFmtDose(2.4, 'drops'), '2 drops');
+  assert.equal(aq.aqFmtDose(1.3, 'capfuls'), '1¼ capfuls');
+});
+
 // ── Water change advice ───────────────────────────────────────────
 const tested = (params, extra) => tank60({ ideal: { nitrate: [0, 20] }, lastParams: { at: ts(Date.now() - DAY), ...params }, ...extra });
 
