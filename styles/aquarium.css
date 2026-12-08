@@ -872,3 +872,14 @@ html.dark .aq-setup-choice.active, html.dark .aq-setup-chosen span { background:
 #aq-photo-view { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
 #aq-photo-view.open { display: flex; }
 #aq-photo-view img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+
+/* ── Milestones, tank age, fish notes ───────────────────────────── */
+.aq-milestone { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 12px; border-radius: 14px;
+  background: linear-gradient(135deg, #fff4d6, #ffe3ef); color: #5a3d2b; }
+.aq-milestone-icon { font-size: 22px; }
+.aq-milestone-text { flex: 1; font-size: 14px; line-height: 1.35; }
+.aq-milestone .aq-flag-hide { flex: none; }
+html.dark .aq-milestone { background: linear-gradient(135deg, #3d3320, #3d2433); color: #f3e2d0; }
+.aq-dcard-since { font-size: 11px; font-weight: 500; opacity: .6; margin-top: 1px; }
+.aq-since-input { width: auto; max-width: 160px; }
+.aq-fs-notes { width: 100%; min-height: 70px; resize: vertical; box-sizing: border-box; }

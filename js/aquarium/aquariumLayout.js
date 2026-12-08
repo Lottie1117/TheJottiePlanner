@@ -71,6 +71,7 @@ function _aqTankTabHtml(tank) {
       <span class="aq-health aq-health-${h.state}">${AQ_HEALTH_SVG}</span>
       <span><b>Water</b> · ${aqEsc(h.label)}</span><span class="aq-health-go">›</span>
     </button>
+    ${aqMilestoneBannerHtml(tank)}
     ${_aqNudgeHtml(tank)}
     <div class="aq-acts-head">
       <div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today'}</div>
@@ -372,6 +373,7 @@ function _aqHistoryEntries(tank) {
     out.push({ t: ms(p.to), kind: 'residents', icon: p.reason === 'died' ? '🌈' : p.reason === 'rehomed' ? '🏡' : '🔀', title: `${who} ${what}`, sub: p.name ? aqEsc(p.species) : '', action: edit(`aqOpenFameEdit(${i})`) });
   });
   out.push(..._aqGlimmerEntries());
+  out.push(..._aqMilestoneEntries(tank));
   if (tank.cycle && tank.cycle.startedAt) out.push({ t: ms(tank.cycle.startedAt), kind: 'test', icon: '🔄', title: 'Started cycling', sub: '' });
   if (tank.cycle && tank.cycle.doneAt) out.push({ t: ms(tank.cycle.doneAt), kind: 'test', icon: '🎉', title: 'Cycle complete', sub: '' });
   return out.filter(e => e.t).sort((a, b) => b.t - a.t);
@@ -458,6 +460,7 @@ function _aqSetupHtml(tank) {
       </div>
       <div class="aq-dims">${aqLenNum(tank.lengthCm)} × ${aqLenNum(tank.widthCm)} × ${aqLenNum(tank.heightCm)} ${aqLenUnit()} <span>(L × W × H)</span></div>
       ${vol ? `<div class="aq-hint">≈ ${aqVolNum(vol)} ${aqVolWord()}</div>` : ''}
+      ${aqTankSinceHtml(tank)}
       <label class="aq-setting">
         <span><b>Show on Today</b><span class="aq-setting-hint">This tank's card on your Today page</span></span>
         <input type="checkbox" ${tank.onDashboard !== false ? 'checked' : ''} onchange="aqToggleOnDashboard('${tank.id}')">
