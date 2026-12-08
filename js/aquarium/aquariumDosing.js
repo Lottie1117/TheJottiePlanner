@@ -265,10 +265,16 @@ function aqDoseChoose(choice) {
   if (choice === 'other') setTimeout(() => { const i = document.getElementById('aq-dose-other'); if (i) i.focus(); }, 50);
 }
 
+/** The product to dose with: a running course's amount for this dose, otherwise the label. */
+function _aqDoseProduct(tank, p) {
+  return typeof aqCourseDoseProduct === 'function' && tank && p ? aqCourseDoseProduct(tank, p, _aqLogs.doses) : { product: p, course: null };
+}
+
 function aqRenderDose() {
   const el = document.getElementById('aq-dose-body');
-  const p = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
-  if (!el || !p || !tank) return;
+  const base = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
+  if (!el || !base || !tank) return;
+  const { product: p, course } = _aqDoseProduct(tank, base);
   const vol = aqVolumeLitres(tank);
   const otherVal = (document.getElementById('aq-dose-other') || {}).value || '';
   const pct = _aqDoseMode() === 'pct';
@@ -282,7 +288,8 @@ function aqRenderDose() {
   ];
   const litres = _aqDoseLitres(tank);
   el.innerHTML = `
-    <div class="aq-dose-label">Label: ${aqEsc(aqFmtLabel(p))}</div>
+    ${course ? `<div class="aq-dose-label aq-dose-course">💊 Course dose ${course.n} of ${course.total}: ${aqEsc(aqFmtLabel(p))}</div><div class="aq-dose-label">Label: ${aqEsc(aqFmtLabel(base))}</div>`
+      : `<div class="aq-dose-label">Label: ${aqEsc(aqFmtLabel(p))}</div>`}
     <div class="aq-form-label">How much water are you treating?</div>
     <div class="aq-feed-sched aq-wc-mode" role="radiogroup">
       <button role="radio" aria-checked="${!pct}" class="${!pct ? 'active' : ''}" onclick="aqDoseMode('vol')">${aqUS() ? 'Gallons' : 'Litres'}</button>
@@ -315,9 +322,10 @@ function _aqDoseCourseHtml(tank, p) {
 }
 
 function aqRenderDoseResult() {
-  const p = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
+  const base = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
   const out = document.getElementById('aq-dose-result');
-  if (!p || !tank || !out) return;
+  if (!base || !tank || !out) return;
+  const p = _aqDoseProduct(tank, base).product;
   const litres = _aqDoseLitres(tank);
   out.innerHTML = litres > 0
     ? `<div class="aq-dose-amount">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))}</div><div class="aq-dose-for">for ${aqVolTxt(litres)} of water</div><div class="aq-sp-note">Worked out from the dose you entered — always check the product label, especially for medication.</div>`
@@ -326,9 +334,10 @@ function aqRenderDoseResult() {
 }
 
 function aqSubmitDose() {
-  const p = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
+  const base = aqProductById(_aqDose.productId), tank = aqTankById(_aqOpenTankId);
   const litres = tank ? _aqDoseLitres(tank) : 0;
-  if (!p || !(litres > 0)) return;
+  if (!base || !(litres > 0)) return;
+  const p = _aqDoseProduct(tank, base).product;
   AQ_HOST.closeSheet();
   const at = AQ_HOST.now();
   aqLogDose(tank.id, p, litres)

@@ -446,6 +446,28 @@ test('treatment course: progress counts doses since it started', () => {
   assert.deepEqual([p.given, p.done, p.nextAt], [3, true, null]);
 });
 
+test('treatment course: each dose can have its own amount', () => {
+  const { aq } = load();
+  const now = Date.now();
+  const product = { id: 'm1', name: 'Med', amount: 5, unit: 'ml', perLitres: 50 };
+  const dose = (id, daysAgo) => ({ id, productId: 'm1', at: ts(now - daysAgo * DAY) });
+  const course = { startedAt: ts(now - 5 * DAY), doses: 3, every: 2, amounts: [10, 5, 5] };
+  const tank = tank60({ courses: { m1: course } });
+  assert.equal(aq.aqCourseAmount(course, product, 0), 10);
+  assert.equal(aq.aqCourseAmount(course, product, 7), 5);           // missing → label amount
+  let r = aq.aqCourseDoseProduct(tank, product, []);
+  assert.equal(r.product.amount, 10);
+  assert.equal(r.course.n, 1);
+  assert.equal(aq.aqDoseFor(r.product, 25), 5);                     // 10 ml per 50 L, for 25 L
+  r = aq.aqCourseDoseProduct(tank, product, [dose('a', 3)]);
+  assert.equal(r.product.amount, 5);
+  assert.equal(r.course.n, 2);
+  // finished, or the same amount every time: the label as it is
+  assert.equal(aq.aqCourseDoseProduct(tank, product, [dose('c', 0), dose('b', 1), dose('a', 3)]).course, null);
+  const same = tank60({ courses: { m1: { ...course, amounts: null } } });
+  assert.equal(aq.aqCourseDoseProduct(same, product, []).product, product);
+});
+
 test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
   const { aq } = load();
   aq.aqTankIcon = t => t.icon || '🐠';   // from the page script, not loaded here

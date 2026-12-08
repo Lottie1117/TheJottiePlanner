@@ -9,7 +9,11 @@
  *   • a card on the Tank tab with progress, the next dose and your checklists.
  * Progress is counted from the doses logged since the course started.
  *
- *   tank.courses[productId] = { startedAt, doses, every, before: [{ text, done }], after: [{ text, done }], note }
+ * Each dose can have its own amount (e.g. a double first dose), typed in per the
+ * product's label volume; the dose sheet then works it out for the water you're treating.
+ *
+ *   tank.courses[productId] = { startedAt, doses, every, amounts: [n, …] | null,
+ *                               before: [{ text, done }], after: [{ text, done }], note }
  */
 
 function aqCourseTaskId(productId) { return 'course_' + productId; }
@@ -31,6 +35,21 @@ function aqCourseProgress(course, doses) {
   return { given: Math.min(given.length, total), total, done, nextAt };
 }
 
+/** Amount (per the product's label volume) for dose number i (0-based). */
+function aqCourseAmount(course, product, i) {
+  const a = Number(((course && course.amounts) || [])[i]);
+  return a > 0 ? a : Number(product && product.amount) || 0;
+}
+
+/** The product as it should be dosed right now: the course's amount for the next dose, if one is running. */
+function aqCourseDoseProduct(tank, product, doses) {
+  const c = aqCourseFor(tank, product && product.id);
+  if (!c || !(c.amounts || []).length) return { product, course: null };
+  const pr = aqCourseProgress(c, doses);
+  if (pr.done) return { product, course: null };
+  return { product: { ...product, amount: aqCourseAmount(c, product, pr.given) }, course: { n: pr.given + 1, total: pr.total } };
+}
+
 function _aqCourseWhen(ms) {
   const d = new Date(ms), today = new Date(); today.setHours(0, 0, 0, 0);
   const day = new Date(d); day.setHours(0, 0, 0, 0);
@@ -40,6 +59,7 @@ function _aqCourseWhen(ms) {
 
 // ── Start / edit ─────────────────────────────────────────────────
 let _aqCourseEdit = null;   // productId
+const _aqCourseAmt = { vary: false, list: [] };
 
 function aqOpenCourseSheet(productId) {
   const p = aqProductById(productId); if (!p) return;
@@ -47,12 +67,16 @@ function aqOpenCourseSheet(productId) {
   _aqOpenSheet('aquarium-course', `💊 ${p.name} course`);
   const tank = aqTankById(_aqOpenTankId), c = aqCourseFor(tank, productId) || {};
   const lines = list => (list || []).map(x => x.text).join('\n');
+  _aqCourseAmt.vary = !!(c.amounts || []).length;
+  _aqCourseAmt.list = (c.amounts || []).slice();
   document.getElementById('aq-course-sheet').innerHTML = `
     <div class="aq-hint">Copy these from the label or your vet's instructions. The app just keeps track and reminds you.</div>
     <div class="aq-row aq-course-nums">
-      <label><span class="aq-form-label">Number of doses</span><input type="number" id="aq-course-doses" min="1" max="60" inputmode="numeric" value="${aqEsc(c.doses || '')}" placeholder="e.g. 3"></label>
+      <label><span class="aq-form-label">Number of doses</span><input type="number" id="aq-course-doses" min="1" max="60" inputmode="numeric" value="${aqEsc(c.doses || '')}" placeholder="e.g. 3" oninput="aqRenderCourseAmounts()"></label>
       <label><span class="aq-form-label">Every … days</span><input type="number" id="aq-course-every" min="1" max="30" inputmode="numeric" value="${aqEsc(c.every || '')}" placeholder="e.g. 2"></label>
     </div>
+    <div class="aq-form-label">How much each dose</div>
+    <div id="aq-course-amounts"></div>
     <div class="aq-form-label">Before you start <span class="aq-course-opt">optional · one per line</span></div>
     <textarea id="aq-course-before" rows="3" placeholder="As the label says, e.g. take the carbon out of the filter">${aqEsc(lines(c.before))}</textarea>
     <div class="aq-form-label">When it's finished <span class="aq-course-opt">optional · one per line</span></div>
@@ -61,7 +85,34 @@ function aqOpenCourseSheet(productId) {
     <input type="text" id="aq-course-note" value="${aqEsc(c.note || '')}" placeholder="What it's for, who advised it…">
     <button class="aq-btn-primary aq-wide-btn" onclick="aqSaveCourse()">${c.startedAt ? 'Save changes' : '💊 Start the course'}</button>
     ${c.startedAt ? '<button class="aq-btn-ghost aq-btn-danger aq-wide-btn" onclick="aqStopCourse()">Stop this course</button>' : ''}`;
+  aqRenderCourseAmounts();
 }
+
+function _aqCourseAmtRead() {
+  document.querySelectorAll('#aq-course-amounts input[data-i]').forEach(i => { _aqCourseAmt.list[Number(i.dataset.i)] = i.value; });
+}
+
+/** "Same each time" or one amount per dose, per the product's label volume. */
+function aqRenderCourseAmounts() {
+  const el = document.getElementById('aq-course-amounts'), p = aqProductById(_aqCourseEdit);
+  if (!el || !p) return;
+  _aqCourseAmtRead();
+  const n = Math.min(60, Math.max(1, Math.round(Number((document.getElementById('aq-course-doses') || {}).value)) || 1));
+  const u = _aqUnit(p.unit), per = `${u.many} per ${_aqNumTxt(aqVolNum(p.perLitres))} ${aqVolUnit()}`;
+  const vary = _aqCourseAmt.vary;
+  el.innerHTML = `
+    <div class="aq-feed-sched aq-wc-mode" role="radiogroup">
+      <button role="radio" aria-checked="${!vary}" class="${!vary ? 'active' : ''}" onclick="aqCourseVary(false)">Same each time</button>
+      <button role="radio" aria-checked="${vary}" class="${vary ? 'active' : ''}" onclick="aqCourseVary(true)">Different amounts</button>
+    </div>
+    ${vary ? `<div class="aq-course-amts">${Array.from({ length: n }, (_, i) => {
+      const v = _aqCourseAmt.list[i] != null && _aqCourseAmt.list[i] !== '' ? _aqCourseAmt.list[i] : p.amount;
+      return `<label class="aq-course-amt"><span>Dose ${i + 1}</span><input type="number" inputmode="decimal" min="0" step="any" data-i="${i}" value="${aqEsc(v)}"><span class="aq-course-opt">${aqEsc(per)}</span></label>`;
+    }).join('')}</div>`
+      : `<div class="aq-feed-line">${aqEsc(aqFmtLabel(p))}, as on the product</div>`}`;
+}
+
+function aqCourseVary(on) { _aqCourseAmtRead(); _aqCourseAmt.vary = on; aqRenderCourseAmounts(); }
 
 async function aqSaveCourse() {
   const tank = aqTankById(_aqOpenTankId), p = aqProductById(_aqCourseEdit); if (!tank || !p) return;
@@ -69,11 +120,17 @@ async function aqSaveCourse() {
   const every = Math.round(Number(document.getElementById('aq-course-every').value));
   if (!(doses >= 1)) { AQ_HOST.toast('How many doses? Check the label'); return; }
   if (doses > 1 && !(every >= 1)) { AQ_HOST.toast('How many days apart? Check the label'); return; }
+  let amounts = null;
+  if (_aqCourseAmt.vary) {
+    _aqCourseAmtRead();
+    amounts = Array.from({ length: doses }, (_, i) => { const v = _aqCourseAmt.list[i]; return v != null && v !== '' ? Number(v) : Number(p.amount); });
+    if (amounts.some(a => !(a > 0))) { AQ_HOST.toast('Each dose needs an amount'); return; }
+  }
   const old = aqCourseFor(tank, p.id);
   const list = (id, prev) => document.getElementById(id).value.split('\n').map(t => t.trim()).filter(Boolean)
     .map(text => ({ text, done: !!((prev || []).find(x => x.text === text) || {}).done }));
   const course = {
-    startedAt: old ? old.startedAt : AQ_HOST.now(), doses, every: every || 1,
+    startedAt: old ? old.startedAt : AQ_HOST.now(), doses, every: every || 1, amounts,
     before: list('aq-course-before', old && old.before), after: list('aq-course-after', old && old.after),
     note: document.getElementById('aq-course-note').value.trim(),
   };
@@ -140,6 +197,7 @@ function aqCourseCardsHtml(tank) {
         </div>
         <div class="aq-course-dots" aria-label="${pr.given} of ${pr.total} doses">${Array.from({ length: pr.total }, (_, i) => `<i class="${i < pr.given ? 'on' : ''}"></i>`).join('')}</div>
         <div class="aq-feed-line">${pr.done ? `<b>All ${pr.total} doses given</b>` : `<b>Dose ${pr.given + 1} of ${pr.total}</b> · ${pr.nextAt <= Date.now() ? 'due today' : `next ${_aqCourseWhen(pr.nextAt)}`}`}${c.note ? ` · ${aqEsc(c.note)}` : ''}</div>
+        ${p && (c.amounts || []).length ? `<div class="aq-course-amt-list">${Array.from({ length: pr.total }, (_, i) => `<span class="${i < pr.given ? 'given' : i === pr.given ? 'next' : ''}">${i + 1}: ${aqEsc(_aqNumTxt(aqCourseAmount(c, p, i)))} ${aqEsc(_aqUnit(p.unit).many)}</span>`).join('')}<span class="aq-course-opt">per ${aqEsc(_aqNumTxt(aqVolNum(p.perLitres)))} ${aqEsc(aqVolUnit())}</span></div>` : ''}
         ${before.length && !pr.given ? `<div class="aq-form-label">Before you start</div>${check('before', before)}` : ''}
         ${pr.done && after.length ? `<div class="aq-form-label">Now it's finished</div>${check('after', after)}` : ''}
         ${pr.done ? `<button class="aq-btn-primary aq-wide-btn" onclick="aqFinishCourse('${c.productId}')">✅ Finish course</button>`

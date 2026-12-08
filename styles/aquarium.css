@@ -1215,3 +1215,12 @@ html.dark .aq-wrapped-banner { background: linear-gradient(100deg, #1E3446, #2E2
 .aq-course-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 15px; cursor: pointer; }
 .aq-course-item input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; }
 .aq-course-item.done span { text-decoration: line-through; color: var(--muted); }
+.aq-course-amts { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+#aq-course-sheet .aq-course-amt { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+#aq-course-sheet .aq-course-amt > span:first-child { width: 58px; flex: none; font-weight: 600; }
+#aq-course-sheet .aq-course-amt input { width: 84px; flex: none; margin: 0; }
+.aq-course-amt-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; }
+.aq-course-amt-list > span:not(.aq-course-opt) { padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); }
+.aq-course-amt-list > span.given { color: var(--muted); text-decoration: line-through; }
+.aq-course-amt-list > span.next { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.aq-dose-course { font-weight: 600; color: var(--text); }
