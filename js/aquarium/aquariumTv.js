@@ -19,9 +19,9 @@ function aqFishTv(on) {
   if (AQ_HOST.local.get('tvUpright') !== '1') el.classList.add('aq-tv-side');
   el.innerHTML = `<div class="aq-tv-stage">${aqSceneHtml(tank, { tv: true })}
     <div class="aq-tv-bar"><span>${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</span>
-      <span class="aq-tv-btns"><button class="aq-tv-rot" onclick="aqTvRotate()" aria-label="Turn the tank">↻</button><button onclick="aqFishTv(false)">✕ Exit</button></span></div>
+      <span class="aq-tv-btns"><button class="aq-tv-play" onclick="aqGameMenu(true)" aria-label="Play a game">🎮 Play</button><button class="aq-tv-rot" onclick="aqTvRotate()" aria-label="Turn the tank">↻</button><button onclick="aqFishTv(false)">✕ Exit</button></span></div>
     <div class="aq-tv-turn">Tap ↻ to turn the tank sideways</div></div>`;
-  el.addEventListener('click', e => { if (!e.target.closest('.aq-tv-bar button')) _aqTvShowBar(); });
+  el.addEventListener('click', e => { if (!e.target.closest('.aq-tv-bar button') && !el.classList.contains('aq-tv-playing') && !el.querySelector('.aq-game-menu')) _aqTvShowBar(); });
   document.body.appendChild(el);
   document.body.classList.add('aq-tv-open');
   _aqTv = { el, lock: null, hideTimer: null, tankId: tank.id };
@@ -57,11 +57,16 @@ function aqTvRotate() {
   _aqTvShowBar();
 }
 
-function _aqTvKey(e) { if (e.key === 'Escape') _aqTvClose(); }
+function _aqTvKey(e) {
+  if (e.key !== 'Escape') return;
+  if (_aqTv && (_aqTv.el.classList.contains('aq-tv-playing') || _aqTv.el.querySelector('.aq-game-menu'))) { aqGameQuit(); aqGameMenu(false); return; }
+  _aqTvClose();
+}
 function _aqTvFsChange() { if (_aqTv && !document.fullscreenElement && _aqTv.wasFull) _aqTvClose(); else if (_aqTv && document.fullscreenElement) _aqTv.wasFull = true; }
 
 function _aqTvClose() {
   const tv = _aqTv; if (!tv) return;
+  if (window.aqGameQuit) aqGameQuit();
   _aqTv = null;
   clearTimeout(tv.hideTimer);
   document.removeEventListener('keydown', _aqTvKey);
@@ -76,7 +81,7 @@ function _aqTvClose() {
 
 /** Live updates while watching (a fish added on another phone, the glass cleaned…). */
 aqOnUpdate(() => {
-  if (!_aqTv) return;
+  if (!_aqTv || _aqTv.el.classList.contains('aq-tv-playing')) return;   // not mid-game
   const tank = aqTankById(_aqTv.tankId); if (!tank) { _aqTvClose(); return; }
   const old = _aqTv.el.querySelector('.aq-scene'), tmp = document.createElement('div');
   tmp.innerHTML = aqSceneHtml(tank, { tv: true });
