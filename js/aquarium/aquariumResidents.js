@@ -32,6 +32,8 @@ function _aqSaveFish(patch) {
   return aqSetLivestock(tank.id, 'fish', list);
 }
 
+function aqFishSetNotes(v) { _aqSaveFish({ notes: v.trim() || null }); }
+
 // ── The sheet ────────────────────────────────────────────────────
 function aqOpenFishSheet(idx) {
   _aqFishIdx = idx;
@@ -75,10 +77,14 @@ function aqRenderFishSheet() {
       ${variants.length ? '' : art ? `<img src="${art}" alt="">` : '<span class="aq-fish-tile-none">🐟</span>'}
       <div>
         <div class="aq-fs-title">${aqEsc(f.nick || f.name)}</div>
-        <div class="aq-fs-sub">${f.nick ? aqEsc(f.name) + ' · ' : ''}${qty} in ${aqEsc(tank.name)}${f.since ? ` · since ${aqFmtDay(f.since)} ${f.since.toDate().getFullYear()}` : ''}</div>
+        <div class="aq-fs-sub">${f.nick ? aqEsc(f.name) + ' · ' : ''}${qty} in ${aqEsc(tank.name)}${f.since ? ` · ${aqAgeTxt(f.since.toDate())} with you` : ''}</div>
       </div>
     </div>
     ${nameBlock}
+    <div class="aq-form-label">With you since</div>
+    <input type="date" class="aq-since-input" value="${f.since && f.since.toDate ? _aqKey(f.since.toDate()) : ''}" max="${_aqKey(new Date())}" onchange="aqFishSetSince(this.value)" aria-label="With you since">
+    <div class="aq-form-label">Notes <span class="aq-opt">(optional)</span></div>
+    <textarea id="aq-fs-notes" class="aq-fs-notes" maxlength="1000" placeholder="Personality, quirks, where they came from…" onchange="aqFishSetNotes(this.value)">${aqEsc(f.notes || '')}</textarea>
     <div class="aq-fs-actions">
       ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)}, { fromTank: true })">📖 Guide card</button>` : ''}
       ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">🔀 Move to another tank</button>` : ''}
@@ -169,7 +175,7 @@ function _aqTakeFish(tank, idx, picked) {
 }
 
 function _aqPastEntries(f, picked, leavingNames, reason, toTank) {
-  const base = { species: f.name, from: f.since || null, to: AQ_HOST.now(), reason, toTank: toTank || null, ...(f.variant ? { variant: f.variant } : {}) };
+  const base = { species: f.name, from: f.since || null, to: AQ_HOST.now(), reason, toTank: toTank || null, ...(f.variant ? { variant: f.variant } : {}), ...(f.notes ? { notes: f.notes } : {}) };
   const out = leavingNames.map(n => ({ ...base, name: n, count: 1 }));
   const unnamed = picked.total - leavingNames.length;
   if (unnamed > 0) out.push({ ...base, name: (Number(f.qty) || 1) === picked.total && f.nick ? f.nick : null, count: unnamed });
@@ -233,7 +239,7 @@ async function aqFishMove() {
     const d = dest[j];
     dest[j] = { ...d, qty: (Number(d.qty) || 1) + picked.total, names: [...(d.names || []), ...movedNames, ...(soloNick ? [soloNick] : [])] };
   } else {
-    dest.push({ name: f.name, qty: picked.total, since: AQ_HOST.now(), ...(f.variant ? { variant: f.variant } : {}),
+    dest.push({ name: f.name, qty: picked.total, since: f.since || AQ_HOST.now(), ...(f.variant ? { variant: f.variant } : {}), ...(f.notes ? { notes: f.notes } : {}),
       ...(picked.total === 1 && leavingNames[0] ? { nick: leavingNames[0] } : movedNames.length ? { names: movedNames } : {}) });
   }
   const prevFrom = { fish: tank.fish || [], pastFish: tank.pastFish || [] }, prevTo = { fish: to.fish || [] };
@@ -316,6 +322,8 @@ function aqRenderFameEdit() {
     <input type="number" id="aq-fame-count" value="${Number(p.count) || 1}" min="1" max="999" inputmode="numeric" onchange="aqFameSet('count', Math.max(1, parseInt(this.value, 10) || 1))">
     <div class="aq-form-label">What happened</div>
     <div class="aq-fame-reasons">${reasons.map(([id, label]) => `<button class="aq-chart-pill${p.reason === id ? ' active' : ''}" onclick="aqFameSet('reason', '${id}')">${label}</button>`).join('')}</div>
+    <div class="aq-form-label">Notes <span class="aq-opt">(optional)</span></div>
+    <textarea id="aq-fame-notes" class="aq-fs-notes" maxlength="1000" placeholder="What you remember about them" onchange="aqFameSet('notes', this.value.trim() || null)">${aqEsc(p.notes || '')}</textarea>
     <div class="aq-fs-actions">
       <button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet()">Done</button>
       <button class="aq-btn-ghost aq-btn-danger" onclick="aqFameDelete()">🗑 Remove from hall of fame</button>
@@ -349,7 +357,7 @@ async function aqFameDelete() {
 }
 
 Object.assign(window, {
-  aqFishTitle, aqOpenFishSheet, aqFishVariant, aqFishSplit, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
+  aqFishTitle, aqOpenFishSheet, aqFishSetNotes, aqFishVariant, aqFishSplit, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
   aqFishGoodbyeStart, aqFishGoodbye, aqFishMoveStart, aqFishMove, aqToggleFame, aqFameCardHtml,
   aqOpenFameEdit, aqRenderFameEdit, aqFameSet, aqFameSetSpecies, aqFameVariant, aqFameDelete,
 });

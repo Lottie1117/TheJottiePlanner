@@ -26,7 +26,7 @@ function load() {
     has: () => true, esc: s => String(s), toast() {}, todayKey: () => new Date().toISOString().slice(0, 10),
     local: { get: k => store[k] ?? null, set: (k, v) => { store[k] = v; } },
   };
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle']) {
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -247,4 +247,53 @@ test('the server reminder key format still matches', () => {
   // If functions.js changes how it builds dueKey, holiday mode needs updating too
   const src = fs.readFileSync(new URL('../functions.js', import.meta.url), 'utf8');
   assert.ok(src.includes('`${task.lastDone.toMillis()}:${task.freqDays}` : `never:${task.freqDays}`'));
+});
+
+// ── Milestones and tank age ───────────────────────────────────────
+test('tank age reads naturally', () => {
+  const { aq } = load();
+  const to = new Date(2026, 11, 8, 12);
+  assert.equal(aq.aqAgeTxt(new Date(2026, 10, 26, 12), to), '12 days');
+  assert.equal(aq.aqAgeTxt(new Date(2026, 6, 8, 12), to), '5 months');
+  assert.equal(aq.aqAgeTxt(new Date(2025, 2, 9, 12), to), '1 year 8 months');
+  assert.equal(aq.aqAgeTxt(new Date(2024, 11, 8, 12), to), '2 years');
+});
+
+test('tank start: set date, then cycle start, then when it was added', () => {
+  const { aq } = load();
+  const added = ts(+new Date(2025, 0, 5)), cycled = ts(+new Date(2024, 11, 1));
+  assert.equal(aq._aqKey(aq.aqTankSince(tank60({ createdAt: added }))), '2025-01-05');
+  assert.equal(aq._aqKey(aq.aqTankSince(tank60({ createdAt: added, cycle: { startedAt: cycled } }))), '2024-12-01');
+  assert.equal(aq._aqKey(aq.aqTankSince(tank60({ createdAt: added, startedOn: '2023-06-15' }))), '2023-06-15');
+  assert.equal(aq.aqTankSince(tank60()), null);
+});
+
+test('milestones at 1, 3, 6 months then yearly, with today\'s shown until closed', () => {
+  const { aq, store } = load();
+  const now = new Date();
+  const ago = (months, years = 0) => { const d = new Date(now.getFullYear() - years, now.getMonth() - months, now.getDate(), 12); return d; };
+  const tank = tank60({ startedOn: aq._aqKey(ago(0, 1)),
+    fish: [{ name: 'Betta', qty: 1, nick: 'Bubbles', since: ts(+ago(3)) }, { name: 'Neon Tetra', qty: 6, since: ts(+ago(2)) }] });
+  const ms = aq.aqMilestones(tank).map(m => m.text);
+  assert.ok(ms.includes('Tank is 1 year old'));
+  assert.ok(ms.includes('Tank is 6 months old'));
+  assert.ok(ms.includes('Bubbles has been with you 3 months'));
+  assert.ok(ms.includes('Your 6 Neon Tetra have been with you 1 month'));
+  assert.ok(!ms.some(t => t.includes('2 years')));
+  const today = [...aq.aqTodaysMilestones(tank).map(m => m.text)].sort();
+  assert.deepEqual(today, ['Bubbles has been with you 3 months', 'Tank is 1 year old']);
+  // Closing one hides it on this device
+  const key = aq.aqTodaysMilestones(tank).find(m => m.text.startsWith('Bubbles')).key;
+  store['ms:t1:' + key] = 'seen';
+  assert.deepEqual([...aq.aqTodaysMilestones(tank).map(m => m.text)], ['Tank is 1 year old']);
+});
+
+test('a month on from the 31st lands on the last day of a short month', () => {
+  const { aq } = load();
+  const now = new Date();
+  // started on 31 Jan two years ago → its 1-month milestone is 28/29 Feb
+  const tank = tank60({ startedOn: `${now.getFullYear() - 2}-01-31` });
+  const m1 = aq.aqMilestones(tank).find(m => m.text === 'Tank is 1 month old');
+  assert.equal(m1.date.getMonth(), 1);
+  assert.ok(m1.date.getDate() >= 28);
 });

@@ -131,7 +131,7 @@ function _aqDashCard(tank, opts) {
   return `
     <div class="aq-dcard aq-dash-card" onclick="aqDashOpenTank('${tank.id}')">
       <div class="aq-dcard-hdr">
-        <div class="aq-dcard-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}${aqAway(tank) ? ' <span class="aq-dash-cycle">🏖 Away</span>' : ''}</div>
+        <div class="aq-dcard-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}${aqIsCycling(tank) ? ` <span class="aq-dash-cycle">🔄 Day ${aqCycleDay(tank)}</span>` : ''}${aqAway(tank) ? ' <span class="aq-dash-cycle">🏖 Away</span>' : ''}${inList && aqTankSince(tank) ? `<div class="aq-dcard-since">since ${aqTankSince(tank).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</div>` : ''}</div>
         ${inList ? `<button class="aq-pin${tank.onDashboard !== false ? ' on' : ''}" onclick="event.stopPropagation(); aqToggleOnDashboard('${tank.id}')"
             aria-pressed="${tank.onDashboard !== false}" title="${tank.onDashboard !== false ? 'Shown on Today — tap to hide' : 'Hidden from Today — tap to show'}">${tank.onDashboard !== false ? '📌 On Today' : 'Show on Today'}</button>` : ''}
       </div>
