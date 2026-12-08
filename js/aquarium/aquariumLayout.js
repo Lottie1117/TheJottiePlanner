@@ -429,6 +429,7 @@ function _aqHistoryTabHtml(tank) {
   const pills = AQ_HISTORY_FILTERS.map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
   return `
     <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
+    <div class="aq-hist-tools"><button class="aq-link-btn" onclick="aqExportHistory()">📄 Export as a spreadsheet</button></div>
     <input type="search" class="aq-hist-search" placeholder="🔍 Search history…" value="${aqEsc(_aqHistQuery)}" oninput="aqHistorySearch(this.value)" aria-label="Search history">
     <div class="aq-chart-pills aq-hist-pills">${pills}</div>
     <div class="aq-card aq-hist" id="aq-hist-list">${_aqHistListHtml(tank)}</div>`;
@@ -539,6 +540,15 @@ function _aqSetupHtml(tank) {
       <div class="aq-card-title">📝 Notes</div>
       <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
         onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
+    </div>
+
+    <div class="aq-card">
+      <div class="aq-card-title">📤 Share &amp; export</div>
+      <div class="aq-share-btns">
+        <button class="aq-btn-ghost" onclick="aqShareTank()">📸 Share a picture of ${aqEsc(tank.name || 'your tank')}</button>
+        <button class="aq-btn-ghost" onclick="aqExportHistory()">📄 Export history as a spreadsheet</button>
+      </div>
+      <div class="aq-hint">The spreadsheet has every water change, test, dose, feed, task and glimmer — opens in Excel, Numbers or Google Sheets.</div>
     </div>
 
     <div class="aq-card">
