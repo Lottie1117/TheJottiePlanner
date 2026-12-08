@@ -203,6 +203,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         <div class="aq-fish-tile-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🐟</span>'}</div>
         <div class="aq-fish-tile-name">${aqEsc(s.nick || s.name)}</div>
         ${s.nick || vLabel ? `<div class="aq-fish-tile-species">${aqEsc([vLabel, s.nick ? s.name : ''].filter(Boolean).join(' · '))}</div>` : ''}
+        ${aqQtBadgeHtml(tank, s)}
       </div>`;
     }
     // Plants only show a count when there's more than one; tap one that's in the guide for its card

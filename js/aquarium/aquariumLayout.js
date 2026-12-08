@@ -75,6 +75,7 @@ function _aqTankTabHtml(tank) {
       <span><b>Water</b> · ${aqEsc(h.label)}</span><span class="aq-health-go">›</span>
     </button>
     ${aqMilestoneBannerHtml(tank)}
+    ${aqQtNudgeHtml(tank)}
     ${_aqNudgeHtml(tank)}
     <div class="aq-acts-head">
       <div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today'}</div>
@@ -355,6 +356,7 @@ function _aqResidentsTabHtml(tank) {
   return `
     ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
     ${aqStockingCardHtml(tank)}
+    ${aqWishlistCardHtml(tank)}
     ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
     ${aqFameCardHtml(tank)}`;
 }
@@ -502,6 +504,7 @@ function _aqSetupHtml(tank) {
       <div class="aq-dims">${aqLenNum(tank.lengthCm)} × ${aqLenNum(tank.widthCm)} × ${aqLenNum(tank.heightCm)} ${aqLenUnit()} <span>(L × W × H)</span></div>
       ${vol ? `<div class="aq-hint">≈ ${aqVolNum(vol)} ${aqVolWord()}</div>` : ''}
       ${aqTankSinceHtml(tank)}
+      ${aqQuarantineSettingHtml(tank)}
       <label class="aq-setting">
         <span><b>Show on Today</b><span class="aq-setting-hint">This tank's card on your Today page</span></span>
         <input type="checkbox" ${tank.onDashboard !== false ? 'checked' : ''} onchange="aqToggleOnDashboard('${tank.id}')">

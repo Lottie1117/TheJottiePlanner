@@ -26,7 +26,7 @@ function load() {
     has: () => true, esc: s => String(s), toast() {}, todayKey: () => new Date().toISOString().slice(0, 10),
     local: { get: k => store[k] ?? null, set: (k, v) => { store[k] = v; } },
   };
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones']) {
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -296,4 +296,16 @@ test('a month on from the 31st lands on the last day of a short month', () => {
   const m1 = aq.aqMilestones(tank).find(m => m.text === 'Tank is 1 month old');
   assert.equal(m1.date.getMonth(), 1);
   assert.ok(m1.date.getDate() >= 28);
+});
+
+// ── Quarantine ────────────────────────────────────────────────────
+test('quarantine counts days from arrival in the tank, then says done', () => {
+  const { aq } = load();
+  const now = Date.now();
+  const qt = tank60({ quarantine: true, qtDays: 21 });
+  assert.equal(aq.aqQtStatus(tank60(), { since: ts(now) }), null);                    // not a quarantine tank
+  assert.deepEqual({ ...aq.aqQtStatus(qt, { since: ts(now) }) }, { day: 1, of: 21, done: false });
+  assert.equal(aq.aqQtStatus(qt, { since: ts(now - 60 * DAY), arrived: ts(now - 9 * DAY) }).day, 10);
+  assert.equal(aq.aqQtStatus(qt, { arrived: ts(now - 21 * DAY) }).done, true);
+  assert.equal(aq.aqQtDays(tank60({ quarantine: true })), 28);
 });
