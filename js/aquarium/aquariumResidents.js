@@ -239,7 +239,7 @@ async function aqFishMove() {
     const d = dest[j];
     dest[j] = { ...d, qty: (Number(d.qty) || 1) + picked.total, names: [...(d.names || []), ...movedNames, ...(soloNick ? [soloNick] : [])] };
   } else {
-    dest.push({ name: f.name, qty: picked.total, since: f.since || AQ_HOST.now(), ...(f.variant ? { variant: f.variant } : {}), ...(f.notes ? { notes: f.notes } : {}),
+    dest.push({ name: f.name, qty: picked.total, since: f.since || AQ_HOST.now(), arrived: AQ_HOST.now(), ...(f.variant ? { variant: f.variant } : {}), ...(f.notes ? { notes: f.notes } : {}),
       ...(picked.total === 1 && leavingNames[0] ? { nick: leavingNames[0] } : movedNames.length ? { names: movedNames } : {}) });
   }
   const prevFrom = { fish: tank.fish || [], pastFish: tank.pastFish || [] }, prevTo = { fish: to.fish || [] };

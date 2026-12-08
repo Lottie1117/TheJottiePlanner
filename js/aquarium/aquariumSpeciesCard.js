@@ -34,7 +34,9 @@ function _aqInTankCounts(tank) {
 }
 
 /** Popup with a species' pH / GH / KH (and temp), whether it fits, and Add to tank. */
+let _aqSpOpts = null;
 function aqShowSpecies(i, opts) {
+  _aqSpOpts = opts || null;
   const fromTank = !!(opts && opts.fromTank);   // opened from a fish already in the tank: no "Add to tank"
   const sp = AQ_SPECIES[i];
   if (!sp) return;
@@ -88,6 +90,7 @@ function aqShowSpecies(i, opts) {
       ${fits}
       ${clashHtml}
       ${have ? `<div class="aq-sp-have">🐟 ${have} in ${aqEsc(tank.name)}</div>` : ''}
+      ${fromTank ? '' : aqWishButtonsHtml(i, tank)}
       <div class="aq-sp-note">A general guide — check your own fish's needs with your fish shop.</div>
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
@@ -102,15 +105,15 @@ function aqCloseSpecies() {
   if (pop) pop.classList.remove('open');
 }
 
-async function aqGuideAdd(i) {
+async function aqGuideAdd(i, tankId) {
   const sp = AQ_SPECIES[i];
-  const tank = _aqCtxTank();
-  if (!sp || !tank) return;
+  const tank = tankId ? aqTankById(tankId) : _aqCtxTank();
+  if (!sp || !tank) return false;
   const input = document.getElementById('app-dialog-input');
   if (input) input.inputMode = 'numeric';
   const val = await AQ_HOST.prompt(`How many ${sp[0]}?`, { title: `Add ${sp[0]}`, defaultValue: '1', confirmLabel: 'Add' });
   if (input) input.inputMode = '';
-  if (val === null) return;
+  if (val === null) return false;
   const qty = Math.max(1, parseInt(val, 10) || 1);
   const list = [...(tank.fish || [])];
   const j = list.findIndex(f => !f.variant && (aqMatchSpecies(f.name) === sp || String(f.name).trim().toLowerCase() === sp[0].toLowerCase()));
@@ -119,7 +122,8 @@ async function aqGuideAdd(i) {
   await aqSetLivestock(tank.id, 'fish', list);
   const clash = aqIssuesIfAdded({ ...tank, fish: (tank.fish || []).filter(f => aqMatchSpecies(f.name) !== sp) }, sp);
   AQ_HOST.toast(clash.length ? `🐟 ${qty} ${sp[0]} added — ⚠️ ${clash[0]}` : `🐟 ${qty} ${sp[0]} added to ${tank.name}`);
-  aqRenderGuide();
+  if (_aqGuideOpen) aqRenderGuide();
+  return true;
 }
 
 Object.assign(window, {
