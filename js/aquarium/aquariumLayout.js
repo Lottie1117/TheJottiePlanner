@@ -9,8 +9,8 @@
  *   History    one timeline of everything done to the tank, with filters
  *   ⚙ Setup    tank details, look, feeding, task schedules, equipment, notes, settings
  *
- * Doing a task on the Tank tab plays a short animation in the living tank —
- * the first time each day only. Both the animations and the living tank can
+ * Doing a task on the Tank tab plays a short animation in the living tank,
+ * every time. Both the animations and the living tank can
  * be switched off (per device) under Setup → Settings.
  */
 
@@ -327,15 +327,12 @@ function _aqFoodsCardHtml(tank) {
     </div>`;
 }
 
-// ── Animations (first time each day per tank and kind) ───────────
+// ── Animations (every time a task is logged) ────────────────────
 function aqPlayAnim(kind, tankId) {
   if (!aqAnimOn() || !aqSceneOn()) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const scene = document.querySelector('#aq-tank-body .aq-scene');
   if (!scene || _aqTab !== 'tank') return;
-  const key = `played:${tankId}:${kind}`, today = AQ_HOST.todayKey();
-  if (AQ_HOST.local.get(key) === today) return;
-  AQ_HOST.local.set(key, today);
   scene.querySelectorAll('.aq-fx').forEach(x => x.remove());
   const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(1);
   const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
@@ -583,7 +580,7 @@ function _aqSetupHtml(tank) {
     <div class="aq-card">
       <div class="aq-card-title">✨ Settings</div>
       ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
-      ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation the first time you log each task in a day')}
+      ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation each time you log a task')}
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
         <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>
