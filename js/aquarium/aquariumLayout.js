@@ -77,8 +77,10 @@ function _aqTankTabHtml(tank) {
     </button>
     ${aqMilestoneBannerHtml(tank)}
     ${aqWrappedBannerHtml(tank)}
+    ${aqSettleBannerHtml(tank)}
     ${aqQtNudgeHtml(tank)}
     ${_aqNudgeHtml(tank)}
+    ${aqCourseCardsHtml(tank)}
     <div class="aq-acts-head">
       <div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today'}</div>
       <button class="aq-icon-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" aria-label="${ed ? 'Done editing' : 'Edit tasks'}">${ed ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>
@@ -370,6 +372,7 @@ function aqPlayAnim(kind, tankId) {
 function _aqResidentsTabHtml(tank) {
   return `
     ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
+    ${aqSettleCardHtml(tank)}
     ${aqStockingCardHtml(tank)}
     ${aqWishlistCardHtml(tank)}
     ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
@@ -403,7 +406,8 @@ function _aqHistoryEntries(tank) {
       feedDays[d].n++; feedDays[d].ids.push(e.id);
       _aqFeedFoods(e).forEach(f => { if (!feedDays[d].foods.includes(f)) feedDays[d].foods.push(f); });
     } else {
-      out.push({ t: ms(e.at), kind: 'task', icon: aqEsc(e.icon || '✅'), title: aqEsc(e.label || 'Task'), sub: '',
+      out.push({ t: ms(e.at), kind: e.kind === 'settle' ? 'residents' : e.kind === 'course' ? 'dose' : 'task', icon: aqEsc(e.icon || '✅'), title: aqEsc(e.label || 'Task'),
+        sub: e.kind === 'settle' && e.routine ? `${aqEsc(e.routine)}${e.minutes ? ` · ${aqSettleTimeTxt(e.minutes)}` : ''}` : e.kind === 'course' && e.note ? aqEsc(e.note) : '',
         action: `<button class="aq-log-edit" onclick="aqDeleteActivity('${e.id}')" aria-label="Remove entry">✕</button>` });
     }
   });
@@ -571,6 +575,7 @@ function _aqSetupHtml(tank) {
       <div class="aq-share-btns">
         <button class="aq-btn-ghost" onclick="aqShareTank()">📸 Share a picture of ${aqEsc(tank.name || 'your tank')}</button>
         <button class="aq-btn-ghost" onclick="aqExportHistory()">📄 Export history as a spreadsheet</button>
+        <button class="aq-btn-ghost" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet</button>
       </div>
       <div class="aq-hint">The spreadsheet has every water change, test, dose, feed, task and glimmer — opens in Excel, Numbers or Google Sheets.</div>
     </div>
@@ -579,12 +584,14 @@ function _aqSetupHtml(tank) {
       <div class="aq-card-title">🏖 Holiday mode</div>
       ${aqAway(tank) ? `
       <div class="aq-feed-line">Away until <b>${_aqDayTxt(aqAway(tank))}</b>. Reminders are paused and nothing shows as due for any of your tanks.</div>
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet for ${aqEsc(tank.name || 'this tank')}</button>
       <button class="aq-btn-ghost aq-wide-btn" onclick="aqEndHolidayAsk()">I'm back — end holiday mode</button>` : `
       <div class="aq-feed-line">Going away? Pause reminders for all your tanks until you're back. It switches off by itself after that day.</div>
       <div class="aq-row aq-food-add">
         <input type="date" id="aq-away-until" min="${AQ_HOST.todayKey()}" aria-label="Away until">
         <button class="aq-btn-ghost" onclick="aqStartHolidayFromSetup()">Start</button>
-      </div>`}
+      </div>
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Make a fish-sitter sheet</button>`}
     </div>
 
     <div class="aq-card">

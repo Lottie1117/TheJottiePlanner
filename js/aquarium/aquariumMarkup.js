@@ -98,6 +98,18 @@
   <div id="aq-feed-sheet"></div>
 </template>
 
+<template id="bs-tpl-aquarium-sitter">
+  <div id="aq-sitter-sheet"></div>
+</template>
+
+<template id="bs-tpl-aquarium-settle">
+  <div id="aq-settle-sheet"></div>
+</template>
+
+<template id="bs-tpl-aquarium-course">
+  <div id="aq-course-sheet"></div>
+</template>
+
 <template id="bs-tpl-aquarium-equip">
   <div id="aq-equip-sheet"></div>
 </template>

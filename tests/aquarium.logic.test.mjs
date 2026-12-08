@@ -26,7 +26,9 @@ function load() {
     has: () => true, esc: s => String(s), toast() {}, todayKey: () => new Date().toISOString().slice(0, 10),
     local: { get: k => store[k] ?? null, set: (k, v) => { store[k] = v; } },
   };
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped']) {
+  ctx.document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, visibilityState: 'visible' };
+  ctx.setTimeout = setTimeout; ctx.clearInterval = clearInterval; ctx.setInterval = setInterval;
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -410,4 +412,59 @@ test('marimo: adding a moss ball adds a roll task once', () => {
   assert.equal(patch.marimoTask, true);
   assert.deepEqual({ ...aq.aqMarimoTaskPatch({ ...tank, marimoTask: true }, [{ name: 'Marimo' }]) }, {});   // removed later: stays gone
   assert.deepEqual({ ...aq.aqMarimoTaskPatch(tank, [{ name: 'Java fern' }]) }, {});
+});
+
+test('settling in: suggests the gentlest routine any arrival needs', () => {
+  const { aq } = load();
+  assert.equal(aq.aqSettleRoutineFor('Neon tetra'), 'fish');
+  assert.equal(aq.aqSettleRoutineFor('Otocinclus'), 'sensitive');
+  assert.equal(aq.aqSettleRoutineFor('Nerite snail'), 'sensitive');
+  assert.equal(aq.aqSettleRoutineFor('Cherry shrimp'), 'shrimp');
+  assert.equal(aq.aqSettleRoutineFor('Amano shrimp'), 'shrimp');
+  assert.equal(aq.aqSettleRoutineFor('Crystal red shrimp'), 'caridina');
+  assert.equal(aq.aqSettleRoutineFor('Taiwan bee shrimp'), 'caridina');
+  assert.equal(aq.aqSettleSuggest(['Neon tetra', 'Cherry shrimp']), 'shrimp');
+  assert.equal(aq.aqSettleSuggest([]), null);
+  // minutes count repeats: the "most fish" routine is a 15 min float + 4 × 5 min
+  assert.equal(aq.aqSettleMinutes(aq.AQ_SETTLE_ROUTINES.find(r => r.id === 'fish').steps), 35);
+  assert.equal(aq.aqSettleTimeTxt(170), '2 h 50 min');
+});
+
+test('treatment course: progress counts doses since it started', () => {
+  const { aq } = load();
+  const now = Date.now();
+  const course = { productId: 'm1', startedAt: ts(now - 5 * DAY), doses: 3, every: 2 };
+  const dose = (id, daysAgo, productId = 'm1') => ({ id, productId, at: ts(now - daysAgo * DAY) });
+  let p = aq.aqCourseProgress(course, []);
+  assert.deepEqual([p.given, p.total, p.done], [0, 3, false]);
+  assert.ok(p.nextAt <= Date.now());                        // first dose due now
+  // newest first, as the log comes; a dose before the course and another product don't count
+  p = aq.aqCourseProgress(course, [dose('b', 1), dose('x', 1, 'other'), dose('a', 3), dose('old', 9)]);
+  assert.deepEqual([p.given, p.done], [2, false]);
+  assert.equal(Math.round((p.nextAt - now) / DAY), 1);     // last dose a day ago, every 2 days
+  p = aq.aqCourseProgress(course, [dose('c', 0), dose('b', 1), dose('a', 3)]);
+  assert.deepEqual([p.given, p.done, p.nextAt], [3, true, null]);
+});
+
+test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
+  const { aq } = load();
+  aq.aqTankIcon = t => t.icon || '🐠';   // from the page script, not loaded here
+  const tank = tank60({ name: 'Den', feedPerDay: 2, fastWeekday: 0, foods: ['Flakes', 'Bloodworms'],
+    fish: [{ name: 'Neon tetra', qty: 6, names: ['Zip'] }, { name: 'Corydoras', qty: 1, nick: 'Captain' }],
+    tasks: { glass: { label: 'Clean glass', icon: '🪟', freqDays: 7, order: 0 }, gravel: { label: 'Gravel vacuum', freqDays: 14, order: 1 } },
+    sitter: { foods: ['Flakes'], amount: 'one pinch', jobs: ['glass'], notes: 'Food is in the cupboard\n\nThank you', contactName: 'Sam', contactPhone: '0123' } });
+  const text = aq.aqSitterText(tank);
+  assert.match(text, /Twice a day: Flakes\n/);
+  assert.doesNotMatch(text, /Bloodworms/);
+  assert.match(text, /How much: one pinch/);
+  assert.match(text, /No food on Sundays/);
+  assert.match(text, /6 × Neon tetra — Zip/);
+  assert.match(text, /Captain \(Corydoras\)/);
+  assert.match(text, /Clean glass \(every 7 days\)/);
+  assert.doesNotMatch(text, /Gravel vacuum/);
+  assert.match(text, /• Food is in the cupboard\n• Thank you/);
+  assert.match(text, /Sam · 0123/);
+  // nothing chosen yet: just the feeding and who lives here
+  const bare = aq.aqSitterSections(tank60({ foods: ['Flakes'], fish: [{ name: 'Guppy', qty: 3 }] }));
+  assert.equal(bare.map(s => s.title).join('|'), 'Feeding|Who lives here');
 });
