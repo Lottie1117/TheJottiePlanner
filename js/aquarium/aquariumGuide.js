@@ -182,7 +182,7 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
   chips.innerHTML = AQ_PLANT_FILTERS.map(([id, l]) => `<button type="button" class="aq-chart-pill${f.has(id) ? ' active' : ''}" onclick="aqTogglePlantFilter('${id}')">${l}</button>`).join('');
   el.innerHTML = (list.length ? list.map(p => `
       <div class="aq-guide-row" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
-        <div class="aq-guide-art aq-plant-art">🌿</div>
+        <div class="aq-guide-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : '🌿'}</div>
         <div class="aq-guide-main">
           <div class="aq-guide-name">${aqEsc(p[0])}${have[p[0]] ? ` <span class="aq-count-badge">${have[p[0]]}</span>` : ''}</div>
           <div class="aq-guide-meta">${AQ_PLANT_WHERE[p[2].where]} · ${AQ_PLANT_LIGHT[p[2].light]}</div>
@@ -212,7 +212,7 @@ function aqShowPlant(i, opts) {
   }
   pop.innerHTML = `
     <div class="aq-sp-card" role="dialog" aria-modal="true" aria-label="${aqEsc(name)}">
-      <div class="aq-sp-plant">🌿</div>
+      ${aqPlantArt(p) ? `<img class="aq-sp-art aq-sp-plant-art" src="${aqPlantArt(p)}" alt="${aqEsc(name)} illustration">` : '<div class="aq-sp-plant">🌿</div>'}
       <div class="aq-sp-head">
         <div class="aq-sp-name">${aqEsc(name)}</div>
         ${_aqLevelPill(info.level)}
