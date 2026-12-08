@@ -55,6 +55,7 @@ function aqRefresh() {
 }
 
 function aqOpenTank(id) {
+  if (typeof aqStopArranging === 'function') aqStopArranging();
   if (!aqTankById(id)) { _aqPendingOpenId = id; return; }
   _aqPendingOpenId = null;
   _aqOpenTankId = id;
