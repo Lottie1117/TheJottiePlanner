@@ -206,6 +206,8 @@ function aqSceneFish(tank) {
 const AQ_PLANT_SIZE = { background: [58, 72], midground: [36, 46], foreground: [17, 23], attach: [24, 32], floating: [34, 40] };
 const AQ_PLANT_SIZE_ART = { 'java-moss': [14, 18], 'christmas-moss': [14, 18], 'marimo-moss-ball': [11, 14] };   // pictures wider than tall
 const AQ_SCENE_MAX_PLANTS = 10;
+// Pictures drawn differently from where the guide says the plant lives (water sprite can float, but its picture is planted)
+const AQ_PLANT_SCENE_WHERE = { 'water-sprite': 'midground' };
 
 /** [{ name, art, where, style }] for the plants in a tank that have pictures. */
 function aqScenePlants(tank) {
@@ -213,7 +215,7 @@ function aqScenePlants(tank) {
   let side = 0;
   (tank.plants || []).forEach((p, n) => {
     const m = aqMatchPlant(p.name), art = m && aqPlantArt(m); if (!art) return;
-    const where = m[2].where || 'midground', slug = art.replace(/^.*\/|\.webp$/g, '');
+    const slug = art.replace(/^.*\/|\.webp$/g, ''), where = AQ_PLANT_SCENE_WHERE[slug] || m[2].where || 'midground';
     const copies = (Number(p.qty) || 1) >= 3 && (where === 'foreground' || where === 'floating') ? 2 : 1;
     for (let i = 0; i < copies; i++) {
       const r = _aqSeeded(`${tank.id}|plant|${m[0]}|${n}|${i}`);
