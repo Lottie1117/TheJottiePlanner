@@ -109,4 +109,15 @@ function aqMatchPlant(name) {
     || null;
 }
 
-Object.assign(window, { AQ_PLANTS, AQ_PLANT_LEVEL, AQ_PLANT_LIGHT, AQ_PLANT_CO2, AQ_PLANT_WHERE, AQ_PLANT_GROWTH, aqMatchPlant });
+// Plants that have a picture in images/plants/ (file = the name in lower case with dashes)
+const AQ_PLANT_ART = new Set(['amazon-sword', 'anubias-nana', 'cryptocoryne-wendtii', 'java-fern', 'java-moss', 'vallisneria']);
+const _aqPlantSlug = name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The plant's picture (a guide entry or a typed name), or null. */
+function aqPlantArt(pOrName) {
+  const p = typeof pOrName === 'string' ? aqMatchPlant(pOrName) : pOrName;
+  const slug = p && _aqPlantSlug(p[0]);
+  return slug && AQ_PLANT_ART.has(slug) ? `images/plants/${slug}.webp` : null;
+}
+
+Object.assign(window, { AQ_PLANTS, AQ_PLANT_LEVEL, AQ_PLANT_LIGHT, AQ_PLANT_CO2, AQ_PLANT_WHERE, AQ_PLANT_GROWTH, AQ_PLANT_ART, aqMatchPlant, aqPlantArt });

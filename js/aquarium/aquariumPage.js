@@ -211,6 +211,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
     const pm = aqMatchPlant(s.name);
     return `
       <div class="aq-stock-row${pm ? ' aq-stock-tap' : ''}"${pm ? ` onclick="aqShowPlant(${AQ_PLANTS.indexOf(pm)}, { fromTank: true })" role="button"` : ''}>
+        ${aqPlantArt(pm) ? `<img class="aq-stock-plant-art" src="${aqPlantArt(pm)}" alt="" loading="lazy">` : '<span class="aq-stock-plant-art aq-stock-plant-none">🌿</span>'}
         <div class="aq-stock-name">${aqEsc(s.name)}</div>
         ${badge}
       </div>`;

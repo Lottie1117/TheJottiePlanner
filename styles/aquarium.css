@@ -925,3 +925,10 @@ html.dark .aq-qt-badge.done { color: #8fdcaa; background: #1f3a2a; }
 .aq-scene-share { right: 48px; }
 .aq-hist-tools { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .aq-share-btns { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Plant pictures ────────────────────────────────────────────── */
+.aq-plant-art img { max-height: 34px; }
+.aq-guide-art.aq-plant-art { height: 36px; }
+.aq-sp-plant-art { max-height: 150px; }
+.aq-stock-plant-art { width: 30px; height: 30px; object-fit: contain; flex: none; margin-right: 8px; }
+.aq-stock-plant-none { display: inline-flex; align-items: center; justify-content: center; font-size: 18px; opacity: .55; }
