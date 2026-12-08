@@ -309,3 +309,38 @@ test('quarantine counts days from arrival in the tank, then says done', () => {
   assert.equal(aq.aqQtStatus(qt, { arrived: ts(now - 21 * DAY) }).done, true);
   assert.equal(aq.aqQtDays(tank60({ quarantine: true })), 28);
 });
+
+// ── Adaptive test reminder ────────────────────────────────────────
+test('test reminder comes sooner when the water is off, back to weekly when fine', () => {
+  const { aq } = load();
+  const ideal = { ammonia: [0, 0], nitrite: [0, 0], nitrate: [0, 20], ph: [6.5, 7.5] };
+  const at = ts(Date.now());
+  assert.deepEqual({ ...aq.aqTestPlan(tank60({ ideal, lastParams: { at, nitrate: 10, ph: 7 } })) }, { days: 7, reason: '' });
+  assert.deepEqual({ ...aq.aqTestPlan(tank60({ ideal, lastParams: { at, ammonia: 0.25, nitrate: 10 } })) }, { days: 2, reason: 'Ammonia was up last time' });
+  assert.deepEqual({ ...aq.aqTestPlan(tank60({ ideal, lastParams: { at, nitrate: 40 } })) }, { days: 3, reason: 'Nitrate was high last time' });
+  assert.deepEqual({ ...aq.aqTestPlan(tank60({ ideal, lastParams: { at, ph: 6 } })) }, { days: 3, reason: 'pH was low last time' });
+  assert.equal(aq.aqTestPlan(tank60({ ideal, lastParams: { at, nitrate: 15, rising: ['nitrate'] } })).days, 4);
+  assert.equal(aq.aqTestPlan(tank60({ ideal, adaptiveTest: false, lastParams: { at, nitrate: 40 } })).days, 7);
+});
+
+test('nitrate rising three tests running', () => {
+  const { aq } = load();
+  assert.deepEqual([...aq.aqRisingParams([{ nitrate: 20 }, { nitrate: 15 }, { nitrate: 10 }])], ['nitrate']);
+  assert.deepEqual([...aq.aqRisingParams([{ nitrate: 20 }, { nitrate: 20 }, { nitrate: 10 }])], []);
+  assert.deepEqual([...aq.aqRisingParams([{ nitrate: 20 }, { nitrate: 15 }])], []);
+  assert.deepEqual([...aq.aqRisingParams([{ nitrate: 20 }, {}, { nitrate: 10 }])], []);
+});
+
+test('the scheduled test task follows the plan and goes back afterwards', async () => {
+  const { aq, patches } = load();
+  const ideal = { nitrate: [0, 20] };
+  const tank = tank60({ ideal, lastParams: { at: ts(Date.now()), nitrate: 40 }, tasks: { test: { label: 'Test', link: 'params', freqDays: 7 } } });
+  aq.AQ_STATE.tanks = [tank];
+  await aq._aqAdaptTestTask('t1');
+  assert.deepEqual({ ...patches.at(-1).patch }, { 'tasks.test.freqDays': 3, 'tasks.test.baseFreq': 7 });
+  tank.tasks.test = { ...tank.tasks.test, freqDays: 3, baseFreq: 7 };
+  tank.lastParams = { at: ts(Date.now()), nitrate: 10 };
+  await aq._aqAdaptTestTask('t1');
+  assert.equal(patches.at(-1).patch['tasks.test.freqDays'], 7);
+  assert.ok('tasks.test.baseFreq' in patches.at(-1).patch);
+});
