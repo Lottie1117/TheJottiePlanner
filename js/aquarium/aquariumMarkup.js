@@ -142,11 +142,7 @@
   // Task options menu (slides up from the bottom)
   const menu = `
 <div class="aq-menu-overlay" id="aq-task-menu-overlay" onclick="aqCloseTaskMenu()"></div>
-<div class="aq-menu" id="aq-task-menu">
-  <button onclick="aqTaskMenuFrequency()">⏰ Set Frequency</button>
-  <button onclick="aqTaskMenuRename()">✏️ Rename Task</button>
-  <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">🗑️ Delete Task</button>
-</div>
+<div class="aq-menu" id="aq-task-menu"></div>
 
 <!-- ── Home Sweet Home ──────────────────────────────────────────────
      House → Hotspots → Room Data → Room Pages (see /js/homeSweetHome/) -->
