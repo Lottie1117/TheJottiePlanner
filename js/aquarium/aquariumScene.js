@@ -246,11 +246,13 @@ function aqScenePlants(tank) {
 // Wood and rock sit on the sand: wood in front of the tall background plants,
 // rocks a step further forward, in front of midground stems.
 function aqSceneHardscape(tank) {
-  return (tank.hardscape || []).slice(0, AQ_SCENE_MAX_HARDSCAPE).map((p, n) => {
+  const list = (tank.hardscape || []).slice(0, AQ_SCENE_MAX_HARDSCAPE);
+  return list.map((p, n) => {
     const item = aqHardscapeItem(p.name), art = item && aqHardscapeArt(item[0]); if (!art) return null;
     const r = _aqSeeded(`${tank.id}|hardscape|${item[0]}|${n}`), wood = item[2] === 'wood';
     const [lo, hi] = item[3], h = lo + r() * (hi - lo);
-    let x = wood ? 25 + r() * 50 : 10 + r() * 80, y = (wood ? 7 : 5.5) + r() * 2;
+    // Until moved by hand, pieces share out the width so they don't stack behind each other
+    let x = 12 + (n + 0.5) / list.length * 76 + (r() - 0.5) * 8, y = (wood ? 7 : 5.5) + r() * 2;
     const mine = _aqPlantPos(p, 0);
     if (Number.isFinite(mine.x)) x = mine.x;
     if (Number.isFinite(mine.y)) y = mine.y;
