@@ -150,7 +150,29 @@ function _aqDashCard(tank, opts) {
           </button>
         </div>
       </div>
+      ${_aqDashFeedHtml(tank)}
     </div>`;
+}
+
+/** A slim feeding line under the tank: how many feeds today, tap to feed. */
+function _aqDashFeedHtml(tank) {
+  if (aqIsCycling(tank) && tank.cycle.method !== 'fish-in') return '';
+  if (!(tank.fish || []).length) return '';
+  const feeds = aqFeedsToday(tank), target = aqFeedTarget(tank);
+  const fast = aqIsFastDay(tank) && !feeds.count, away = aqAway(tank) && !feeds.count, fed = feeds.count >= target;
+  const txt = fast ? 'Fast day' : away ? 'Away' : fed ? `Fed ${feeds.count}/${target} ✓` : `${feeds.count}/${target} fed`;
+  return `
+      <button class="aq-dash-feed${fed || fast || away ? ' done' : ''}" onclick="event.stopPropagation(); aqDashFeed('${tank.id}')" aria-label="Feeding: ${aqEsc(txt)}">
+        <span>🍤</span><span class="aq-dash-feed-txt">${txt}</span>${fed || fast || away ? '' : '<span class="aq-dash-feed-go">Feed</span>'}
+      </button>`;
+}
+
+/** Opens the tank on the Tank tab and the feed picker (once today's log has loaded). */
+function aqDashFeed(tankId) {
+  if (AQ_HOST.dashEditing()) return;
+  aqDashOpenTank(tankId, 'tank');
+  const tank = aqTankById(tankId);
+  if (tank && aqFeedsToday(tank).count < aqFeedTarget(tank)) setTimeout(() => aqTankAction('feed'), 250);
 }
 
 function aqRenderDashWidget() {
@@ -251,5 +273,6 @@ aqOnUpdate(() => {
 });
 
 Object.assign(window, {
+  aqDashFeed,
   aqDashWidgetIds, aqDashDefaultSize, aqTankIcon, aqRenderDashWidget, _aqDashCard, aqDashOpenTank, aqDashStep, aqDashWaterChange, aqDashCloseWc,
 });

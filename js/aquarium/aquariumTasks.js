@@ -18,6 +18,17 @@ function aqTickTask(taskId) {
 
 function aqOpenTaskMenu(taskId) {
   _aqMenuTaskId = taskId;
+  const tank = aqTankById(_aqOpenTankId), list = aqTaskList(tank), i = list.findIndex(t => t.id === taskId);
+  const task = list[i]; if (!task) return;
+  document.getElementById('aq-task-menu').innerHTML = task.hidden ? `
+    <button onclick="aqTaskMenuHide(false)">👁 Show on Tank tab</button>
+    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">🗑️ Delete Task</button>` : `
+    <button onclick="aqTaskMenuFrequency()">⏰ Set Frequency</button>
+    <button onclick="aqTaskMenuRename()">✏️ Rename Task</button>
+    ${i > 0 ? '<button onclick="aqTaskMenuMove(-1)">◀ Move earlier</button>' : ''}
+    ${i < list.length - 1 ? '<button onclick="aqTaskMenuMove(1)">Move later ▶</button>' : ''}
+    <button onclick="aqTaskMenuHide(true)">🙈 Hide from Tank tab</button>
+    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">🗑️ Delete Task</button>`;
   document.getElementById('aq-task-menu-overlay').classList.add('open');
   document.getElementById('aq-task-menu').classList.add('open');
 }
@@ -60,6 +71,28 @@ async function aqTaskMenuDelete() {
   }));
 }
 
+/** Swap a task with its neighbour; every task gets a fresh order so gaps and ties sort out. */
+function aqTaskMenuMove(dir) {
+  aqCloseTaskMenu();
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const list = aqTaskList(tank), i = list.findIndex(t => t.id === _aqMenuTaskId), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  const update = {};
+  list.forEach((t, n) => { update[`tasks.${t.id}.order`] = n; });
+  aqUpdateTank(tank.id, update);
+}
+
+/** Hidden tasks keep their history; the schedule is parked so no reminders go out. */
+function aqTaskMenuHide(hide) {
+  aqCloseTaskMenu();
+  const tank = aqTankById(_aqOpenTankId), task = tank && tank.tasks[_aqMenuTaskId]; if (!task) return;
+  aqSetTaskField(tank.id, _aqMenuTaskId, hide
+    ? { hidden: true, freqDays: null, parkedFreq: task.freqDays || null }
+    : { hidden: AQ_HOST.deleteField(), freqDays: task.parkedFreq || null, parkedFreq: AQ_HOST.deleteField() });
+  AQ_HOST.toast(hide ? `🙈 ${task.label} hidden — tap ✎ to bring it back` : `👁 ${task.label} is back`);
+}
+
 async function aqAddTaskPrompt() {
   const label = await AQ_HOST.prompt('What needs doing?', { title: 'New maintenance task', placeholder: 'e.g. Clean heater' });
   if (label && _aqOpenTankId) aqAddTask(_aqOpenTankId, label);
@@ -87,5 +120,5 @@ async function aqTankMenuDelete() {
 }
 
 Object.assign(window, {
-  aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt, aqTankMenuDelete, aqTankMenuCycle,
+  aqTickTask, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuMove, aqTaskMenuHide, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt, aqTankMenuDelete, aqTankMenuCycle,
 });
