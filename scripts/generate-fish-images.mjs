@@ -10,7 +10,7 @@
  *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
- *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 3)
+ *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 1)
  *   node scripts/generate-fish-images.mjs --variants betta (colour variants of an existing picture)
  *   node scripts/generate-fish-images.mjs --no-wiki       (don't fetch Wikipedia reference photos)
  *   node scripts/generate-fish-images.mjs --plants --batch 1   (plant pictures → images/plants/, zipped to plants-new.zip)
@@ -319,8 +319,17 @@ const only = ONLY ? ONLY.split(',').map(x => x.trim()) : null;   // --only a,b,c
 const list = FISH.filter(([file, , , opts]) => (!only || only.includes(file)) && (!BATCH || String((opts || {}).batch || 1) === BATCH));
 if (!list.length) { console.error(`No fish called "${ONLY}". Options: ${FISH.map(f => f[0]).join(', ')}`); process.exit(1); }
 
-const made = [];   // images created in this run (zipped at the end)
-const PARALLEL = Math.max(1, Math.min(4, parseInt(arg('parallel', '3'), 10) || 3));   // drawn at the same time
+const made = [];   // images created in this run
+// The zip is refreshed after every new picture, so stopping part-way (Ctrl+C) still leaves one to download
+const zipPath = path.join(ROOT, PLANT_MODE ? 'plants-new.zip' : 'fish-new.zip');
+fs.rmSync(zipPath, { force: true });
+function zipMade() {
+  fs.rmSync(zipPath, { force: true });
+  execSync(`zip -j -q ${JSON.stringify(zipPath)} ${made.map(f => JSON.stringify(f)).join(' ')}`);
+}
+// Drawn at the same time. One at a time by default: when Google is busy, asking for
+// several at once just makes them all wait (or all fail).
+const PARALLEL = Math.max(1, Math.min(4, parseInt(arg('parallel', '1'), 10) || 1));
 
 // ── Reference photos from Wikipedia / Wikimedia Commons ────────────
 // The species' main photo on Wikipedia (by scientific name, then common name),
@@ -401,27 +410,33 @@ async function draw([file, species, look, opts]) {
   };
   try {
     let res, json;
-    for (let attempt = 1; ; attempt++) {   // Google rate-limits bursts: wait and retry
-      try {   // a request Google never answers would otherwise wait forever
-        res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+    // When Google is busy it either says so (429) or is just slow. Slow requests usually do
+    // finish, so give each one up to 6 minutes; on "busy", wait longer each time before asking again.
+    const TRIES = 6, WAITS = [30, 60, 120, 180, 240];
+    for (let attempt = 1; ; attempt++) {
+      try {
+        res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(360000) });
         json = await res.json();
       } catch (e) {
         if (e.name !== 'TimeoutError' && e.name !== 'AbortError') throw e;
-        if (attempt === 5) throw new Error('no answer from Google after 5 tries');
-        log('no answer after 2 min, asking again…');
+        if (attempt >= 2) throw new Error('no answer from Google after 2 tries of 6 min — try again later');
+        log('no answer after 6 min, asking again…');
         continue;
       }
       const gotImage = res.ok && (json.candidates?.[0]?.content?.parts || []).some(p => p.inlineData);
-      if (gotImage || attempt === 5 || (res.status !== 429 && !res.ok)) break;
+      if (gotImage || attempt === TRIES || (res.status !== 429 && res.status !== 503 && !res.ok)) break;
       if (res.ok) { log('no picture, asking again…'); continue; }   // replied with text only
-      log(`busy, waiting ${attempt * 20}s…`);
-      await new Promise(r => setTimeout(r, attempt * 20000));
+      const wait = WAITS[attempt - 1] + Math.round(Math.random() * 15);
+      log(`Google is busy, waiting ${wait}s (try ${attempt} of ${TRIES})…`);
+      await new Promise(r => setTimeout(r, wait * 1000));
     }
+    if (res.status === 429) throw new Error('Google is too busy right now — run the same command again later (finished ones are skipped)');
     if (!res.ok) throw new Error(json.error ? json.error.message : res.statusText);
     const img = (json.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
     if (!img) throw new Error('no image returned' + (json.candidates?.[0]?.finishReason ? ` (${json.candidates[0].finishReason})` : ''));
     fs.writeFileSync(out, Buffer.from(img.inlineData.data, 'base64'));
     made.push(out);
+    zipMade();
     log('✓ saved');
   } catch (e) {
     log('✗ ' + e.message);
@@ -432,11 +447,7 @@ async function draw([file, species, look, opts]) {
 // A small pool: PARALLEL fish at a time
 const queue = [...list];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await draw(queue.shift()); }));
-// Zip just this run's new images, ready to download
-const zipPath = path.join(ROOT, PLANT_MODE ? 'plants-new.zip' : 'fish-new.zip');
-fs.rmSync(zipPath, { force: true });
 if (made.length) {
-  execSync(`zip -j -q ${JSON.stringify(zipPath)} ${made.map(f => JSON.stringify(f)).join(' ')}`);
   console.log(`\n📦 ${made.length} new image${made.length === 1 ? '' : 's'} zipped. Download them with:\n  cloudshell download ${path.basename(zipPath)}`);
 } else {
   console.log('\nNothing new was made, so there\'s nothing to download.');
