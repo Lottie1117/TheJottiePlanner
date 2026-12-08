@@ -26,7 +26,7 @@ function load() {
     has: () => true, esc: s => String(s), toast() {}, todayKey: () => new Date().toISOString().slice(0, 10),
     local: { get: k => store[k] ?? null, set: (k, v) => { store[k] = v; } },
   };
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist']) {
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -343,4 +343,28 @@ test('the scheduled test task follows the plan and goes back afterwards', async 
   await aq._aqAdaptTestTask('t1');
   assert.equal(patches.at(-1).patch['tasks.test.freqDays'], 7);
   assert.ok('tasks.test.baseFreq' in patches.at(-1).patch);
+});
+
+// ── Export ────────────────────────────────────────────────────────
+test('history export: one row per entry, newest first, readings in columns, safe CSV', () => {
+  const { aq } = load();
+  const at = (d, h = 9) => ts(+new Date(2026, 10, d, h, 5));
+  const tank = tank60({ fish: [{ name: 'Betta', qty: 1, nick: 'Bubbles', since: at(1), notes: 'Loves, "flaring"' }] });
+  const rows = aq.aqHistoryRows(tank, {
+    waterChanges: [{ at: at(5), percent: 25, litres: 15, notes: 'Gravel too', by: 'Lottie' }],
+    params: [{ at: at(4), ammonia: 0, nitrate: 20, ph: 7.2, temp: 25 }],
+    doses: [{ at: at(5, 10), name: 'Easy Green', amount: 0.25, unit: 'ml', litres: 15 }],
+    activity: [{ at: at(6), kind: 'feed', foods: ['Flakes', 'Bloodworms'] }],
+    glimmers: [], });
+  const head = [...rows[0]];
+  assert.deepEqual(head.slice(0, 4), ['Date', 'Time', 'Type', 'What']);
+  assert.deepEqual([...rows.slice(1).map(r => r[2])], ['Feed', 'Dose', 'Water change', 'Water test', 'Joined']);
+  const test = rows.find(r => r[2] === 'Water test');
+  assert.equal(String(test[head.indexOf('Nitrate (ppm)')]), '20');
+  assert.equal(String(test[head.indexOf('Ammonia (ppm)')]), '0');
+  assert.equal(rows.find(r => r[2] === 'Dose')[head.indexOf('Amount')], '0.25 ml for 15 L');
+  assert.equal(rows[1][0], '2026-11-06');
+  const csv = aq.aqRowsToCsv(rows);
+  assert.ok(csv.includes('"Loves, ""flaring"""'));
+  assert.ok(csv.startsWith('﻿Date,Time,'));
 });

@@ -36,6 +36,8 @@ const AQ_HOST = {
    * app will map these to its own plan (e.g. 'unlimitedTanks', 'fullHistory').
    */
   has: feature => true,
+  // Name on shared pictures ("made with …")
+  appName: 'Jottie',
 
   // ── UI ───────────────────────────────────────────────────────────
   esc: s => esc(s),

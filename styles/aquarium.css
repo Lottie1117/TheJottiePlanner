@@ -920,3 +920,8 @@ html.dark .aq-wish-issue { color: #f0a868; }
 .aq-qt-badge { margin-top: 3px; font-size: 10.5px; font-weight: 700; color: var(--aq-blue); background: var(--aq-blue-light); border-radius: 99px; padding: 1px 7px; display: inline-block; }
 .aq-qt-badge.done { color: #2e7d4f; background: #dff3e6; }
 html.dark .aq-qt-badge.done { color: #8fdcaa; background: #1f3a2a; }
+
+/* ── Share and export ──────────────────────────────────────────── */
+.aq-scene-share { right: 48px; }
+.aq-hist-tools { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.aq-share-btns { display: flex; flex-direction: column; gap: 8px; }
