@@ -281,7 +281,7 @@ const PLANTS = [
   ['rotala-rotundifolia', 'Rotala rotundifolia',
     PLANT_BASE + ' Four thin, upright stems with small, rounded leaves in pairs, green at the bottom fading to soft pink and then rosy red at the tips.', { batch: 3 }],
   ['ambulia', 'Ambulia (Limnophila sessiliflora)',
-    PLANT_BASE + ' Three upright stems with soft, feathery whorls of finely divided, bright light-green needle-like leaves, like fluffy green pom-pom tiers up the stem.', { batch: 3 }],
+    PLANT_BASE + ' Three upright stems with soft, feathery whorls of finely divided, bright light-green needle-like leaves, like fluffy green pom-pom tiers up the stem.', { batch: 4 }],
 
   // Batch 4 — the rest
   ['cabomba', 'Cabomba (Cabomba caroliniana)',
