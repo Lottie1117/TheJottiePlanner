@@ -187,7 +187,7 @@ function aqRenderDashWidget() {
       : `<div class="aq-dcard"><div class="aq-empty-line">${AQ_STATE.loaded ? 'Tank removed' : 'Loading…'}</div></div>`;
     // Keep the little tank's fish mid-swim when nothing in it changed
     const newScene = holder.querySelector('.aq-scene');
-    if (oldScene && newScene && oldScene.dataset.key === newScene.dataset.key) newScene.replaceWith(oldScene);
+    aqKeepScene(oldScene, newScene);
   });
 }
 

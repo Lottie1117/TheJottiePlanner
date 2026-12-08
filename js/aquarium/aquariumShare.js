@@ -94,6 +94,9 @@ async function aqTankCardCanvas(tank) {
   const wg = ctx.createLinearGradient(0, ty, 0, ty + th);
   wg.addColorStop(0, water[0]); wg.addColorStop(0.47, water[1]); wg.addColorStop(1, water[2]);
   ctx.fillStyle = wg; ctx.fillRect(tx, ty, tw, th);
+  // background poster, if the tank has one
+  const poster = tank.look && tank.look.poster && tank.look.poster !== 'none' ? aqPosterSvg(tank.look.poster) : '';
+  if (poster) { const pim = await _aqLoadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(poster)); if (pim) ctx.drawImage(pim, tx, ty, tw, th); }
   // light rays
   ctx.fillStyle = 'rgba(255,255,255,0.10)';
   [[0.12, 0.08], [0.38, 0.05], [0.66, 0.07]].forEach(([x, w]) => {

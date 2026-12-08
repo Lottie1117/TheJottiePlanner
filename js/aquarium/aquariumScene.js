@@ -78,6 +78,75 @@ const AQ_SCENE_SANDS = [
   { id: 'black',  label: 'Black',  light: ['#2E2E33', '#4A4A52'], dark: ['#222226', '#3A3A40'] },
 ];
 
+// Background poster behind the tank (tank.look.poster), drawn over the water colour.
+// One SVG per poster, used in the tank, the look picker and the share picture.
+const AQ_SCENE_POSTERS = [
+  { id: 'none',    label: 'None' },
+  { id: 'black',   label: 'Black' },
+  { id: 'blue',    label: 'Blue fade' },
+  { id: 'frosted', label: 'Frosted' },
+  { id: 'planted', label: 'Planted' },
+];
+function aqPosterSvg(id) {
+  const svg = inner => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" preserveAspectRatio="none" width="100%" height="100%">${inner}</svg>`;
+  const fade = (stops) => `<defs><linearGradient id="aqp-${id}" x1="0" y1="0" x2="0" y2="1">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient></defs><rect width="200" height="100" fill="url(#aqp-${id})"/>`;
+  if (id === 'black') return svg(fade([[0, '#0a0f14', 0.86], [1, '#04070a', 0.93]]));
+  if (id === 'blue') return svg(fade([[0, '#0b2a5c', 0.85], [0.55, '#1c5aa6', 0.5], [1, '#3b8fd6', 0.12]]));
+  if (id === 'frosted') return svg(fade([[0, '#ffffff', 0.58], [1, '#ffffff', 0.34]]));
+  if (id === 'planted') {
+    // Hazy plant silhouettes, like a photo backdrop seen through the water
+    const r = _aqSeeded('poster-planted'), parts = [];
+    for (let i = 0; i < 26; i++) {
+      const x = r() * 200, h = 35 + r() * 55, bend = (r() - 0.5) * 30;
+      parts.push(`<path d="M${x.toFixed(1)} 102 Q${(x + bend * 0.4).toFixed(1)} ${(100 - h * 0.55).toFixed(1)} ${(x + bend).toFixed(1)} ${(100 - h).toFixed(1)}" stroke-width="${(2 + r() * 3).toFixed(1)}"/>`);
+    }
+    const bushes = Array.from({ length: 9 }, () => `<ellipse cx="${(r() * 200).toFixed(1)}" cy="${(88 + r() * 10).toFixed(1)}" rx="${(10 + r() * 16).toFixed(1)}" ry="${(8 + r() * 12).toFixed(1)}"/>`).join('');
+    return svg(`<defs><filter id="aqp-blur"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
+      <rect width="200" height="100" fill="#1d4a2a" fill-opacity="0.16"/>
+      <g filter="url(#aqp-blur)" opacity="0.42"><g fill="none" stroke="#1f5a2c" stroke-linecap="round">${parts.join('')}</g><g fill="#245f31">${bushes}</g></g>`);
+  }
+  return '';
+}
+
+// Dirt that shows: an overdue Clean glass task lets algae creep over the glass, an overdue
+// Gravel vacuum leaves specks on the sand. 0 until the task is three-quarters of the way to
+// due, full at about twice its schedule (14 / 21 days if it has none). Hidden tasks never dirty.
+function aqSceneDirt(tank) {
+  if (AQ_HOST.local.get('dirt') === 'off') return { algae: 0, specks: 0 };
+  const level = (id, def) => {
+    const t = (tank.tasks || {})[id];
+    if (!t || t.hidden || !t.lastDone || !t.lastDone.toMillis) return 0;
+    const days = (Date.now() - t.lastDone.toMillis()) / 86400000, freq = Number(t.freqDays) || def;
+    return Math.max(0, Math.min(1, (days / freq - 0.75) / 1.25));
+  };
+  return { algae: Math.round(level('glass', 14) * 100) / 100, specks: Math.round(level('gravel', 21) * 100) / 100 };
+}
+function _aqDirtHtml(tank) {
+  const d = aqSceneDirt(tank), r = _aqSeeded(`${tank.id}|dirt`);
+  // Algae: a green film plus blotches, thickest in the corners and along the bottom
+  const spots = Array.from({ length: 14 }, (_, i) => {
+    const corner = i % 3, x = corner === 0 ? r() * 22 : corner === 1 ? 78 + r() * 22 : r() * 100;
+    const y = corner === 2 ? 55 + r() * 40 : r() * 100, size = 9 + r() * 16;
+    return `radial-gradient(circle at ${x.toFixed(0)}% ${y.toFixed(0)}%, rgba(78,128,40,.55) 0, rgba(78,128,40,.28) ${(size * 0.45).toFixed(0)}%, transparent ${size.toFixed(0)}%)`;
+  }).join(',');
+  const specks = Array.from({ length: 30 }, () =>
+    `<i style="left:${(2 + r() * 96).toFixed(1)}%;bottom:${(4 + r() * 42).toFixed(1)}%;--sz:${(2 + r() * 3).toFixed(1)}px"></i>`).join('');
+  return `<div class="aq-scene-algae" style="--a:${d.algae};background:${spots},linear-gradient(180deg, rgba(110,150,60,.10), rgba(90,140,50,.28))"></div>
+      <div class="aq-scene-specks" style="--s:${d.specks}">${specks}</div>`;
+}
+/** A scene kept mid-swim across a re-render: bring its dirt up to date (fading, not jumping). */
+function aqKeepScene(oldScene, newScene) {
+  if (!oldScene || !newScene || oldScene.dataset.key !== newScene.dataset.key) return;
+  aqSyncSceneDirt(oldScene, newScene);
+  newScene.replaceWith(oldScene);
+}
+function aqSyncSceneDirt(oldScene, newScene) {
+  ['.aq-scene-algae', '.aq-scene-specks'].forEach(sel => {
+    const a = oldScene.querySelector(sel), b = newScene.querySelector(sel);
+    if (a && b) a.setAttribute('style', b.getAttribute('style'));
+  });
+}
+
 /** Mix a #rrggbb colour towards another (t = 0…1). */
 function _aqMix(hex, to, t) {
   const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -135,6 +204,11 @@ function aqLookCardHtml(tank, opts) {
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`, look.waterColor)}</div>
       <div class="aq-form-label">Substrate</div>
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_SANDS, 'sand', look.sand, o => `linear-gradient(180deg, ${o.light[1]} 0 45%, ${o.light[0]} 45%)`, look.sandColor)}</div>
+      <div class="aq-form-label">Background</div>
+      <div class="aq-swatches aq-swatches-5">${AQ_SCENE_POSTERS.map(o => `
+        <button class="aq-swatch${(look.poster || 'none') === o.id ? ' active' : ''}" onclick="aqSetLook('${tank.id}','poster','${o.id}')" aria-label="${o.label} background" title="${o.label}">
+          <span class="aq-swatch-poster" style="${_aqLookVars(tank)}">${aqPosterSvg(o.id)}</span><em>${o.label}</em></button>`).join('')}
+      </div>
       ${inSheet ? aqHardscapePickerHtml(tank) : ''}
       ${inSheet && (aqScenePlants(tank).length || aqSceneHardscape(tank).length) ? '<button class="aq-btn-ghost aq-wide-btn aq-move-plants" onclick="AQ_HOST.closeSheet(); aqArrangePlants(true)">✋ Arrange tank</button>' : ''}
       ${inSheet ? '<button class="aq-btn-primary" onclick="AQ_HOST.closeSheet()">Done</button>' : ''}
@@ -381,7 +455,9 @@ function aqPlantsReset() {
 
 /** The scene (top of a tank's Overview; { compact: true } for the dashboard card). */
 function aqSceneHtml(tank, opts) {
-  const compact = !!(opts && opts.compact);
+  // tv: Fish TV (full screen, no buttons) — otherwise like the full tank
+  const tv = !!(opts && opts.tv), compact = !!(opts && opts.compact) || tv;
+  const look = tank.look || {};
   const fish = aqSceneFish(tank);
   // plants and hardscape, back to front
   const plants = [...aqScenePlants(tank), ...aqSceneHardscape(tank)].sort((a, b) => a.z - b.z);
@@ -397,9 +473,11 @@ function aqSceneHtml(tank, opts) {
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact ? ' aq-scene-compact' : ''}${arranging ? ' aq-scene-arrange' : ''}" data-key="${aqEsc(_aqSeeded(String(arranging) + fish.map(f => f.style + (f.name || '') + f.art).join('|') + plants.map(p => p.style + p.art + (p.flip ? 'f' : '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact && !tv ? ' aq-scene-compact' : ''}${tv ? ' aq-scene-tv' : ''}${arranging ? ' aq-scene-arrange' : ''}" data-key="${aqEsc(_aqSeeded(String(arranging) + fish.map(f => f.style + (f.name || '') + f.art).join('|') + plants.map(p => p.style + p.art + (p.flip ? 'f' : '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${tv ? `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)};width:min(100vw, calc(100dvh * ${_aqSceneAspect(tank).toFixed(2)}))` : compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+      ${look.poster && look.poster !== 'none' ? `<div class="aq-scene-poster">${aqPosterSvg(look.poster)}</div>` : ''}
       <div class="aq-scene-rays"></div>
       ${compact ? '' : '<button class="aq-scene-edit" onclick="event.stopPropagation(); aqOpenLookSheet()" aria-label="Change the tank\'s look"><span class="aq-pencil">✎</span></button>'}
+      ${compact || (!fish.length && !plants.length) ? '' : '<button class="aq-scene-edit aq-scene-tvbtn" onclick="event.stopPropagation(); aqFishTv(true)" aria-label="Fish TV: watch your tank full screen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4"/></svg></button>'}
       ${compact || (!fish.length && !plants.length) ? '' : '<button class="aq-scene-edit aq-scene-share" onclick="event.stopPropagation(); aqShareTank()" aria-label="Share a picture of your tank"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>'}
       <div class="aq-scene-bubbles"><i></i><i></i><i></i><i></i><i></i></div>
       <svg class="aq-scene-sand aq-scene-sand-back" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
@@ -410,7 +488,8 @@ function aqSceneHtml(tank, opts) {
       <svg class="aq-scene-sand" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 10 C 15 7, 28 13, 42 10 S 66 6, 80 11 S 95 12, 100 9 L100 20 L0 20 Z" class="aq-sand-front"/>
       </svg>
-      ${!fish.length ? `<div class="aq-scene-empty">${compact ? '' : (tank.fish || []).length ? 'Your fish don\'t have pictures yet — more are on the way 🎨'
+      ${_aqDirtHtml(tank)}
+      ${!fish.length && !tv ? `<div class="aq-scene-empty">${compact ? '' : (tank.fish || []).length ? 'Your fish don\'t have pictures yet — more are on the way 🎨'
         : `<div>Add fish and they'll swim in here<button class="aq-scene-add" onclick="event.stopPropagation(); aqOpenGuide('fish')" aria-label="Add fish">＋</button></div>`}</div>` : ''}
       ${murky ? '<div class="aq-scene-murk"></div>' : ''}
     </div>
@@ -445,5 +524,6 @@ window.aqSceneAspect = _aqSceneAspect;
 window.aqSceneTap = aqSceneTap;
 window.aqSceneFish = aqSceneFish;
 window.aqScenePlants = aqScenePlants;
+Object.assign(window, { aqPosterSvg, aqSceneDirt, aqKeepScene, aqSyncSceneDirt, AQ_SCENE_POSTERS });
 window.aqSceneHardscape = aqSceneHardscape;
 Object.assign(window, { aqStopArranging, aqArrangePlants, aqPlantDragStart, aqPlantsReset });
