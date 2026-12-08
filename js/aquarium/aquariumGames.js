@@ -8,12 +8,18 @@
  *   feed   Feeding frenzy — tap to drop flakes, the fish chase them. Flakes that
  *          reach the sand cloud the water; too many and the round is over.
  *   glass  Glass rush — algae blooms on the glass; swipe it off before it spreads.
+ *   spot   Spot the fish — a name pops up; tap that fish before time runs out.
+ *   bubble Bubble pop — pop the rising bubbles for a minute; golden ones are worth more.
  */
 
 const AQ_GAMES = [
   { id: 'feed', icon: '🍤', name: 'Feeding frenzy', blurb: 'Tap to drop flakes and let your fish catch them. Don\'t let food sink to the sand!' },
   { id: 'glass', icon: '🧽', name: 'Glass rush', blurb: 'Algae is blooming on the glass. Swipe it away before it spreads.' },
+  { id: 'spot', icon: '🔍', name: 'Spot the fish', blurb: 'A name pops up. Tap that fish before time runs out!' },
+  { id: 'bubble', icon: '🫧', name: 'Bubble pop', blurb: 'A calm one: pop bubbles for a minute. Golden ones are worth more.' },
 ];
+const AQ_SPOT_LIVES = 3;
+const AQ_BUBBLE_TIME = 60;
 const AQ_GAME_LIVES = 5;            // flakes that may reach the sand
 const AQ_GLASS_LIMIT = 0.2;         // share of the glass that may turn green
 const AQ_SAND_Y = 0.87;             // where the sand starts, as a share of the tank's height
@@ -29,6 +35,28 @@ function _aqGameSetBest(tankId, id, score) {
 /** Whether the tank has fish that can play (feeding frenzy needs swimmers). */
 function aqGameCanFeed(scene) { return !!(scene && scene.querySelector('.aq-swimmer:not(.aq-glass)')); }
 
+/** What a swimmer answers to in Spot the fish: its own name, or its species. */
+function _aqSpotLabel(el) { return el.dataset.name || (el.getAttribute('aria-label') || '').replace(/ on the glass$/, ''); }
+function _aqSpotSpecies(el) { const a = (el.getAttribute('aria-label') || '').replace(/ on the glass$/, ''); return el.dataset.name ? a.slice(el.dataset.name.length + 2) : a; }
+
+/** The things to find: each named fish, and each species (needs at least two to be a game). */
+function aqSpotTargets(scene) {
+  const els = scene ? [...scene.querySelectorAll('.aq-swimmer')] : [];
+  const out = new Map();
+  els.forEach(el => {
+    const sp = _aqSpotSpecies(el);
+    if (sp && !out.has('sp:' + sp)) out.set('sp:' + sp, { label: sp, named: false });
+    if (el.dataset.name) out.set('n:' + el.dataset.name, { label: el.dataset.name, named: true, sp });
+  });
+  return [...out.values()];
+}
+
+function _aqGameOff(id, scene) {
+  if (id === 'feed' && !aqGameCanFeed(scene)) return 'Add fish with pictures to play this one';
+  if (id === 'spot' && aqSpotTargets(scene).length < 2) return 'Needs two kinds of fish (or a named fish) to play';
+  return '';
+}
+
 // ── Menu ────────────────────────────────────────────────────────
 function aqGameMenu(on) {
   const tv = document.querySelector('.aq-tv'); if (!tv) return;
@@ -39,14 +67,14 @@ function aqGameMenu(on) {
   menu.className = 'aq-game-menu';
   menu.innerHTML = `<div class="aq-game-card">
       <div class="aq-game-title">Play with your tank</div>
-      ${AQ_GAMES.map(g => {
-        const off = g.id === 'feed' && !aqGameCanFeed(scene), best = aqGameBest(tankId, g.id);
+      <div class="aq-game-picks">${AQ_GAMES.map(g => {
+        const off = _aqGameOff(g.id, scene), best = aqGameBest(tankId, g.id);
         return `<button class="aq-game-pick" onclick="aqGameStart('${g.id}')"${off ? ' disabled' : ''}>
           <span class="aq-game-pick-icon">${g.icon}</span>
-          <span class="aq-game-pick-text"><b>${g.name}</b><span>${off ? 'Add fish with pictures to play this one' : g.blurb}</span></span>
+          <span class="aq-game-pick-text"><b>${g.name}</b><span>${off || g.blurb}</span></span>
           ${best ? `<span class="aq-game-pick-best">Best<br><b>${best}</b></span>` : ''}
         </button>`;
-      }).join('')}
+      }).join('')}</div>
       <div class="aq-game-note">Just for fun: nothing here is logged as real care.</div>
       <button class="aq-game-ghost" onclick="aqGameMenu(false)">Back to TV</button>
     </div>`;
@@ -72,7 +100,7 @@ function aqGameStart(id) {
   hud.addEventListener('click', e => e.stopPropagation());
   tv.querySelector('.aq-tv-stage').appendChild(hud);
   _aqGame = { id, tv, scene, layer, hud, tankId: _aqTv.tankId, score: 0, t: 0, last: 0, raf: 0, over: false };
-  (id === 'feed' ? _aqFeedInit : _aqGlassInit)(_aqGame);
+  AQ_GAME_RUN[id].init(_aqGame);
   _aqGameHud();
   _aqGame.last = performance.now();
   _aqGame.raf = requestAnimationFrame(_aqGameFrame);
@@ -83,7 +111,7 @@ function _aqGameFrame(now) {
   const g = _aqGame; if (!g || g.over) return;
   const dt = Math.min(0.05, Math.max(0, (now - g.last) / 1000)); g.last = now; g.t += dt;
   const W = g.scene.offsetWidth, H = g.scene.offsetHeight;
-  if (W && H) (g.id === 'feed' ? _aqFeedStep : _aqGlassStep)(g, dt, W, H);
+  if (W && H) AQ_GAME_RUN[g.id].step(g, dt, W, H);
   if (_aqGame === g && !g.over) g.raf = requestAnimationFrame(_aqGameFrame);
 }
 
@@ -98,10 +126,14 @@ function _aqGameHud() {
   const g = _aqGame; if (!g) return;
   g.hud.querySelector('.aq-game-score').textContent = g.score;
   const m = g.hud.querySelector('.aq-game-meter');
-  m.classList.toggle('aq-meter-bar', g.id === 'glass');
-  if (g.id === 'feed') {
-    m.innerHTML = Array.from({ length: AQ_GAME_LIVES }, (_, i) => `<i class="${i < g.misses ? 'gone' : ''}"></i>`).join('');
-    m.title = 'Clear water left';
+  m.classList.toggle('aq-meter-bar', g.id === 'glass' || g.id === 'bubble');
+  if (g.id === 'feed' || g.id === 'spot') {
+    const n = g.id === 'feed' ? AQ_GAME_LIVES : AQ_SPOT_LIVES;
+    m.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < g.misses ? 'gone' : ''}${g.id === 'spot' ? ' heart' : ''}"></i>`).join('');
+    m.title = g.id === 'feed' ? 'Clear water left' : 'Tries left';
+  } else if (g.id === 'bubble') {
+    m.innerHTML = `<i class="time" style="width:${Math.max(0, 100 - g.t / AQ_BUBBLE_TIME * 100).toFixed(1)}%"></i>`;
+    m.title = 'Time left';
   } else {
     m.innerHTML = `<i style="width:${Math.min(100, g.cover / AQ_GLASS_LIMIT * 100).toFixed(0)}%"></i>`;
     m.title = 'How green the glass is';
@@ -364,4 +396,128 @@ function _aqGlassStep(g, dt, W, H) {
     'Algae is easiest to beat when it\'s small. A quick wipe each week stops it taking hold.');
 }
 
-Object.assign(window, { AQ_GAMES, aqGameMenu, aqGameStart, aqGameQuit, aqGameBest, _aqGamePoint });
+// ── Spot the fish ───────────────────────────────────────────────
+// The fish keep swimming as normal; a name pops up and the player taps that fish.
+function _aqSpotInit(g) {
+  g.misses = 0; g.round = 0; g.targets = aqSpotTargets(g.scene);
+  g.layer.insertAdjacentHTML('beforeend', '<div class="aq-spot-ask"><span class="aq-spot-q"></span><i class="aq-spot-timer"><b></b></i></div>');
+  g.layer.addEventListener('pointerdown', e => _aqSpotTap(g, e.clientX, e.clientY));
+  _aqSpotNext(g);
+}
+
+function _aqSpotNext(g) {
+  const prev = g.ask;
+  let pick;
+  do { pick = g.targets[Math.floor(Math.random() * g.targets.length)]; } while (g.targets.length > 1 && prev && pick.label === prev.label);
+  g.ask = pick; g.round++;
+  g.limit = Math.max(2.4, 6 - g.round * 0.22); g.left = g.limit;
+  const q = g.layer.querySelector('.aq-spot-q');
+  q.innerHTML = `Find ${pick.named ? '<b></b>' : 'a <b></b>'}`;
+  q.querySelector('b').textContent = pick.label;
+  const ask = g.layer.querySelector('.aq-spot-ask');
+  ask.classList.remove('aq-spot-new'); void ask.offsetWidth; ask.classList.add('aq-spot-new');
+}
+
+/** Does this swimmer answer to what was asked? */
+function _aqSpotIs(g, el) {
+  return g.ask.named ? el.dataset.name === g.ask.label : _aqSpotSpecies(el) === g.ask.label;
+}
+
+function _aqSpotTap(g, cx, cy) {
+  if (g.over || g.wait) return;
+  // the swimmer nearest the tap, with a little room around small fish
+  let hit = null, best = Infinity;
+  g.scene.querySelectorAll('.aq-swimmer').forEach(el => {
+    const r = el.getBoundingClientRect(), pad = Math.max(10, Math.min(r.width, r.height) * 0.3);
+    if (cx < r.left - pad || cx > r.right + pad || cy < r.top - pad || cy > r.bottom + pad) return;
+    const d = Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2));
+    if (d < best) { best = d; hit = el; }
+  });
+  const p = _aqGamePoint(g.scene, cx, cy);
+  if (!hit) { _aqGamePop(g, p.x, p.y, '·', 'aq-game-pop-miss'); return; }    // tapped water: no penalty
+  if (_aqSpotIs(g, hit)) {
+    const quick = g.left > g.limit * 0.55;
+    g.score += quick ? 2 : 1; _aqGameHud();
+    _aqGamePop(g, p.x, p.y, quick ? '✓ +2' : '✓ +1', quick ? 'aq-game-pop-gold' : '');
+    _aqSpotFlash(hit, 'aq-spot-right');
+    _aqSpotNext(g);
+  } else _aqSpotWrong(g, `That's ${hit.dataset.name ? hit.dataset.name : 'a ' + _aqSpotSpecies(hit)}`, p);
+}
+
+function _aqSpotFlash(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 1200); }
+
+function _aqSpotWrong(g, text, p) {
+  g.misses++; _aqGameHud();
+  const W = g.scene.offsetWidth, H = g.scene.offsetHeight;
+  _aqGamePop(g, p ? p.x : W / 2, p ? p.y : H / 2, text, 'aq-game-pop-wrong');
+  // show where the right one was
+  g.scene.querySelectorAll('.aq-swimmer').forEach(el => { if (_aqSpotIs(g, el)) _aqSpotFlash(el, 'aq-spot-show'); });
+  if (g.misses >= AQ_SPOT_LIVES) {
+    g.wait = true;
+    setTimeout(() => _aqGameOver('Good spotting!', 'Knowing your fish by sight helps you notice when one is missing, hiding or not quite right.'), 1100);
+    return;
+  }
+  g.wait = true;
+  setTimeout(() => { if (_aqGame === g && !g.over) { g.wait = false; _aqSpotNext(g); } }, 1100);
+}
+
+function _aqSpotStep(g, dt) {
+  if (g.wait) return;
+  g.left -= dt;
+  const bar = g.layer.querySelector('.aq-spot-timer b');
+  bar.style.width = `${Math.max(0, g.left / g.limit * 100).toFixed(1)}%`;
+  bar.classList.toggle('low', g.left < g.limit * 0.3);
+  if (g.left <= 0) _aqSpotWrong(g, 'Too slow!');
+}
+
+// ── Bubble pop ──────────────────────────────────────────────────
+function _aqBubbleInit(g) {
+  g.bubbles = []; g.spawnIn = 0; g.combo = 0; g.lastPop = -9;
+  g.layer.insertAdjacentHTML('beforeend', '<div class="aq-game-hint">Pop the bubbles!</div>');
+  g.layer.addEventListener('pointerdown', e => {
+    if (g.over) return;
+    const p = _aqGamePoint(g.scene, e.clientX, e.clientY);
+    const hint = g.layer.querySelector('.aq-game-hint'); if (hint) hint.remove();
+    let hit = null, best = Infinity;
+    g.bubbles.forEach(b => { const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < b.r + 12 && d < best) { best = d; hit = b; } });
+    if (!hit) return;
+    hit.popped = true;
+    hit.el.classList.add('aq-bubble-popped'); setTimeout(() => hit.el.remove(), 260);
+    g.combo = g.t - g.lastPop < 0.7 ? g.combo + 1 : 1; g.lastPop = g.t;
+    const pts = (hit.gold ? 5 : 1) * Math.min(3, Math.ceil(g.combo / 3));
+    g.score += pts; _aqGameHud();
+    _aqGamePop(g, hit.x, hit.y, `+${pts}${g.combo >= 3 ? ' combo!' : ''}`, hit.gold ? 'aq-game-pop-gold' : '');
+  });
+}
+
+function _aqBubbleStep(g, dt, W, H) {
+  g.spawnIn -= dt;
+  if (g.spawnIn <= 0) {
+    g.spawnIn = Math.max(0.2, 0.42 - g.t * 0.004) * (0.6 + Math.random() * 0.8);
+    const gold = Math.random() < 0.07;
+    const r = W * (gold ? 0.028 : 0.018 + Math.random() * 0.03) * Math.max(0.65, 1 - g.t / 150);
+    const el = document.createElement('i'); el.className = `aq-bubble${gold ? ' aq-bubble-gold' : ''}`;
+    g.layer.appendChild(el);
+    g.bubbles.push({ el, gold, r, x: W * (0.06 + Math.random() * 0.88), y: H * 0.9 + r, phase: Math.random() * 6,
+      speed: H * (0.14 + Math.random() * 0.1) * (1 + g.t / 90) * (gold ? 1.35 : 1) });
+  }
+  g.bubbles.forEach(b => {
+    if (b.popped) return;
+    b.phase += dt * 2.4; b.y -= b.speed * dt; b.x += Math.sin(b.phase) * W * 0.02 * dt;
+    b.el.style.left = `${(b.x / W * 100).toFixed(2)}%`; b.el.style.top = `${(b.y / H * 100).toFixed(2)}%`;
+    b.el.style.width = b.el.style.height = `${(b.r * 2).toFixed(1)}px`;
+    if (b.y < -b.r) { b.gone = true; b.el.remove(); }
+  });
+  g.bubbles = g.bubbles.filter(b => !b.gone && !b.popped);
+  _aqGameHud();
+  if (g.t >= AQ_BUBBLE_TIME) _aqGameOver('Time\'s up!', 'Bubbles at the surface mean oxygen is getting into the water, which your fish need to breathe.');
+}
+
+const AQ_GAME_RUN = {
+  feed: { init: _aqFeedInit, step: _aqFeedStep },
+  glass: { init: _aqGlassInit, step: _aqGlassStep },
+  spot: { init: _aqSpotInit, step: _aqSpotStep },
+  bubble: { init: _aqBubbleInit, step: _aqBubbleStep },
+};
+
+Object.assign(window, { aqSpotTargets, AQ_GAMES, aqGameMenu, aqGameStart, aqGameQuit, aqGameBest, _aqGamePoint });
