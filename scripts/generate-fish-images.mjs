@@ -346,8 +346,15 @@ async function draw([file, species, look, opts]) {
   try {
     let res, json;
     for (let attempt = 1; ; attempt++) {   // Google rate-limits bursts: wait and retry
-      res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      json = await res.json();
+      try {   // a request Google never answers would otherwise wait forever
+        res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+        json = await res.json();
+      } catch (e) {
+        if (e.name !== 'TimeoutError' && e.name !== 'AbortError') throw e;
+        if (attempt === 5) throw new Error('no answer from Google after 5 tries');
+        log('no answer after 2 min, asking again…');
+        continue;
+      }
       const gotImage = res.ok && (json.candidates?.[0]?.content?.parts || []).some(p => p.inlineData);
       if (gotImage || attempt === 5 || (res.status !== 429 && !res.ok)) break;
       if (res.ok) { log('no picture, asking again…'); continue; }   // replied with text only
