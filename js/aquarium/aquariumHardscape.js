@@ -23,7 +23,7 @@ const AQ_HARDSCAPE = [
   ['slate',               'Slate',               'rock', [13, 17]],
   ['river-pebbles',       'River pebbles',       'rock', [8, 10]],
 ];
-const AQ_HARDSCAPE_ART = new Set(['manzanita', 'spider-wood']);
+const AQ_HARDSCAPE_ART = new Set(['dragon-stone', 'manzanita', 'mopani-wood', 'redmoor-root', 'seiryu-stone', 'spider-wood']);
 const AQ_SCENE_MAX_HARDSCAPE = 8;
 
 const aqHardscapeItem = slug => AQ_HARDSCAPE.find(h => h[0] === slug) || null;
