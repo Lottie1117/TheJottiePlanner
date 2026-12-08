@@ -1025,12 +1025,21 @@ html.dark .aq-swatch-poster { background: linear-gradient(180deg, var(--w1d, #2B
 .aq-scene-tvbtn { right: 88px; }
 .aq-tv { position: fixed; inset: 0; z-index: 10000; background: #000; display: flex; align-items: center; justify-content: center; cursor: none; }
 .aq-tv.aq-tv-show { cursor: auto; }
-.aq-tv .aq-scene { height: auto; max-height: 100dvh; margin: 0; border: none; border-radius: 0; box-shadow: none; }
+.aq-tv-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.aq-tv .aq-scene { height: auto; max-height: 100dvh; width: min(100vw, calc(100dvh * var(--tvar))); margin: 0; border: none; border-radius: 0; box-shadow: none; }
+/* Phone held upright: draw the tank sideways so turning the phone gives a full-screen tank */
+@media (orientation: portrait) {
+  .aq-tv.aq-tv-side .aq-tv-stage { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); }
+  .aq-tv.aq-tv-side .aq-scene { max-height: 100vw; width: min(100dvh, calc(100vw * var(--tvar))); }
+  .aq-tv.aq-tv-side .aq-tv-turn { display: none; }
+}
+@media (orientation: landscape) { .aq-tv-rot { display: none; } }
+.aq-tv-btns { display: flex; gap: 8px; }
 .aq-tv-turn { position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: rgba(255,255,255,.55);
   font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; }
 @media (orientation: portrait) { .aq-tv.aq-tv-show .aq-tv-turn { opacity: 1; } }
 .aq-tv-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: max(14px, env(safe-area-inset-top)) 18px 14px; background: linear-gradient(180deg, rgba(0,0,0,.55), transparent);
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(0,0,0,.55), transparent);
   color: #fff; font-weight: 800; font-size: 15px; opacity: 0; transform: translateY(-8px); transition: opacity .3s, transform .3s; pointer-events: none; }
 .aq-tv.aq-tv-show .aq-tv-bar { opacity: 1; transform: none; pointer-events: auto; }
 .aq-tv-bar button { border: none; border-radius: 99px; padding: 8px 14px; background: rgba(255,255,255,.92); color: #222; font: inherit; font-size: 14px; cursor: pointer; }

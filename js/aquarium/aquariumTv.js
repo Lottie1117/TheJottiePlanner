@@ -14,15 +14,22 @@ function aqFishTv(on) {
   el.className = 'aq-tv';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', `Fish TV: ${tank.name || 'Tank'}`);
-  el.innerHTML = `${aqSceneHtml(tank, { tv: true })}
-    <div class="aq-tv-bar"><span>${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</span><button onclick="aqFishTv(false)">✕ Exit</button></div>
-    <div class="aq-tv-turn">Turn your phone sideways for a bigger tank</div>`;
+  // The installed app is held upright, so if the phone can't be turned to landscape
+  // the tank is drawn sideways instead (↻ puts it back upright, remembered).
+  if (AQ_HOST.local.get('tvUpright') !== '1') el.classList.add('aq-tv-side');
+  el.innerHTML = `<div class="aq-tv-stage">${aqSceneHtml(tank, { tv: true })}
+    <div class="aq-tv-bar"><span>${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</span>
+      <span class="aq-tv-btns"><button class="aq-tv-rot" onclick="aqTvRotate()" aria-label="Turn the tank">↻</button><button onclick="aqFishTv(false)">✕ Exit</button></span></div>
+    <div class="aq-tv-turn">Tap ↻ to turn the tank sideways</div></div>`;
   el.addEventListener('click', e => { if (!e.target.closest('.aq-tv-bar button')) _aqTvShowBar(); });
   document.body.appendChild(el);
   document.body.classList.add('aq-tv-open');
   _aqTv = { el, lock: null, hideTimer: null, tankId: tank.id };
   _aqTvShowBar();
-  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  if (el.requestFullscreen) el.requestFullscreen().then(() => {
+    // Android: in full screen the phone can be asked to go landscape
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+  }).catch(() => {});
   _aqTvWake();
   document.addEventListener('keydown', _aqTvKey);
   document.addEventListener('fullscreenchange', _aqTvFsChange);
@@ -42,6 +49,14 @@ async function _aqTvWake() {
   try { _aqTv.lock = await navigator.wakeLock.request('screen'); } catch (e) { /* not allowed here */ }
 }
 
+/** Switch between the tank drawn sideways (turn the phone) and upright. */
+function aqTvRotate() {
+  if (!_aqTv) return;
+  const side = _aqTv.el.classList.toggle('aq-tv-side');
+  AQ_HOST.local.set('tvUpright', side ? '0' : '1');
+  _aqTvShowBar();
+}
+
 function _aqTvKey(e) { if (e.key === 'Escape') _aqTvClose(); }
 function _aqTvFsChange() { if (_aqTv && !document.fullscreenElement && _aqTv.wasFull) _aqTvClose(); else if (_aqTv && document.fullscreenElement) _aqTv.wasFull = true; }
 
@@ -53,6 +68,7 @@ function _aqTvClose() {
   document.removeEventListener('fullscreenchange', _aqTvFsChange);
   document.removeEventListener('visibilitychange', _aqTvWake);
   if (tv.lock) tv.lock.release().catch(() => {});
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* not supported */ }
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   tv.el.remove();
   document.body.classList.remove('aq-tv-open');
@@ -68,4 +84,4 @@ aqOnUpdate(() => {
   if (old.dataset.key === fresh.dataset.key) aqSyncSceneDirt(old, fresh); else old.replaceWith(fresh);
 });
 
-window.aqFishTv = aqFishTv;
+Object.assign(window, { aqFishTv, aqTvRotate });
