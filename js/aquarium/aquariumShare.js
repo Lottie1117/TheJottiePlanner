@@ -52,7 +52,7 @@ async function aqTankCardCanvas(tank) {
   const water = dark ? [v('--w1d') || '#2B5C70', v('--w2d') || '#1F4A5E', v('--w3d') || '#163847'] : [v('--w1') || '#CFEFF6', v('--w2') || '#9ED8E8', v('--w3') || '#6DBCD6'];
   const sand = dark ? [v('--s1d') || '#9C7F55', v('--s2d') || '#B8986A'] : [v('--s1') || '#E6C48A', v('--s2') || '#F1D9A8'];
   const sr = scene.getBoundingClientRect();
-  const plantImgs = [...scene.querySelectorAll('.aq-plant img')].map(img => ({ img, r: img.getBoundingClientRect() }));
+  const plantImgs = [...scene.querySelectorAll('.aq-plant img')].map(img => ({ img, r: img.getBoundingClientRect(), flip: !!img.closest('.aq-hs-flip') }));
   const fish = [...scene.querySelectorAll('.aq-swimmer img')].map(img => ({ img, r: img.getBoundingClientRect(), flip: _aqFlipped(img, scene) }));
 
   // Size: the tank in its real shape, then the fish and plant names; the card grows to fit (square at least)
@@ -105,7 +105,12 @@ async function aqTankCardCanvas(tank) {
   curve([[0, 6], [12, 2], [22, 9], [35, 5], [48, 1], [58, 1], [70, 6], [82, 11], [90, 9], [100, 4]], sand[0]);
   // plants, between the back and front sand like in the app
   const pims = await Promise.all(plantImgs.map(p => _aqLoadImg(p.img.src)));
-  plantImgs.forEach((p, i) => { if (pims[i]) ctx.drawImage(pims[i], tx + (p.r.left - sr.left) * sx, ty + (p.r.top - sr.top) * sy, p.r.width * sx, p.r.height * sy); });
+  plantImgs.forEach((p, i) => {
+    if (!pims[i]) return;
+    const x = tx + (p.r.left - sr.left) * sx, y = ty + (p.r.top - sr.top) * sy, w = p.r.width * sx, h = p.r.height * sy;
+    if (p.flip) { ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(pims[i], 0, 0, w, h); ctx.restore(); }
+    else ctx.drawImage(pims[i], x, y, w, h);
+  });
   curve([[0, 10], [15, 7], [28, 13], [42, 10], [56, 7], [66, 6], [80, 11], [94, 16], [95, 12], [100, 9]], sand[1]);
   // fish where they are right now
   const imgs = await Promise.all(fish.map(f => _aqLoadImg(f.img.src)));
