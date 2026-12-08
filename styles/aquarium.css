@@ -436,6 +436,19 @@ html.dark .aq-sand-back { fill: var(--s1d, #9C7F55); } html.dark .aq-sand-front 
 .aq-plant-floating img { transform-origin: 50% 0; }
 @keyframes aq-sway { from { transform: rotate(calc(var(--sway) * -1)); } to { transform: rotate(var(--sway)); } }
 @media (prefers-reduced-motion: reduce) { .aq-plant img { animation: none !important; } }
+/* Moving plants: plants pick up, fish fade back */
+.aq-scene-arrange .aq-plant { pointer-events: auto; cursor: grab; touch-action: none; z-index: 3; }
+.aq-scene-arrange .aq-plant img { animation: none; outline: 2px dashed rgba(255,255,255,.85); outline-offset: 2px; border-radius: 8px; }
+.aq-scene-arrange .aq-plant.aq-plant-lifted { z-index: 6; cursor: grabbing; }
+.aq-scene-arrange .aq-plant.aq-plant-lifted img { transform: scale(1.05); filter: drop-shadow(0 6px 10px rgba(0,0,0,.25)); }
+.aq-scene-arrange .aq-swimmer, .aq-scene-arrange .aq-scene-bubbles { opacity: .25; pointer-events: none; }
+.aq-scene-arrange .aq-scene-edit { display: none; }
+.aq-arrange-bar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 7; display: flex; align-items: center; gap: 6px;
+  padding: 5px 5px 5px 12px; border-radius: 99px; background: rgba(255,255,255,.92); color: #2A2340; font-size: 12.5px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.aq-arrange-bar span { flex: 1; min-width: 0; }
+.aq-arrange-bar button { border: none; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; background: transparent; color: var(--primary); }
+.aq-arrange-bar .aq-arrange-done { background: var(--primary); color: #fff; }
+.aq-move-plants { margin: 12px 0 8px; }
 
 /* Swimmers: drift right then back (flipping to face the way they swim), with a gentle bob */
 .aq-swimmer { position: absolute; cursor: pointer; animation: aq-swim var(--dur) ease-in-out infinite; animation-delay: var(--delay); }
