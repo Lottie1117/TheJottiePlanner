@@ -204,7 +204,7 @@ function aqSceneFish(tank) {
 // sand, so it suits any sand colour). Tall background plants go towards the sides,
 // floating plants hang from the surface. Heights are % of the tank's height.
 const AQ_PLANT_SIZE = { background: [58, 72], midground: [36, 46], foreground: [17, 23], attach: [24, 32], floating: [34, 40] };
-const AQ_PLANT_SIZE_ART = { 'java-moss': [14, 18], 'christmas-moss': [14, 18], 'dwarf-baby-tears': [12, 15], 'marimo-moss-ball': [11, 14] };   // pictures wider than tall
+const AQ_PLANT_SIZE_ART = { 'java-moss': [14, 18], 'christmas-moss': [14, 18], 'dwarf-baby-tears': [12, 15], 'marimo-moss-ball': [11, 14], 'duckweed': [24, 28], 'salvinia': [22, 26] };   // pictures wider than tall
 const AQ_SCENE_MAX_PLANTS = 10;
 // Pictures drawn differently from where the guide says the plant lives (water sprite can float, but its picture is planted)
 const AQ_PLANT_SCENE_WHERE = { 'water-sprite': 'midground' };
