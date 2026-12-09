@@ -58,6 +58,7 @@ function aqToolsHtml(tank) {
       <div class="aq-setup-title">🧰 Tools</div>
     </div>
     <div class="aq-tools">
+      ${_aqToolTile('aqOpenAquascape()', '🪴', 'Aquascape', 'Design your living tank')}
       ${_aqToolTile('aqOpenSettle()', '🫧', 'Settling-in timer', run ? 'Running now' : 'Bringing fish home')}
       ${AQ_HOST.has('dosing') ? _aqToolTile("aqToolOpen('dosing')", '🧴', 'Dose calculator', 'Any product, any amount of water') : ''}
       ${AQ_HOST.has('dosing') ? _aqToolTile("aqToolOpen('courses')", '💊', 'Medication courses', aqCourses(tank).length ? `${aqCourses(tank).length} running` : 'Track a treatment') : ''}

@@ -102,6 +102,16 @@ async function _aqDrawTank(ctx, tank, snap, tx, ty, tw, th) {
     ctx.drawImage(pims[i], -w / 2, -h / 2, w, h); ctx.restore();
   });
   curve([[0, 10], [15, 7], [28, 13], [42, 10], [56, 7], [66, 6], [80, 11], [94, 16], [95, 12], [100, 9]], sand[1]);
+  // substrate grain (sand, gravel, aquasoil, pebbles) over the front sand
+  if (typeof aqSubstrate === 'function') {
+    const [gid, , gspec] = aqSubstrate(tank), gim = await _aqLoadImg(aqGrainUri(gid));
+    const pat = gim && ctx.createPattern(gim, 'repeat');
+    if (pat) {
+      const k = tw * gspec.pct / 100 / AQ_GRAIN_T;
+      if (pat.setTransform) pat.setTransform(new DOMMatrix().translate(tx, sy0).scale(k));
+      curve([[0, 10], [15, 7], [28, 13], [42, 10], [56, 7], [66, 6], [80, 11], [94, 16], [95, 12], [100, 9]], pat);
+    }
+  }
   // fish where they are right now
   const imgs = await Promise.all(fish.map(f => _aqLoadImg(f.src)));
   fish.forEach((f, i) => {
@@ -201,7 +211,7 @@ const _aqShare = { snap: null, format: null, blob: null, url: null };
 
 const _aqRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 /** Mixes colour a towards b (t = 0 → a, 1 → b); falls back to a when a colour isn't #rrggbb. */
-function _aqMix(a, b, t) {
+function _aqMixSafe(a, b, t) {
   const x = _aqRgb(a), y = _aqRgb(b); if (!x || !y) return a;
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
@@ -210,8 +220,8 @@ function _aqMix(a, b, t) {
 function _aqBackdrop(ctx, W, H, snap, seedKey) {
   const [w1, w2, w3] = snap.water, deep = snap.dark ? '#0b1a22' : '#1d4b5c';
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, _aqMix(w1, '#ffffff', snap.dark ? 0.05 : 0.35)); g.addColorStop(0.45, w2);
-  g.addColorStop(1, _aqMix(w3, deep, 0.55));
+  g.addColorStop(0, _aqMixSafe(w1, '#ffffff', snap.dark ? 0.05 : 0.35)); g.addColorStop(0.45, w2);
+  g.addColorStop(1, _aqMixSafe(w3, deep, 0.55));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const r = _aqSeeded(seedKey), U = Math.min(W, H);
   // light falling from the surface
