@@ -55,7 +55,7 @@ const AQ_HARDSCAPE = [
   ['speckled-pebbles',            'Speckled pebbles',    'rock', [8, 10],  'Group'],
   ['speckled-pebbles--single',    'Speckled pebbles',    'rock', [5, 6],   'One pebble'],
 ];
-const AQ_HARDSCAPE_ART = new Set(['dragon-stone', 'manzanita', 'mopani-wood', 'redmoor-root', 'seiryu-stone', 'spider-wood', 'malaysian-driftwood', 'cholla-wood', 'pagoda-stone', 'lava-rock', 'slate', 'river-pebbles']);
+const AQ_HARDSCAPE_ART = new Set(AQ_HARDSCAPE.map(h => h[0]));   // every piece has a picture (add a slug here only once its picture exists)
 const AQ_SCENE_MAX_HARDSCAPE = 16;
 
 const aqHardscapeItem = slug => AQ_HARDSCAPE.find(h => h[0] === slug) || null;
@@ -73,8 +73,8 @@ let _aqHsOpen = null;   // the kind whose shapes are showing in the picker
 function aqHardscapePickerHtml(tank) {
   const kinds = AQ_HARDSCAPE.filter(h => !h[0].includes('--') && aqHardscapeShapes(h[0]).length);
   if (!kinds.length) return '';
-  const have = {};
-  (tank.hardscape || []).forEach(h => { const t = aqHardscapeType(h.name); have[t] = (have[t] || 0) + 1; have[h.name] = (have[h.name] || 0) + 1; });
+  const have = {}, haveKind = {};   // per shape, and per kind
+  (tank.hardscape || []).forEach(h => { const t = aqHardscapeType(h.name); haveKind[t] = (haveKind[t] || 0) + 1; have[h.name] = (have[h.name] || 0) + 1; });
   const full = (tank.hardscape || []).length >= AQ_SCENE_MAX_HARDSCAPE;
   const shapesHtml = type => {
     const shapes = aqHardscapeShapes(type);
@@ -98,10 +98,10 @@ function aqHardscapePickerHtml(tank) {
       <div class="aq-hs-grid">${list.map(([slug, name]) => {
         const n = aqHardscapeShapes(slug).length;
         return `
-        <button class="aq-hs-tile${have[slug] ? ' aq-hs-have' : ''}${open === slug ? ' aq-hs-open' : ''}" onclick="aqHardscapeKind('${tank.id}','${slug}')"${full && n === 1 ? ' disabled' : ''}
+        <button class="aq-hs-tile${haveKind[slug] ? ' aq-hs-have' : ''}${open === slug ? ' aq-hs-open' : ''}" onclick="aqHardscapeKind('${tank.id}','${slug}')"${full && n === 1 ? ' disabled' : ''}
           aria-label="${n > 1 ? `${aqEsc(name)}: ${n} shapes` : `Add ${aqEsc(name)}`}"${n > 1 ? ` aria-expanded="${open === slug}"` : ''}>
           <img src="${aqHardscapeArt(slug)}" alt="" draggable="false">
-          <em>${aqEsc(name)}</em>${n > 1 ? `<i class="aq-hs-count">${n} shapes</i>` : ''}${have[slug] ? `<b>${have[slug]}</b>` : ''}
+          <em>${aqEsc(name)}</em>${n > 1 ? `<i class="aq-hs-count">${n} shapes</i>` : ''}${haveKind[slug] ? `<b>${haveKind[slug]}</b>` : ''}
         </button>`; }).join('')}
       </div>
       ${open ? shapesHtml(open) : ''}`;
