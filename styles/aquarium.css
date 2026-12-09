@@ -1530,3 +1530,23 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
 .aq-tool-icon { font-size: 24px; margin-bottom: 4px; }
 .aq-tool-label { font-weight: 700; font-size: 14px; }
 .aq-tool-sub { font-size: 12px; color: var(--muted); }
+
+/* Water tab: "How's the water?" */
+.aq-ws-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.aq-ws-row { display: flex; gap: 12px; align-items: center; margin: 8px 0 12px; }
+.aq-ws-icon { font-size: 28px; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sg-aqua, var(--bg)); flex-shrink: 0; }
+.aq-ws-title { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.aq-ws-sub { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.aq-ws-more { font-size: 13px; line-height: 1.45; margin: -4px 0 10px; color: var(--muted); }
+.aq-ws-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.aq-ws-btns button { margin: 0; padding: 11px 8px; font-size: 14px; }
+.aq-ws .aq-link-btn { margin-top: 10px; }
+#aquarium-section .aq-ws-calm .aq-ws-icon { background: var(--sg-foam); }
+#aquarium-section .aq-ws-alert { background: var(--sg-alert); border-color: var(--sg-alert-b); }
+#aquarium-section .aq-ws-alert .aq-ws-title { color: var(--sg-alert-t); }
+#aquarium-section .aq-ws-alert .aq-ws-icon { background: rgba(255, 255, 255, 0.5); }
+.aq-water-more {
+  display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0 14px; padding: 12px 16px;
+  border-radius: 14px; border: 1px dashed var(--sg-aqua-b, var(--border)); background: transparent; color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer;
+}
+.aq-water-more-sub { font-weight: 500; font-size: 13px; color: var(--muted); text-align: right; }

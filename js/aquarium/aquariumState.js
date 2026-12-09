@@ -376,6 +376,39 @@ function aqWaterHealth(tank) {
   return { state: worst, label: worst === 'ok' ? 'All in range' : out.join(', ') + ' out of range', out };
 }
 
+/**
+ * "How's the water?" in plain words, for the top of the Water tab:
+ *   { tone: 'calm' | 'gentle' | 'alert' | 'none', icon, title, sub, wc: advice|null, setRanges }
+ * Only ammonia or nitrite above range is 'alert'; everything else stays gentle.
+ */
+function aqWaterSummary(tank) {
+  const lp = tank && tank.lastParams;
+  const ago = lp && lp.at && typeof aqDaysAgo === 'function' ? aqDaysAgo(lp.at) : '';
+  const tested = ago ? `Tested ${ago}` : '';
+  const hasRanges = !!(tank && tank.ideal && Object.keys(tank.ideal).length);
+  const base = { wc: null, setRanges: !hasRanges };
+  if (typeof aqIsCycling === 'function' && aqIsCycling(tank))
+    return { ...base, tone: 'gentle', icon: '🔄', title: `Cycling · day ${aqCycleDay(tank)}`, sub: 'The cycle card below shows how it\'s going' };
+  if (!lp || !lp.at) return { ...base, tone: 'none', icon: '🧪', title: 'No tests yet', sub: 'Log a test whenever you\'re ready' };
+  const a = aqWaterChangeAdvice(tank);
+  if (a) {
+    const toxic = a.reasons.filter(r => r.param.toxic), names = a.reasons.map(r => r.param.label);
+    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
+    const how = a.percent ? `A water change of about ${a.percent}% would help` : 'Your tap water is about the same, so a water change won\'t bring it down much';
+    if (toxic.length) return { ...base, tone: 'alert', icon: '💧', title: `${list} ${names.length > 1 ? 'are' : 'is'} showing`, sub: `${how} · ${tested.toLowerCase()}`, wc: a };
+    return { ...base, tone: 'gentle', icon: '💧', title: `${list}'s a little high`, sub: `${how} · ${tested.toLowerCase()}`, wc: a };
+  }
+  const off = hasRanges ? AQ_PARAMS.filter(p => ['warn', 'bad'].includes(aqParamStatus(tank, p, lp[p.id]))) : [];
+  if (off.length) {
+    const names = off.map(p => p.label);
+    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
+    return { ...base, tone: off.some(p => p.toxic) ? 'alert' : 'gentle', icon: '🌊', title: `${list} ${names.length > 1 ? 'are' : 'is'} a little outside your range`, sub: tested };
+  }
+  if (aqTestDue(tank)) return { ...base, tone: 'gentle', icon: '🧪', title: 'Time for a test, when you\'re ready', sub: tested ? `Last ${tested.toLowerCase()}` : '' };
+  if (!hasRanges) return { ...base, tone: 'none', icon: '🧪', title: tested || 'Tested', sub: 'Set your ideal ranges so the app can keep an eye on things' };
+  return { ...base, tone: 'calm', icon: '✨', title: 'Looking good', sub: `All in range · ${tested.toLowerCase()}` };
+}
+
 // ── Water change advice (from the latest test) ───────────────────
 const AQ_WC_MAX_PERCENT = 50;   // bigger changes at once can stress fish: do 50%, retest, repeat
 const AQ_WC_ADVICE_PARAMS = ['ammonia', 'nitrite', 'nitrate'];
@@ -479,6 +512,7 @@ window.aqRisingParams = aqRisingParams;
 window._aqAdaptTestTask = _aqAdaptTestTask;
 window._aqCompleteLinked = _aqCompleteLinked;
 window.aqWaterHealth = aqWaterHealth;
+window.aqWaterSummary = aqWaterSummary;
 window.aqLogFeed = aqLogFeed;
 window.aqUndoFeed = aqUndoFeed;
 window.aqListenLog = aqListenLog;
