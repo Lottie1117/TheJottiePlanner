@@ -14,7 +14,7 @@ let _aqTab = 'tank';
 let _aqMenuTaskId = null;
 let _aqPendingOpenId = null;   // tank to open once it lands in AQ_STATE (e.g. just created)
 let _aqLogUnsubs = [];
-const _aqLogs = { waterChanges: [], params: [], doses: [], activity: [], glimmers: [] };
+const _aqLogs = { waterChanges: [], params: [], doses: [], activity: [], glimmers: [], timeline: [] };
 const AQ_LOG_PREVIEW = 5;                 // log rows shown before "Show all"
 
 // ── Formatting helpers ───────────────────────────────────────────
@@ -164,6 +164,7 @@ function aqRenderTank() {
   aqKeepScene(oldScene, newScene);
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
   if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
+  if (_aqTab === 'history' && typeof aqTimelineMounted === 'function') aqTimelineMounted();
 }
 
 // Fish / plant cards: a tidy list with count badges; ✎ switches to edit mode (− / +).
