@@ -28,7 +28,7 @@ function load() {
   };
   ctx.document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, visibilityState: 'visible' };
   ctx.setTimeout = setTimeout; ctx.clearInterval = clearInterval; ctx.setInterval = setInterval;
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline']) {
+  for (const f of ['Config', 'Species', 'Habitat', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -153,6 +153,17 @@ test('typed names match the guide', () => {
   assert.equal(aq.aqMatchPlant('frogbit')[0], 'Amazon frogbit');
   assert.ok(Object.keys(aq.AQ_FISH_INFO).length === aq.AQ_SPECIES.length, 'every species has fish info');
   aq.AQ_SPECIES.forEach(sp => assert.ok(aq.AQ_FISH_INFO[sp[0]], `${sp[0]} has fish info`));
+});
+
+test('every species has a natural habitat and a fun fact', () => {
+  const { aq } = load();
+  assert.equal(Object.keys(aq.AQ_FISH_HABITAT).length, aq.AQ_SPECIES.length);
+  aq.AQ_SPECIES.forEach(sp => {
+    const h = aq.aqFishHabitat(sp);
+    assert.ok(h, `${sp[0]} has a habitat`);
+    assert.ok(aq.AQ_FLOW[h.flow], `${sp[0]} has a known flow`);
+    assert.ok(h.from && h.wild && h.fact, `${sp[0]} has region, description and fact`);
+  });
 });
 
 test('suggested ranges are the overlap of every fish', () => {
