@@ -35,8 +35,104 @@ function aqSetSetting(key, on) {
 // ── Tank tab ─────────────────────────────────────────────────────
 const AQ_ACTION_ANIM = { waterChange: 'waterChange', waterTest: 'test', gravel: 'gravel', glass: 'glass', filter: 'filter', plants: 'plants', marimo: 'marimo' };
 
+// ── Tank tab ─────────────────────────────────────────────────────
+// Calm by default: the tank first, one note at a time, only today's jobs,
+// and everything else folded into "Coming up". Words never count days late.
+
+/** A task ticked off today (a fresh start doesn't count as done). */
+function aqDoneToday(t) { return !!t && _aqIsToday(t.lastDone) && t.lastDoneBy !== 'fresh'; }
+
+/** Days a task has been waiting since it fell due (0 when not due). */
+function aqDaysWaiting(t) {
+  const s = aqTaskStatus(t);
+  return s.state === 'due' && s.dueAt ? Math.max(0, Math.floor((Date.now() - s.dueAt) / 86400000)) : 0;
+}
+
+/** Gentle words for a task tile: never "overdue" or a count of days late. */
+function aqTaskWord(t) {
+  if (aqDoneToday(t)) return 'Done ✓';
+  const s = aqTaskStatus(t);
+  if (s.state === 'unscheduled') return t.lastDone && t.lastDoneBy !== 'fresh' ? `Last done ${aqDaysAgo(t.lastDone)}` : 'Whenever suits';
+  if (s.state === 'due') {
+    if (!t.lastDone) return 'Whenever suits';
+    const w = aqDaysWaiting(t);
+    return w < 2 ? 'Today' : w < 7 ? 'Been a little while' : 'Been a while';
+  }
+  if (s.state === 'soon') return 'Tomorrow';
+  return s.daysLeft <= 6 ? `On ${new Date(s.dueAt).toLocaleDateString('en-GB', { weekday: 'long' })}` : `In ${s.daysLeft} days`;
+}
+
+/** Tasks that have built up: due and waiting a day or more. */
+function aqBuiltUp(tank) { return aqTaskList(tank).filter(t => !t.hidden && t.lastDone && aqDaysWaiting(t) >= 1); }
+
+/** "Welcome back" shows when 3+ jobs have built up (and not waved away this week). */
+function aqWelcomeBackDue(tank) {
+  if (!tank || aqAway(tank) || aqBuiltUp(tank).length < 3) return false;
+  const seen = Number(AQ_HOST.local.get('welcome:' + tank.id)) || 0;
+  return Date.now() - seen > 7 * 86400000;
+}
+
+/** Start fresh: every job that has built up starts its timer again from today. History is untouched. */
+async function aqStartFresh() {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const list = aqBuiltUp(tank);
+  const before = list.map(t => ({ id: t.id, lastDone: t.lastDone || null, lastDoneBy: t.lastDoneBy || null }));
+  const patch = {};
+  list.forEach(t => { patch[`tasks.${t.id}.lastDone`] = _aqNow(); patch[`tasks.${t.id}.lastDoneBy`] = 'fresh'; });
+  if (list.length) await aqUpdateTank(tank.id, patch);
+  AQ_HOST.toast('🌱 Fresh start. Every job counts from today', { label: 'Undo', onClick: () => {
+    const back = {};
+    before.forEach(t => { back[`tasks.${t.id}.lastDone`] = t.lastDone; back[`tasks.${t.id}.lastDoneBy`] = t.lastDoneBy; });
+    aqUpdateTank(tank.id, back);
+  } });
+}
+
+function aqWelcomeLater() { AQ_HOST.local.set('welcome:' + _aqOpenTankId, String(Date.now())); aqRenderTank(); }
+
+let _aqNotesOpen = false, _aqUpOpen = false;
+function aqToggleNotes() { _aqNotesOpen = !_aqNotesOpen; aqRenderTank(); }
+function aqToggleComingUp() { _aqUpOpen = !_aqUpOpen; aqRenderTank(); }
+
+/** Everything that wants a word, most important first. Only the first shows until you ask for more. */
+function _aqTankNotes(tank) {
+  const notes = [];
+  if (aqWelcomeBackDue(tank)) notes.push(`
+    <div class="aq-welcome">
+      <div class="aq-welcome-h">Welcome back 👋</div>
+      <p>Life gets busy. Want a fresh start? Every job's timer starts again from today, and nothing is lost from your history.</p>
+      <div class="aq-welcome-row"><button class="aq-pill-btn" onclick="aqStartFresh()">🌱 Start fresh</button><button class="aq-pill-btn soft" onclick="aqWelcomeLater()">Not now</button></div>
+    </div>`);
+  [aqSettleBannerHtml(tank), aqQtNudgeHtml(tank), _aqNudgeHtml(tank), aqMilestoneBannerHtml(tank), aqWrappedBannerHtml(tank)]
+    .forEach(h => { if (h && h.trim()) notes.push(...h.split(/(?=\n\s*<div class="aq-(?:nudge|milestone))/).filter(x => x.trim())); });
+  if (!notes.length) {
+    const h = aqWaterHealth(tank);
+    if (h.state === 'ok') notes.push(`
+      <div class="aq-nudge aq-note-calm" onclick="aqSetTab('water')" role="button">
+        <span class="aq-nudge-icon">💧</span><span class="aq-nudge-text"><b>The water's looking good</b>${tank.lastParams && tank.lastParams.at ? `<span class="aq-nudge-sub">Tested ${aqDaysAgo(tank.lastParams.at)}</span>` : ''}</span><span class="aq-health-go">›</span>
+      </div>`);
+  }
+  return notes;
+}
+
+function _aqNotesHtml(tank) {
+  const notes = _aqTankNotes(tank);
+  if (!notes.length) return '';
+  const more = notes.length - 1;
+  return `
+    <div class="aq-notes">${_aqNotesOpen ? notes.join('') : notes[0]}</div>
+    ${more ? `<button class="aq-notes-more" onclick="aqToggleNotes()" aria-expanded="${_aqNotesOpen}">
+      <span class="aq-dots">${notes.map((_, i) => `<i class="${_aqNotesOpen || !i ? 'on' : ''}"></i>`).join('')}</span>
+      <span>${_aqNotesOpen ? 'Show less' : `${more} more note${more === 1 ? '' : 's'} ›`}</span></button>` : ''}`;
+}
+
+function _aqTogetherHtml(tank) {
+  const since = typeof aqTankSince === 'function' && aqTankSince(tank);
+  return since ? `<div class="aq-together">${aqEsc(tank.name || 'Your tank')} · ${aqEsc(aqAgeTxt(since))} together</div>` : '';
+}
+
+const _AQ_COUNT_WORD = ['No', 'One', 'Two', 'Three'];
+
 function _aqTankTabHtml(tank) {
-  const h = aqWaterHealth(tank);
   const feeds = aqFeedsToday(tank), target = aqFeedTarget(tank);
   const tile = (onclick, icon, label, sub, cls, taskId) => `
       <button class="aq-act${cls ? ' ' + cls : ''}" onclick="${onclick}"${taskId && _aqTasksEditing ? ` data-task-id="${taskId}" onpointerdown="aqTaskDragStart(event, this)"` : ' onpointerdown="aqTaskPress(event)"'}>
@@ -47,66 +143,79 @@ function _aqTankTabHtml(tank) {
       </button>`;
   const fed = feeds.count >= target;
   const ed = _aqTasksEditing, away = aqAway(tank), fast = aqIsFastDay(tank) && !feeds.count;
-  const tiles = [ed
+  const foods = _aqFoodsOn(0).length ? ` · ${aqEsc(_aqFoodsOn(0).join(', '))}` : '';
+  const feedTile = ed
     ? tile(`aqUpdateTank('${tank.id}', { feedPerDay: ${target === 1 ? 2 : 1} })`, '🍤', 'Feed', target === 1 ? 'Once a day ⇄' : 'Twice a day ⇄', 'editing')
     : away && !feeds.count ? tile(`aqTankAction('feed')`, '🍤', 'Feed', 'Away', '')
     : fast ? tile(`aqTankAction('feed')`, '🍤', 'Feed', '🌙 Fast day', 'done')
-    : tile(`aqTankAction('feed')`, '🍤', 'Feed', (fed ? `Fed ${feeds.count}/${target} ✓` : `${feeds.count}/${target} today`) + (_aqFoodsOn(0).length ? `<br>${aqEsc(_aqFoodsOn(0).join(', '))}` : ''), fed ? 'done' : 'due')];
+    : tile(`aqTankAction('feed')`, '🍤', 'Feed', (fed ? `Fed ${feeds.count} of ${target} ✓` : `${feeds.count} of ${target}`) + foods, fed ? 'done' : feeds.count ? 'done part' : 'due');
+  const today = [feedTile], later = [];
+  let waiting = fed || fast || (away && !feeds.count) ? 0 : 1;
   aqTaskList(tank).forEach(t => {
-    if (ed) { tiles.push(tile(`aqOpenTaskMenu('${t.id}')`, aqEsc(t.icon), t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing', t.id)); return; }
+    if (ed) { today.push(tile(`aqOpenTaskMenu('${t.id}')`, aqEsc(t.icon), t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing', t.id)); return; }
     if (t.hidden) return;
-    const s = aqTaskStatus(t), today = t.lastDone && aqDaysAgo(t.lastDone) === 'today';
-    const sub = today ? 'Done today ✓'
-      : s.state === 'due' ? (s.dueAt && Date.now() - s.dueAt > 86400000 ? `Overdue ${Math.floor((Date.now() - s.dueAt) / 86400000)}d` : 'Due now')
-      : s.state === 'soon' ? 'Due tomorrow'
-      : s.state === 'ok' ? `In ${s.daysLeft} days`
-      : t.lastDone ? `Done ${aqDaysAgo(t.lastDone)}` : '';
-    if (away && !today) { tiles.push(tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, 'Paused', '')); return; }
-    tiles.push(tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, sub, today ? 'done' : s.state === 'due' ? 'due' : ''));
+    const done = aqDoneToday(t), s = aqTaskStatus(t);
+    if (away && !done) { later.push(tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, 'Paused', '')); return; }
+    const isToday = done || s.state === 'due';
+    if (isToday && !done) waiting++;
+    (isToday && s.state !== 'unscheduled' ? today : later).push(
+      tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, aqTaskWord(t), done ? 'done' : s.state === 'due' && t.lastDone ? 'due' : ''));
   });
+  const dose = AQ_HOST.has('dosing') && !tank.hideDose;
   if (ed) {
-    if (AQ_HOST.has('dosing')) tiles.push(tile(`aqUpdateTank('${tank.id}', { hideDose: ${!tank.hideDose} })`, '🧴', 'Dose', tank.hideDose ? 'Hidden · tap to show' : 'Tap to hide', tank.hideDose ? 'editing aq-act-hidden' : 'editing'));
-    tiles.push(tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'editing aq-act-add'));
-  } else if (AQ_HOST.has('dosing') && !tank.hideDose) tiles.push(tile(`aqTankAction('dose')`, '🧴', 'Dose', AQ_STATE.products.length ? '' : 'Add a product', ''));
+    if (AQ_HOST.has('dosing')) today.push(tile(`aqUpdateTank('${tank.id}', { hideDose: ${!tank.hideDose} })`, '🧴', 'Dose', tank.hideDose ? 'Hidden · tap to show' : 'Tap to hide', tank.hideDose ? 'editing aq-act-hidden' : 'editing'));
+    today.push(tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'editing aq-act-add'));
+  } else if (dose) later.push(tile(`aqTankAction('dose')`, '🧴', 'Dose', AQ_STATE.products.length ? 'When you need it' : 'Add a product', ''));
+
+  const welcome = !ed && aqWelcomeBackDue(tank);
+  const summary = ed ? '' : away ? 'Reminders are paused while you\'re away 🏖'
+    : welcome || waiting > 3 ? 'Pick one, there\'s no rush 🌿'
+    : waiting ? `${_AQ_COUNT_WORD[waiting]} small job${waiting === 1 ? '' : 's'} today 🌿`
+    : today.length > 1 || fed ? 'All done. Enjoy your tank ✨' : 'Nothing due today. Enjoy your tank ✨';
+  // Coming up: the soonest scheduled job, then everything else on tap
+  const next = ed ? null : aqTaskList(tank).filter(t => !t.hidden && !aqDoneToday(t) && ['soon', 'ok'].includes(aqTaskStatus(t).state))
+    .sort((a, b) => aqTaskStatus(a).dueAt - aqTaskStatus(b).dueAt)[0];
+  const nextTxt = next ? `${aqEsc(next.label.charAt(0).toLowerCase() + next.label.slice(1))} ${aqTaskWord(next).replace(/^On /, 'on ').replace(/^In /, 'in ').replace('Tomorrow', 'tomorrow')}` : 'other jobs, whenever you like';
 
   return `
     ${aqSceneOn() ? aqSceneHtml(tank) : ''}
-    <button class="aq-health-line" onclick="aqSetTab('water')">
-      <span class="aq-health aq-health-${h.state}">${AQ_HEALTH_SVG}</span>
-      <span><b>Water</b> · ${aqEsc(h.label)}</span><span class="aq-health-go">›</span>
-    </button>
-    ${aqMilestoneBannerHtml(tank)}
-    ${aqWrappedBannerHtml(tank)}
-    ${aqSettleBannerHtml(tank)}
-    ${aqQtNudgeHtml(tank)}
-    ${_aqNudgeHtml(tank)}
+    ${ed ? '' : _aqTogetherHtml(tank)}
+    ${ed ? '' : _aqNotesHtml(tank)}
     ${aqCourseCardsHtml(tank)}
     <div class="aq-acts-head">
-      <div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today'}</div>
+      <div><div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
       <button class="aq-icon-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" aria-label="${ed ? 'Done editing' : 'Edit tasks'}">${ed ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>
     </div>
-    <div class="aq-acts">${tiles.join('')}</div>
-    <div class="aq-hint aq-acts-hint">${ed ? 'Drag a task to move it. Tap it to set how often it\'s due, rename, hide or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to log it · tap again to undo · hold to edit'}</div>`;
+    <div class="aq-acts">${today.join('')}</div>
+    ${!ed && later.length ? `
+    <button class="aq-coming-up" onclick="aqToggleComingUp()" aria-expanded="${_aqUpOpen}">
+      <span class="aq-coming-up-i">🗓️</span><span class="aq-coming-up-t"><b>Coming up</b> · ${nextTxt}</span>
+      <span class="aq-coming-up-n">${_aqUpOpen ? 'Hide' : `${later.length} ›`}</span>
+    </button>
+    ${_aqUpOpen ? `<div class="aq-acts aq-acts-later">${later.join('')}</div>` : ''}` : ''}
+    <div class="aq-hint aq-acts-hint">${ed ? 'Drag a task to move it. Tap it to set how often it\'s due, rename, hide or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to tick off · tap again to undo · hold to edit'}</div>`;
 }
 
-/** At most one prompt under the tank: the most useful thing to do next. */
+/** At most one prompt under the tank: the most useful thing to do next, in gentle words. */
 function _aqNudgeHtml(tank) {
-  const n = (icon, text, onclick, btn) => `
-    <div class="aq-nudge" onclick="${onclick}" role="button">
+  const n = (icon, text, onclick, btn, cls) => `
+    <div class="aq-nudge${cls ? ' ' + cls : ''}" onclick="${onclick}" role="button">
       <span class="aq-nudge-icon">${icon}</span><span class="aq-nudge-text">${text}</span>${btn ? `<span class="aq-nudge-btn">${btn}</span>` : '<span class="aq-health-go">›</span>'}
     </div>`;
-  if (aqAway(tank)) return n('🏖', `<b>Away until ${_aqDayTxt(aqAway(tank))}</b> — reminders paused`, 'aqEndHolidayAsk()', "I'm back");
-  if (aqIsCycling(tank)) return n('🔄', `Cycling · day ${aqCycleDay(tank)} — see how it's going`, "aqSetTab('water')");
+  if (aqAway(tank)) return n('🏖', `<b>Away until ${_aqDayTxt(aqAway(tank))}</b><span class="aq-nudge-sub">Reminders are paused</span>`, 'aqEndHolidayAsk()', "I'm back");
+  if (aqIsCycling(tank)) return n('🔄', `<b>Cycling · day ${aqCycleDay(tank)}</b><span class="aq-nudge-sub">See how it's going</span>`, "aqSetTab('water')");
   const a = aqWaterChangeAdvice(tank);
-  if (a && a.percent) return n('💧', `<b>Water change recommended: ${a.percent}%</b> (${aqVolTxt(a.litres)})`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it');
-  if (a) return n('⚠️', `${a.reasons.map(r => r.param.label).join(' & ')} above range`, "aqSetTab('water')");
+  const toxic = a && a.reasons.some(r => r.param.toxic);
+  const names = a ? a.reasons.map(r => r.param.label).join(' and ') : '';
+  if (a && a.percent) return toxic
+    ? n('💧', `<b>${aqEsc(names)} is showing</b><span class="aq-nudge-sub">A water change of about ${a.percent}% (${aqVolTxt(a.litres)}) would help your fish</span>`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it', 'aq-note-alert')
+    : n('💧', `<b>${aqEsc(names)} ${a.reasons.length > 1 ? 'are' : 'is'} a little above your range</b><span class="aq-nudge-sub">A water change of about ${a.percent}% would help, whenever suits you</span>`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it');
+  if (a) return n('💧', `<b>${aqEsc(names)} ${a.reasons.length > 1 ? 'are' : 'is'} a little above your range</b><span class="aq-nudge-sub">Have a look on the Water tab</span>`, "aqSetTab('water')", '', toxic ? 'aq-note-alert' : '');
   if (aqTestDue(tank)) {
-    const why = aqTestPlan(tank).reason;
-    return n('🧪', !tank.lastParams ? 'Log your first water test'
-      : why && why !== 'cycling' ? `Time to test again — ${aqEsc(why.charAt(0).toLowerCase() + why.slice(1))}`
-      : `Time for a water test — last one ${aqDaysAgo(tank.lastParams.at)}`, 'aqOpenParamsSheet()', 'Test');
+    return n('🧪', !tank.lastParams ? '<b>Log your first water test</b><span class="aq-nudge-sub">Whenever you\'re ready</span>'
+      : `<b>A water test would be nice</b><span class="aq-nudge-sub">The last one was ${aqDaysAgo(tank.lastParams.at)}</span>`, 'aqOpenParamsSheet()', 'Test');
   }
-  if (!tank.ideal || !Object.keys(tank.ideal).length) return n('🎯', 'Set ideal ranges so the app can check your water', "aqSetTab('water')");
+  if (!tank.ideal || !Object.keys(tank.ideal).length) return n('🎯', '<b>Set your ideal ranges</b><span class="aq-nudge-sub">So the app can keep an eye on the water for you</span>', "aqSetTab('water')");
   return '';
 }
 
@@ -140,7 +249,7 @@ function aqTankAction(id) {
     return;
   }
   const task = (tank.tasks || {})[id]; if (!task) return;
-  if (_aqIsToday(task.lastDone)) { _aqUndoTask(tank, id, task); return; }
+  if (aqDoneToday(task)) { _aqUndoTask(tank, id, task); return; }
   if (task.link === 'waterChange') { aqOpenWaterChangeSheet(); return; }
   if (task.link === 'params') { aqOpenParamsSheet(); return; }
   if (String(task.link || '').startsWith('dose:') && aqProductById(task.link.slice(5))) { aqOpenDoseSheet(task.link.slice(5)); return; }

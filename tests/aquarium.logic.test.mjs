@@ -515,6 +515,17 @@ test('plant guide: every plant has colour, location and growth, and filters comb
   assert.equal(g.reduce((n, x) => n + x[1].length, 0), aq.AQ_PLANTS.length);
 });
 
+test('fresh start: restarts the test timer but never counts as a test', () => {
+  const { aq } = load();
+  const now = Date.now();
+  const tank = tank60({ lastParams: { at: ts(now - 40 * DAY), ph: 7 },
+    tasks: { test: { label: 'Water test', link: 'params', freqDays: 7, lastDone: ts(now - 40 * DAY) } } });
+  assert.ok(aq.aqTestDue(tank));
+  tank.tasks.test = { ...tank.tasks.test, lastDone: ts(now), lastDoneBy: 'fresh' };
+  assert.ok(!aq.aqTestDue(tank));                                   // timer starts again from today
+  assert.equal(aq.aqLastTestAt(tank), now - 40 * DAY);              // …but the last real test is still 40 days ago
+});
+
 test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
   const { aq } = load();
   aq.aqTankIcon = t => t.icon || '🐠';   // from the page script, not loaded here
