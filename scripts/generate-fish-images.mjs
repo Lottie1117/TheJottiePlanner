@@ -29,6 +29,10 @@
  * Images are saved to images/fish/<file>.png. Review them, redo any that look
  * wrong with --only <file> --force, then zip and download:
  *   zip -r fish.zip images/fish && cloudshell download fish.zip
+ * scripts/cutout-images.py turns them into the app's transparent WebPs.
+ *
+ * Or run it from GitHub instead (no Cloud Shell needed): Actions → "Generate images"
+ * → Run workflow (.github/workflows/generate-images.yml).
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -433,7 +437,8 @@ async function wikiPhoto(file, species, log) {
 
 async function draw([file, species, look, opts]) {
   const out = path.join(outDir, file + '.png');
-  if (fs.existsSync(out) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); return; }
+  // Already drawn: a PNG from an earlier run, or the finished WebP that's in the app
+  if ((fs.existsSync(out) || fs.existsSync(path.join(outDir, file + '.webp'))) && !FORCE) { console.log(`⏭  ${file} (exists — use --force to redo)`); return; }
   const log = m => console.log(`${file}: ${m}`);
   log('🎨 drawing…');
   // Real photo for anatomy: yours in scripts/fish-refs/<file>.jpg|jpeg|png|webp, else one from Wikipedia (kept out of git)
@@ -449,12 +454,13 @@ async function draw([file, species, look, opts]) {
     { inlineData: { mimeType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, data: fs.readFileSync(photoPath).toString('base64') } },
   ] : [];
   // Variant: recolour the existing picture of this fish (keeps the exact same drawing)
-  const basePath = opts && opts.base ? path.join(outDir, `${opts.base}.png`) : null;
-  if (basePath && !fs.existsSync(basePath)) { log(`✗ needs images/fish/${opts.base}.png first`); return; }
+  // The PNG from an earlier run, or else the finished WebP in the app (e.g. when run from GitHub Actions)
+  const basePath = opts && opts.base ? ['png', 'webp'].map(e => path.join(outDir, `${opts.base}.${e}`)).find(p => fs.existsSync(p)) || null : null;
+  if (opts && opts.base && !basePath) { log(`✗ needs images/fish/${opts.base}.png first`); return; }
   const body = basePath ? {
     contents: [{ role: 'user', parts: [
       { text: 'Here is an existing illustration of a fish:' },
-      { inlineData: { mimeType: 'image/png', data: fs.readFileSync(basePath).toString('base64') } },
+      { inlineData: { mimeType: basePath.endsWith('.webp') ? 'image/webp' : 'image/png', data: fs.readFileSync(basePath).toString('base64') } },
       { text: `Redraw EXACTLY this same illustration — the same pose, body shape, every fin shape and position, the same face, big eye, smile and cheek blush, the same outline, coloured-pencil texture and white background — changing ONLY the colours of the body and fins to this colour variety: ${look}\nKeep the eye, blush and outline as they are. Plain pure white background. Reply with the finished image only.` },
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 },
