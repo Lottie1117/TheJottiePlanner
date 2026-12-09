@@ -15,8 +15,9 @@ let _aqGuideTankId = null;          // the tank being added to (opened from a ta
 let _aqGuideFromTank = null;        // tank to go back to, when opened from one
 let _aqGuideGroup = 'all';          // fish group filter
 let _aqGuideReturnTab = 'residents'; // tank tab to go back to
-const _aqPlantFilters = new Set();  // 'easy' | 'low' | 'noco2' | 'floating'
-const AQ_PLANT_FILTERS = [['easy', 'Easy'], ['low', 'Low light'], ['noco2', 'No CO₂ needed'], ['floating', 'Floating']];
+const _aqPlantFilters = {};         // { colour|zone|growth|level|light|co2|method|tank: Set }
+let _aqPlantFiltersOpen = false;
+const AQ_PLANT_GROUP_BY = [['az', 'A–Z'], ['zone', 'Location'], ['colour', 'Colour'], ['growth', 'Growth'], ['level', 'Care level'], ['light', 'Light']];
 
 // Fish groups, by the first species of each section in AQ_SPECIES
 const AQ_FISH_GROUPS = [
@@ -98,7 +99,15 @@ function _aqRenderGuideShell() {
   aqRenderGuide();
 }
 
-function aqTogglePlantFilter(f) { if (_aqPlantFilters.has(f)) _aqPlantFilters.delete(f); else _aqPlantFilters.add(f); aqRenderGuide(); }
+function aqTogglePlantFilter(group, v) {
+  const set = _aqPlantFilters[group] || (_aqPlantFilters[group] = new Set());
+  if (set.has(v)) set.delete(v); else set.add(v);
+  aqRenderGuide();
+}
+function aqClearPlantFilters() { Object.keys(_aqPlantFilters).forEach(k => delete _aqPlantFilters[k]); aqRenderGuide(); }
+function aqPlantFiltersOpen() { _aqPlantFiltersOpen = !_aqPlantFiltersOpen; aqRenderGuide(); }
+function aqSetPlantGroupBy(by) { AQ_HOST.local.set('plantGroup', by); aqRenderGuide(); }
+function _aqPlantGroupByNow() { const g = AQ_HOST.local.get('plantGroup'); return AQ_PLANT_GROUP_BY.some(x => x[0] === g) ? g : 'az'; }
 
 /** "Not listed? Add it anyway" row, when adding to a tank and the search has no exact match. */
 function _aqAddAnywayHtml(kind, tank, q, raw, names) {
@@ -171,25 +180,55 @@ function _aqLevelPill(level) {
   return `<span class="aq-level aq-level-${level}">${AQ_PLANT_LEVEL[level]}</span>`;
 }
 
+/** Filters that only make sense with a tank: what's in it, and plants with no clashes with its own settings. */
+function _aqPlantTankFilters(tank) {
+  return tank ? { have: `In ${tank.name}`, suits: `No clashes with ${tank.name}` } : null;
+}
+
 function _aqRenderPlantList(el, chips, tank, q, raw) {
   const have = _aqPlantCounts(tank);
-  const f = _aqPlantFilters;
-  const list = AQ_PLANTS.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(([name, aka, i]) =>
-    (!q || [name, ...aka].some(n => n.toLowerCase().includes(q))) &&
-    (!f.has('easy') || i.level === 'easy') && (!f.has('low') || i.light === 'low') &&
-    (!f.has('noco2') || i.co2 === 'no') && (!f.has('floating') || i.where === 'floating'));
+  const f = _aqPlantFilters, tf = _aqPlantTankFilters(tank), tset = f.tank || new Set();
+  const list = AQ_PLANTS.slice().sort((a, b) => a[0].localeCompare(b[0])).filter(p =>
+    (!q || [p[0], ...p[1]].some(n => n.toLowerCase().includes(q))) && aqPlantMatches(p[2], f)
+    && (!tf || !tset.has('have') || have[p[0]]) && (!tf || !tset.has('suits') || !aqPlantIssues(tank, p).length));
+  const active = [...AQ_PLANT_FILTER_GROUPS.flatMap(([g, , labels]) => [...(f[g] || [])].map(v => [g, v, labels[v]])),
+    ...(tf ? [...tset].map(v => ['tank', v, tf[v]]) : [])];
+  const by = _aqPlantGroupByNow();
+  const pill = (g, v, l) => `<button type="button" class="aq-chart-pill${(f[g] || new Set()).has(v) ? ' active' : ''}" onclick="aqTogglePlantFilter('${g}', '${v}')">${g === 'colour' ? `<i class="aq-pl-dot aq-pl-${v}"></i>` : ''}${aqEsc(l)}</button>`;
   chips.classList.remove('aq-guide-groups');
-  chips.innerHTML = AQ_PLANT_FILTERS.map(([id, l]) => `<button type="button" class="aq-chart-pill${f.has(id) ? ' active' : ''}" onclick="aqTogglePlantFilter('${id}')">${l}</button>`).join('');
-  el.innerHTML = (list.length ? list.map(p => `
+  chips.innerHTML = `
+    <div class="aq-pl-bar">
+      <button type="button" class="aq-pl-filter-btn${_aqPlantFiltersOpen ? ' open' : ''}${active.length ? ' on' : ''}" onclick="aqPlantFiltersOpen()" aria-expanded="${_aqPlantFiltersOpen}">⚙︎ Filters${active.length ? ` <b>${active.length}</b>` : ''}</button>
+      <div class="aq-pl-groupby" role="radiogroup" aria-label="Group by">
+        <span>Group</span>
+        ${AQ_PLANT_GROUP_BY.map(([id, l]) => `<button type="button" role="radio" aria-checked="${by === id}" class="aq-chart-pill${by === id ? ' active' : ''}" onclick="aqSetPlantGroupBy('${id}')">${l}</button>`).join('')}
+      </div>
+    </div>
+    ${_aqPlantFiltersOpen ? `
+    <div class="aq-pl-panel">
+      ${AQ_PLANT_FILTER_GROUPS.map(([g, label, labels]) => `
+        <div class="aq-pl-sect"><div class="aq-pl-sect-t">${label}</div><div class="aq-pl-pills">${Object.entries(labels).map(([v, l]) => pill(g, v, l)).join('')}</div></div>`).join('')}
+      ${tf ? `<div class="aq-pl-sect"><div class="aq-pl-sect-t">Your tank</div><div class="aq-pl-pills">${Object.entries(tf).map(([v, l]) => pill('tank', v, l)).join('')}</div></div>` : ''}
+      <div class="aq-pl-panel-foot">
+        ${active.length ? '<span class="aq-link" onclick="aqClearPlantFilters()">Clear all</span>' : '<span></span>'}
+        <button type="button" class="aq-btn-primary aq-pl-done" onclick="aqPlantFiltersOpen()">Show ${list.length} plant${list.length === 1 ? '' : 's'}</button>
+      </div>
+    </div>`
+    : active.length ? `<div class="aq-pl-active">${active.map(([g, v, l]) => `<button type="button" class="aq-chart-pill active" onclick="aqTogglePlantFilter('${g}', '${v}')" aria-label="Remove ${aqEsc(l)}">${aqEsc(l)} ✕</button>`).join('')}<span class="aq-link" onclick="aqClearPlantFilters()">Clear</span></div>` : ''}`;
+  if (_aqPlantFiltersOpen) { el.innerHTML = ''; return; }
+  const row = p => `
       <div class="aq-guide-row" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
         <div class="aq-guide-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : '🌿'}</div>
         <div class="aq-guide-main">
           <div class="aq-guide-name">${aqEsc(p[0])}${have[p[0]] ? ` <span class="aq-count-badge">${have[p[0]]}</span>` : ''}</div>
-          <div class="aq-guide-meta">${AQ_PLANT_WHERE[p[2].where]} · ${AQ_PLANT_LIGHT[p[2].light]}</div>
+          <div class="aq-guide-meta">${aqPlantColours(p[2]).map(c => `<i class="aq-pl-dot aq-pl-${c}" title="${AQ_PLANT_COLOUR[c]}"></i>`).join('')}${aqPlantZones(p[2]).map(z => AQ_PLANT_ZONE[z]).join(', ')} · ${AQ_PLANT_GROWTH[p[2].growth]} growth · ${AQ_PLANT_LIGHT[p[2].light]}</div>
         </div>
         ${_aqLevelPill(p[2].level)}
-      </div>`).join('')
-    : (tank && q ? '' : '<div class="aq-empty-line" style="padding:14px 2px">No matches</div>'))
+      </div>`;
+  const groups = by === 'az' || q ? [[null, list]] : aqPlantGroupBy(list, by);
+  el.innerHTML = `${list.length ? `<div class="aq-pl-count">${list.length} of ${AQ_PLANTS.length} plants</div>` : ''}`
+    + (list.length ? groups.map(([label, items]) => `${label ? `<div class="aq-pl-group">${aqEsc(label)} <span>${items.length}</span></div>` : ''}${items.map(row).join('')}`).join('')
+      : (tank && q ? '' : `<div class="aq-empty-line" style="padding:14px 2px">No plants match${active.length ? ' — <span class="aq-link" onclick="aqClearPlantFilters()">clear filters</span>' : ''}</div>`))
     + _aqAddAnywayHtml('plants', tank, q, raw, AQ_PLANTS.flatMap(p => [p[0], ...p[1]]));
 }
 
@@ -219,7 +258,9 @@ function aqShowPlant(i, opts) {
       </div>
       ${aka.length ? `<div class="aq-sp-aka">Also called: ${aka.slice(0, 3).map(aqEsc).join(', ')}</div>` : ''}
       <div class="aq-sp-rows">
-        ${row('Where', AQ_PLANT_WHERE[info.where])}
+        ${row('Location', aqPlantZones(info).map(z => AQ_PLANT_ZONE[z]).join(', '))}
+        ${row('Planting', AQ_PLANT_METHOD[aqPlantMethod(info)])}
+        ${row('Colour', aqPlantColours(info).map(c => `<i class="aq-pl-dot aq-pl-${c}"></i>${c === 'other' ? 'Other' : AQ_PLANT_COLOUR[c]}`).join(' '))}
         ${row('Light', AQ_PLANT_LIGHT[info.light])}
         ${row('CO₂', AQ_PLANT_CO2[info.co2])}
         ${row('Growth', AQ_PLANT_GROWTH[info.growth])}
@@ -257,6 +298,6 @@ async function aqGuideAddPlant(i) {
 }
 
 Object.assign(window, {
-  aqOpenGuide, aqCloseGuide, aqGuideTab, aqGuideGroup, aqTogglePlantFilter, aqRenderGuide, aqGuideAddCustom,
+  aqOpenGuide, aqCloseGuide, aqGuideTab, aqGuideGroup, aqTogglePlantFilter, aqClearPlantFilters, aqPlantFiltersOpen, aqSetPlantGroupBy, aqRenderGuide, aqGuideAddCustom,
   aqShowPlant, aqGuideAddPlant, _aqCtxTank,
 });
