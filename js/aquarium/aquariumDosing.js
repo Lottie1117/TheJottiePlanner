@@ -142,6 +142,7 @@ function _aqDoseScheduleHtml(tank, p) {
 
 // ── Dose log (per tank) ──────────────────────────────────────────
 function aqLogDose(tankId, product, litres) {
+  aqNoteCareDay(tankId);
   return _aqRef(tankId).collection('doses').add({
     productId: product.id, name: product.name, unit: product.unit,
     amount: Math.round(aqDoseFor(product, litres) * 100) / 100, litres: Math.round(litres * 10) / 10,

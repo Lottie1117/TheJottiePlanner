@@ -1421,3 +1421,97 @@ html.dark #aquarium-section .aq-act.due, html.dark #aquarium-section .aq-act.don
 .aq-stocking-line-t b { font-weight: 700; }
 .aq-settle-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: -6px 0 16px; padding: 4px 6px; border: none; background: none; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
 .aq-settle-link span { color: var(--primary); font-weight: 700; }
+
+/* ══════════════════════════════════════════════════════════════════
+   Fin cards — collectable cards, given as little gifts for care
+   ══════════════════════════════════════════════════════════════════ */
+#aq-cards-pop {
+  display: none; position: fixed; inset: 0; z-index: 450; background: rgba(10, 30, 36, 0.55);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  align-items: center; justify-content: center; padding: 20px; overflow-y: auto;
+}
+#aq-cards-pop.open { display: flex; }
+.aq-fc {
+  --fc-frame: linear-gradient(150deg, #9ED8D4, #6FB7B9 40%, #A9D8B5 75%, #7FC0C8);
+  --fc-in: #FBFAF4; --fc-text: #1E3640; --fc-muted: #5F7A80; --fc-chip: rgba(143, 211, 209, 0.35);
+  position: relative; width: 280px; max-width: 100%; margin: 0 auto; padding: 9px; border-radius: 20px;
+  background: var(--fc-frame); box-shadow: 0 14px 34px rgba(10, 40, 50, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: var(--fc-text); text-align: left; overflow: hidden; font-family: inherit;
+}
+.aq-fc-e1 { --fc-frame: linear-gradient(135deg, #F4EEF8, #DCEAF6 25%, #F7DDE6 50%, #E2F3EC 75%, #EEE6F7); --fc-chip: rgba(214, 200, 235, 0.45); }
+.aq-fc-e2 { --fc-frame: linear-gradient(135deg, #F7DE8E, #D9A93E 30%, #FBE7A6 55%, #C8902A 80%, #F3D47E); --fc-chip: rgba(240, 205, 120, 0.4); }
+html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
+.aq-fc-e1::after, .aq-fc-e2::after {   /* a slow sheen across the shinier editions */
+  content: ''; position: absolute; inset: -40%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
+  animation: aq-fc-sheen 5s ease-in-out infinite;
+}
+@keyframes aq-fc-sheen { 0%, 55% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+@media (prefers-reduced-motion: reduce) { .aq-fc-e1::after, .aq-fc-e2::after { animation: none; opacity: 0.4; } }
+.aq-fc-in { background: var(--fc-in); border-radius: 13px; padding: 10px 12px 9px; position: relative; z-index: 1; }
+.aq-fc-top { display: flex; align-items: center; gap: 8px; }
+.aq-fc-name { flex: 1; font-size: 17px; font-weight: 800; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-fc-flow { font-size: 11px; letter-spacing: -2px; }
+.aq-fc-art {
+  position: relative; height: 138px; margin: 8px 0 6px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 20% 80%, rgba(255,255,255,0.5) 0 3px, transparent 4px), radial-gradient(circle at 26% 66%, rgba(255,255,255,0.45) 0 2px, transparent 3px),
+    radial-gradient(circle at 82% 30%, rgba(255,255,255,0.4) 0 2.5px, transparent 3.5px), linear-gradient(180deg, #CDEDEA, #8CCBCB 70%, #C9B98F);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+.aq-fc-art.aq-fc-flow-still { background: radial-gradient(circle at 25% 75%, rgba(255,255,255,0.45) 0 3px, transparent 4px), linear-gradient(180deg, #DDEFD8, #9CCBA8 70%, #A99872); }
+.aq-fc-art.aq-fc-flow-fast { background: radial-gradient(circle at 18% 70%, rgba(255,255,255,0.6) 0 3px, transparent 4px), radial-gradient(circle at 30% 45%, rgba(255,255,255,0.5) 0 2px, transparent 3px), linear-gradient(180deg, #D3EEF6, #7DB9D2 70%, #9DA3A6); }
+.aq-fc-art img { max-width: 88%; max-height: 118px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 40, 50, 0.25)); }
+.aq-fc-art > span:first-child { font-size: 56px; }
+.aq-fc-edition {
+  position: absolute; right: 6px; bottom: 6px; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.78); color: #2C5560;
+}
+.aq-fc-type { font-size: 11px; color: var(--fc-muted); font-weight: 600; }
+.aq-fc-move { margin: 6px 0; font-size: 13px; }
+.aq-fc-move b { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--fc-chip); }
+.aq-fc-stats { display: grid; gap: 2px; margin: 4px 0 6px; }
+.aq-fc-stat { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+.aq-fc-stat i { font-style: normal; letter-spacing: 2px; color: #3F8FA3; font-size: 10px; }
+.aq-fc-stat s { text-decoration: none; opacity: 0.22; }
+.aq-fc-e2 .aq-fc-stat i { color: #B98422; }
+.aq-fc-e1 .aq-fc-stat i { color: #8C7BB8; }
+.aq-fc-flavour { font-size: 12px; line-height: 1.4; font-style: italic; padding: 7px 0; border-top: 1px solid rgba(120, 160, 160, 0.25); border-bottom: 1px solid rgba(120, 160, 160, 0.25); }
+.aq-fc-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; font-weight: 700; margin-top: 6px; }
+.aq-fc-foot.soft { font-weight: 500; color: var(--fc-muted); margin-top: 2px; }
+.aq-fc.small { width: auto; padding: 5px; border-radius: 14px; cursor: pointer; }
+.aq-fc.small .aq-fc-in { padding: 6px 7px; border-radius: 10px; }
+.aq-fc.small .aq-fc-name { font-size: 12px; }
+.aq-fc.small .aq-fc-flow { display: none; }
+.aq-fc.small .aq-fc-art { height: 72px; margin: 5px 0 0; }
+.aq-fc.small .aq-fc-art img { max-height: 58px; }
+.aq-fc.small .aq-fc-art > span:first-child { font-size: 32px; }
+.aq-fc.small .aq-fc-edition { font-size: 8px; padding: 1px 5px; right: 4px; bottom: 4px; }
+
+.aq-fc-reveal, .aq-fc-album, .aq-gift { width: 100%; max-width: 340px; margin: auto; text-align: center; }
+.aq-fc-reveal-h { color: #fff; font-weight: 800; font-size: 17px; margin-bottom: 12px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.3); }
+.aq-fc-flip { perspective: 900px; }
+.aq-fc-flip .aq-fc { animation: aq-fc-in 0.7s cubic-bezier(.2, .8, .3, 1.2) both; }
+@keyframes aq-fc-in { from { transform: rotateY(90deg) scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+.aq-fc-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+.aq-fc-actions button { flex: 1; }
+.aq-fc-album { background: var(--card); color: var(--text); border-radius: 20px; padding: 18px; text-align: left; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+.aq-fc-album-h { font-size: 18px; font-weight: 800; }
+.aq-fc-album-sub { font-size: 13px; color: var(--muted); margin: 2px 0 10px; }
+.aq-fc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.aq-fc-empty, .aq-fc-note { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.aq-fc-note { font-size: 12px; margin: 12px 0 0; }
+.aq-gift-line { display: block; width: 100%; text-align: left; border: 1px solid var(--sg-foam-b, var(--border)); background: var(--sg-foam, var(--bg)); color: var(--sg-foam-t, var(--text)); font-weight: 700; font-size: 14px; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; cursor: pointer; font-family: inherit; }
+
+.aq-gift { background: var(--card); color: var(--text); border-radius: 22px; padding: 22px 20px 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+.aq-gift-box { font-size: 74px; background: none; border: 0; cursor: pointer; animation: aq-gift-wiggle 2.4s ease-in-out infinite; line-height: 1; }
+.aq-gift-box.opening { animation: aq-gift-pop 0.45s ease-in forwards; }
+@keyframes aq-gift-wiggle { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-8deg); } 80% { transform: rotate(8deg); } 85% { transform: rotate(-5deg); } 90% { transform: rotate(4deg); } }
+@keyframes aq-gift-pop { to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .aq-gift-box { animation: none; } }
+.aq-gift-h { font-size: 19px; font-weight: 800; margin-top: 6px; }
+.aq-gift p { font-size: 14px; color: var(--muted); margin: 6px 0 16px; line-height: 1.45; }
+.aq-gift .aq-btn-primary { width: 100%; }
+
+.aq-cards-line { display: flex; width: 100%; justify-content: space-between; align-items: center; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--text); cursor: pointer; text-align: left; }
+.aq-cards-line-n { font-weight: 600; color: var(--sg-aqua-t, var(--muted)); font-size: 13px; }
+#aquarium-section .aq-notes .aq-note-gift { background: var(--sg-foam); border-color: var(--sg-foam-b); }

@@ -87,6 +87,7 @@ function aqRenderFishSheet() {
     <textarea id="aq-fs-notes" class="aq-fs-notes" maxlength="1000" placeholder="Personality, quirks, where they came from…" onchange="aqFishSetNotes(this.value)">${aqEsc(f.notes || '')}</textarea>
     <div class="aq-fs-actions">
       ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)}, { fromTank: true })">📖 Guide card</button>` : ''}
+      ${aqFishCardKey(tank, f) ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowCard('${tank.id}', '${aqEsc(aqFishCardKey(tank, f)).replace(/'/g, '&#39;')}')">🃏 Their card</button>` : ''}
       ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">🔀 Move to another tank</button>` : ''}
       <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">👋 Say goodbye</button>
     </div>

@@ -28,7 +28,7 @@ function load() {
   };
   ctx.document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, visibilityState: 'visible' };
   ctx.setTimeout = setTimeout; ctx.clearInterval = clearInterval; ctx.setInterval = setInterval;
-  for (const f of ['Config', 'Species', 'Habitat', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline']) {
+  for (const f of ['Config', 'Species', 'Habitat', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline', 'Cards']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -558,4 +558,63 @@ test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
   // nothing chosen yet: just the feeding and who lives here
   const bare = aq.aqSitterSections(tank60({ foods: ['Flakes'], fish: [{ name: 'Guppy', qty: 3 }] }));
   assert.equal(bare.map(s => s.title).join('|'), 'Feeding|Who lives here');
+});
+
+// ── Fin cards ─────────────────────────────────────────────────────
+test('care days add up once a day and never reset', async () => {
+  const { aq, patches } = load();
+  const tank = tank60({ fish: [{ name: 'Neon tetra', qty: 1 }] });
+  aq.AQ_STATE.tanks = [tank];
+  await aq.aqNoteCareDay('t1');
+  await aq.aqNoteCareDay('t1');
+  assert.equal(aq.aqCareDays(tank), 1);
+  assert.equal(patches.filter(p => p.patch.care).length, 1, 'only one write per day');
+  tank.care = { days: 6, last: '2000-01-01' };
+  await aq.aqNoteCareDay('t1');
+  assert.equal(aq.aqCareDays(tank), 7);
+  assert.equal(aq.aqGiftsEarned(tank), 2, 'first gift straight away, then every 7 care days');
+});
+
+test('card subjects: named fish one by one, then the rest of the group', () => {
+  const { aq } = load();
+  const s = aq.aqCardSubjects({ fish: [
+    { name: 'Neon tetras', qty: 6, names: ['Zip', 'Zap'], nick: 'The Squad' },
+    { name: 'Betta', qty: 1, nick: 'Pebbles', notes: 'Flares at his reflection every morning.' },
+    { name: 'Corydoras', qty: 4 },
+  ] });
+  assert.deepEqual(JSON.parse(JSON.stringify(s.map(x => [x.species, x.name, x.group]))), [
+    ['Neon tetra', 'Zip', 0], ['Neon tetra', 'Zap', 0], ['Neon tetra', 'The Squad', 4],
+    ['Betta', 'Pebbles', 0], ['Corydoras', null, 4],
+  ]);
+  assert.equal(aq.aqCardFlavour(s[3]), 'Flares at his reflection every morning.');
+  assert.equal(aq.aqCardFlavour(s[4]), aq.aqFishHabitat(aq.aqMatchSpecies('Corydoras')).fact);
+});
+
+test('gifts give new cards first, then shinier editions, and stop at golden', async () => {
+  const { aq } = load();
+  const tank = tank60({ fish: [{ name: 'Betta', qty: 1, nick: 'Pebbles' }, { name: 'Otocinclus', qty: 3 }], care: { days: 40 } });
+  aq.AQ_STATE.tanks = [tank];
+  aq.aqUpdateTank = (id, patch) => { Object.assign(tank, patch); return Promise.resolve(); };
+  const first = await aq.aqOpenGiftCard('t1', () => 0);
+  const second = await aq.aqOpenGiftCard('t1', () => 0);
+  assert.deepEqual([first.card.name, second.card.species], ['Pebbles', 'Otocinclus']);
+  assert.equal(first.upgrade, false);
+  const third = await aq.aqOpenGiftCard('t1', () => 0);
+  assert.equal(third.upgrade, true);
+  assert.equal(third.card.edition, 1);
+  for (let i = 0; i < 3; i++) await aq.aqOpenGiftCard('t1', () => 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(tank.cards.map(c => c.edition))), [2, 2]);
+  assert.equal(aq.aqGiftsWaiting(tank), 0, 'nothing left to give');
+  assert.equal(await aq.aqOpenGiftCard('t1'), null);
+  assert.equal(tank.giftsOpened, 6);
+});
+
+test('card stats are just for fun but always the same for the same fish', () => {
+  const { aq } = load();
+  const card = { key: 'betta|pebbles|', species: 'Betta', name: 'Pebbles' };
+  const a = aq.aqCardStats(card), b = aq.aqCardStats({ ...card });
+  assert.deepEqual({ ...a }, { ...b });
+  Object.values(a).forEach(n => assert.ok(n >= 1 && n <= 5));
+  assert.ok(aq.aqCardMove(card));
+  assert.equal(aq.aqCardMove({ key: 'x', species: 'Hillstream loach' }).length > 0, true);
 });
