@@ -1,0 +1,133 @@
+# Generate illustrations in the cloud, so nothing depends on your own connection.
+# Same script, house style and model as Cloud Shell (scripts/generate-fish-images.mjs).
+#
+# Run it: GitHub → Actions → "Generate images" → Run workflow, pick what to draw.
+# When it's done, the run page has a download ("new-images") with the raw PNGs and
+# the finished, background-free WebPs. Tick "Save to a branch" to also get the
+# WebPs on a branch named images/run-<number>, ready to look over and merge.
+#
+# Needs: the GOOGLE_APPLICATION_CREDENTIALS_JSON secret (the one deploys use),
+# and that service account given the "Vertex AI User" role in Google Cloud.
+# Nothing here goes live by itself.
+name: Generate images
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: What to draw
+        type: choice
+        options: [fish, plants, hardscape, variants]
+        default: fish
+      batch:
+        description: Batch number (optional, e.g. 3)
+        required: false
+      only:
+        description: Only these, by file name, comma-separated (optional, e.g. betta,neon-tetra)
+        required: false
+      variants_of:
+        description: For "variants" - which fish (e.g. betta)
+        required: false
+      force:
+        description: Redo pictures that already exist
+        type: boolean
+        default: false
+      branch:
+        description: Save to a branch (images/run-N) as well as the download
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-images
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install picture tools
+        run: pip install pillow numpy
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Draw
+        env:
+          KIND: ${{ inputs.kind }}
+          BATCH: ${{ inputs.batch }}
+          ONLY: ${{ inputs.only }}
+          VARIANTS_OF: ${{ inputs.variants_of }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=()
+          case "$KIND" in
+            plants) args+=(--plants) ;;
+            hardscape) args+=(--hardscape) ;;
+            variants)
+              if [ -z "$VARIANTS_OF" ]; then echo "::error::Fill in 'which fish' for variants"; exit 1; fi
+              args+=(--variants "$VARIANTS_OF") ;;
+          esac
+          [ -n "$BATCH" ] && args+=(--batch "$BATCH")
+          [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ "$FORCE" = "true" ] && args+=(--force)
+          node scripts/generate-fish-images.mjs "${args[@]}"
+
+      - name: Remove backgrounds and make WebPs
+        id: cut
+        env:
+          KIND: ${{ inputs.kind }}
+        run: |
+          case "$KIND" in plants) dir=images/plants; zip=plants-new.zip ;; hardscape) dir=images/hardscape; zip=hardscape-new.zip ;; *) dir=images/fish; zip=fish-new.zip ;; esac
+          mkdir -p out/png out/webp
+          if [ ! -f "$zip" ]; then echo "Nothing new was drawn."; echo "made=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          unzip -q -o "$zip" -d out/png
+          python3 scripts/cutout-images.py out/png out/webp
+          cp out/webp/*.webp "$dir"/
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "made=$(ls out/webp | wc -l)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 🎨 $(ls out/webp | wc -l) new picture(s)"
+            ls out/webp | sed 's/^/- /'
+            echo
+            echo "Download **new-images** below to look them over."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload for download
+        if: steps.cut.outputs.made != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: new-images
+          path: out/
+          retention-days: 14
+
+      - name: Save to a branch
+        if: inputs.branch && steps.cut.outputs.made != '0'
+        env:
+          DIR: ${{ steps.cut.outputs.dir }}
+          RUN: ${{ github.run_number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "images/run-$RUN"
+          git add "$DIR"/*.webp
+          git commit -m "New illustrations (Generate images run $RUN)"
+          git push origin "images/run-$RUN"
+          echo "Saved to branch **images/run-$RUN**: https://github.com/${{ github.repository }}/compare/main...images/run-$RUN" >> "$GITHUB_STEP_SUMMARY"
