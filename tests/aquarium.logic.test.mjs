@@ -488,6 +488,33 @@ test('tank timeline: corners square up, photos cross-fade', () => {
   assert.ok(!aq.aqTlCornersOk(c([0.1, 0.5], [0.9, 0.5], [0.9, 0.51], [0.1, 0.51]))); // squashed
 });
 
+test('plant guide: every plant has colour, location and growth, and filters combine', () => {
+  const { aq } = load();
+  const P = n => aq.AQ_PLANTS.find(p => p[0] === n);
+  for (const [name, , i] of aq.AQ_PLANTS) {
+    assert.ok(aq.aqPlantColours(i).length && aq.aqPlantColours(i).every(c => aq.AQ_PLANT_COLOUR[c]), name + ' colour');
+    assert.ok(aq.aqPlantZones(i).every(z => aq.AQ_PLANT_ZONE[z]), name + ' zones');
+    assert.ok(aq.AQ_PLANT_GROWTH[i.growth], name + ' growth');
+  }
+  assert.equal(aq.aqPlantZones(P('Monte Carlo')[2]).join(), 'foreground,carpet');
+  assert.equal(aq.aqPlantZones(P('Java fern')[2]).join(), 'midground,background');   // tied on, used mid/back
+  assert.equal(aq.aqPlantMethod(P('Java fern')[2]), 'attach');
+  assert.equal(aq.aqPlantMethod(P('Tiger lotus')[2]), 'bulb');
+  const f = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, new Set(v)]));
+  const names = filters => aq.AQ_PLANTS.filter(p => aq.aqPlantMatches(p[2], filters)).map(p => p[0]);
+  // within a group: any; across groups: all
+  const red = names(f({ colour: ['red'] }));
+  assert.ok(red.includes('Alternanthera reineckii') && red.includes('Red root floater') && !red.includes('Java fern'));
+  assert.deepEqual(names(f({ colour: ['red'], zone: ['floating'] })).join(), 'Red root floater');
+  const carpets = names(f({ zone: ['carpet'], co2: ['no'] }));
+  assert.ok(carpets.includes('Dwarf sagittaria') && !carpets.includes('Monte Carlo'));
+  assert.equal(names({}).length, aq.AQ_PLANTS.length);
+  // grouping keeps the group's order and drops empty groups
+  const g = aq.aqPlantGroupBy(aq.AQ_PLANTS, 'growth');
+  assert.equal(g.map(x => x[0]).join(), 'Slow,Medium,Fast');
+  assert.equal(g.reduce((n, x) => n + x[1].length, 0), aq.AQ_PLANTS.length);
+});
+
 test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
   const { aq } = load();
   aq.aqTankIcon = t => t.icon || '🐠';   // from the page script, not loaded here
