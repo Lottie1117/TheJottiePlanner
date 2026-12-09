@@ -431,6 +431,9 @@ html.dark .aq-sand-back { fill: var(--s1d, #9C7F55); } html.dark .aq-sand-front 
 /* Plants: back sand → plants → front sand (hides their roots) → fish */
 .aq-scene-sand.aq-scene-sand-back { z-index: 1; }
 .aq-plant { position: absolute; z-index: 1; transform: translateX(-50%); pointer-events: none; }
+/* Plants turn round their base (floating ones round the top) and can be mirrored */
+.aq-plant:not(.aq-plant-hardscape) img { rotate: var(--rot, 0deg); }
+.aq-plant.aq-hs-flip:not(.aq-plant-hardscape) img { scale: -1 1; }
 .aq-plant img { display: block; height: 100%; width: auto; user-select: none; -webkit-user-drag: none;
   transform-origin: 50% 100%; animation: aq-sway var(--swaydur) ease-in-out infinite alternate; animation-delay: var(--swaydelay); }
 .aq-plant-floating img { transform-origin: 50% 0; }
