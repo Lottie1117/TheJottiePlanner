@@ -1406,3 +1406,11 @@ html.dark #aquarium-section .aq-act.due, html.dark #aquarium-section .aq-act.don
 .aq-coming-up-n { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .aq-acts-later { margin-top: 9px; }
 #aquarium-section .aq-acts-later .aq-act { opacity: .92; }
+
+/* Residents: folded stocking line, settling-in link */
+.aq-stocking-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 16px; font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer; }
+.aq-stocking-line-i { font-size: 18px; }
+.aq-stocking-line-t { flex: 1; min-width: 0; }
+.aq-stocking-line-t b { font-weight: 700; }
+.aq-settle-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: -6px 0 16px; padding: 4px 6px; border: none; background: none; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.aq-settle-link span { color: var(--primary); font-weight: 700; }

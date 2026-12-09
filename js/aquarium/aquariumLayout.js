@@ -14,7 +14,7 @@
  * be switched off (per device) under Setup → Settings.
  */
 
-const AQ_TANK_TABS = [['tank', 'Tank'], ['residents', 'Residents'], ['water', 'Water'], ['history', 'History']];
+const AQ_TANK_TABS = [['tank', 'Tank'], ['residents', 'Residents'], ['water', 'Water'], ['history', 'Journal']];
 // Older links (dashboard, notifications) still use the old tab names
 const AQ_TAB_ALIASES = { overview: 'tank', care: 'tank', details: 'water' };
 
@@ -478,19 +478,21 @@ function aqPlayAnim(kind, tankId) {
 }
 
 // ── Residents tab ────────────────────────────────────────────────
+// Your fish and plants first; the guide-ish cards (stocking) fold to one line.
 function _aqResidentsTabHtml(tank) {
   return `
     ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
     ${aqSettleCardHtml(tank)}
-    ${aqStockingCardHtml(tank)}
-    ${aqWishlistCardHtml(tank)}
     ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
+    ${aqWishlistCardHtml(tank)}
+    ${aqStockingCardHtml(tank)}
     ${aqFameCardHtml(tank)}`;
 }
 
 // ── History tab ──────────────────────────────────────────────────
-const AQ_HISTORY_FILTERS = [['all', 'All'], ['glimmer', '✨ Glimmers'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
-let _aqHistFilter = 'all';
+// The Journal opens on moments (glimmers, milestones, arrivals, goodbyes); the full log is one tap away.
+const AQ_HISTORY_FILTERS = [['moments', '✨ Moments'], ['all', 'Everything'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
+let _aqHistFilter = 'moments';
 let _aqHistShown = 40;
 
 function aqHistoryFilter(f) { _aqHistFilter = f; _aqHistShown = 40; if (_aqTab !== 'history') aqSetTab('history'); else aqRenderTank(); }
@@ -522,16 +524,17 @@ function _aqHistoryEntries(tank) {
   });
   Object.values(feedDays).forEach(f => { f.title = `Fed ${f.n}×`; f.sub = aqEsc(f.foods.join(', ')); });
   // Residents: arrivals and goodbyes
-  (tank.fish || []).forEach((f, i) => { if (f.since) out.push({ t: ms(f.since), kind: 'residents', icon: '🐟', title: `${aqEsc(f.qty || 1)} ${aqEsc(f.nick ? `${f.nick} (${f.name})` : f.name)} joined`, sub: '', action: `<button class="aq-log-edit" onclick="aqSetTab('residents'); aqOpenFishSheet(${i})" aria-label="Open">›</button>` }); });
+  (tank.fish || []).forEach((f, i) => { if (f.since) out.push({ t: ms(f.since), kind: 'residents', icon: '🐟', title: `${aqEsc(f.qty || 1)} ${aqEsc(f.nick ? `${f.nick} (${f.name})` : f.name)} joined`, sub: '', moment: true, action: `<button class="aq-log-edit" onclick="aqSetTab('residents'); aqOpenFishSheet(${i})" aria-label="Open">›</button>` }); });
   (tank.pastFish || []).forEach((p, i) => {
     const who = p.name ? aqEsc(p.name) : `${p.count > 1 ? p.count + ' ' : ''}${aqEsc(p.species)}`;
     const what = p.reason === 'died' ? 'passed away' : p.reason === 'rehomed' ? 'rehomed' : `moved to ${aqEsc(p.toTank || 'another tank')}`;
-    out.push({ t: ms(p.to), kind: 'residents', icon: p.reason === 'died' ? '🌈' : p.reason === 'rehomed' ? '🏡' : '🔀', title: `${who} ${what}`, sub: p.name ? aqEsc(p.species) : '', action: edit(`aqOpenFameEdit(${i})`) });
+    out.push({ t: ms(p.to), kind: 'residents', icon: p.reason === 'died' ? '🌈' : p.reason === 'rehomed' ? '🏡' : '🔀', title: `${who} ${what}`, sub: p.name ? aqEsc(p.species) : '', moment: true, action: edit(`aqOpenFameEdit(${i})`) });
   });
-  out.push(..._aqGlimmerEntries());
-  out.push(..._aqMilestoneEntries(tank));
+  out.push(..._aqGlimmerEntries().map(e => ({ ...e, moment: true })));
+  out.push(..._aqMilestoneEntries(tank).map(e => ({ ...e, moment: true })));
+  if (typeof aqCardEntries === 'function') out.push(...aqCardEntries(tank));
   if (tank.cycle && tank.cycle.startedAt) out.push({ t: ms(tank.cycle.startedAt), kind: 'test', icon: '🔄', title: 'Started cycling', sub: '' });
-  if (tank.cycle && tank.cycle.doneAt) out.push({ t: ms(tank.cycle.doneAt), kind: 'test', icon: '🎉', title: 'Cycle complete', sub: '' });
+  if (tank.cycle && tank.cycle.doneAt) out.push({ t: ms(tank.cycle.doneAt), kind: 'test', icon: '🎉', title: 'Cycle complete', sub: '', moment: true });
   return out.filter(e => e.t).sort((a, b) => b.t - a.t);
 }
 
@@ -560,7 +563,7 @@ function _aqHistoryTabHtml(tank) {
   const pills = AQ_HISTORY_FILTERS.map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
   return `
     ${typeof aqTimelineCardHtml === 'function' ? aqTimelineCardHtml(tank) : ''}
-    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
+    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a moment</button>
     <div class="aq-hist-bar">
       <div class="aq-chart-pills aq-hist-pills">${pills}</div>
       <div class="aq-hist-tools">
@@ -575,8 +578,8 @@ function _aqHistoryTabHtml(tank) {
 
 function _aqHistListHtml(tank) {
   const all = _aqHistoryEntries(tank), q = _aqHistQuery.trim().toLowerCase();
-  let list = _aqHistFilter === 'all' ? all : all.filter(e => e.kind === _aqHistFilter);
-  if (q) list = list.filter(e => q.split(/\s+/).every(w => (_aqPlain(e.title) + ' ' + _aqPlain(e.sub)).includes(w)));
+  let list = _aqHistFilter === 'all' ? all : _aqHistFilter === 'moments' ? all.filter(e => e.moment) : all.filter(e => e.kind === _aqHistFilter);
+  if (q) list = (_aqHistFilter === 'moments' ? all : list).filter(e => q.split(/\s+/).every(w => (_aqPlain(e.title) + ' ' + _aqPlain(e.sub)).includes(w)));
   const shown = list.slice(0, _aqHistShown);
   const dayLabel = t => {
     const d = new Date(t), start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
@@ -596,7 +599,7 @@ function _aqHistListHtml(tank) {
       </div>`;
   }).join('');
   return `
-      ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : _aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : 'Nothing here yet'}</div>`}
+      ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : _aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : _aqHistFilter === 'moments' ? 'Little moments live here: glimmers, milestones and new arrivals. Add one any time ✨' : 'Nothing here yet'}</div>`}
       ${list.length > shown.length ? `<button class="aq-link-btn aq-log-more" onclick="aqHistoryMore()">Show more</button>` : ''}`;
 }
 

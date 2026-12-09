@@ -266,6 +266,9 @@ function aqIssuesIfAdded(tank, sp) {
 //   tank.hiddenFlags = ['stocking', 'p:<text>', 'g:<species>', 't:<species>', 'n:<species>']
 let _aqShowHidden = false;
 
+let _aqStockingOpen = false;
+function aqToggleStocking() { _aqStockingOpen = !_aqStockingOpen; aqRenderTank(); }
+
 function aqStockingCardHtml(tank) {
   const hidden = new Set(tank.hiddenFlags || []);
   const st = aqStocking(tank), all = aqCompatIssues(tank);
@@ -280,9 +283,18 @@ function aqStockingCardHtml(tank) {
         <div class="aq-stock-bar"><span style="width:${Math.min(100, st.pct)}%"></span></div>
         <div class="aq-stock-lbl"><b>${st.label}</b> · about ${st.pct}%</div>
       </div>`;
+  if (!_aqStockingOpen) {
+    const n = shown.length;
+    return `
+    <button class="aq-card aq-stocking-line" onclick="aqToggleStocking()" aria-expanded="false">
+      <span class="aq-stocking-line-i">⚖️</span>
+      <span class="aq-stocking-line-t"><b>${st && !meterHidden ? aqEsc(st.label) : 'Stocking & compatibility'}</b>${n ? ` · ${n} note${n === 1 ? '' : 's'}` : ' · nothing flagged'}</span>
+      <span class="aq-health-go">›</span>
+    </button>`;
+  }
   return `
     <div class="aq-card aq-stocking">
-      <div class="aq-card-title">⚖️ Stocking & compatibility</div>
+      <div class="aq-card-hdr"><div class="aq-card-title">⚖️ Stocking & compatibility</div><span class="aq-link" onclick="aqToggleStocking()">Fold away</span></div>
       ${st && !meterHidden ? `<div class="aq-flag-row">${meter(st)}${hideBtn('stocking')}</div>` : ''}
       ${shown.length ? shown.map(x => `<div class="aq-flag-row aq-compat aq-compat-${x.level}"><span>${icon[x.level]} ${aqEsc(x.text)}</span>${hideBtn(x.key)}</div>`).join('')
         : `<div class="aq-compat aq-compat-ok">✓ ${tucked.length ? 'Nothing else flagged' : 'No problems spotted with your fish or plants'}</div>`}

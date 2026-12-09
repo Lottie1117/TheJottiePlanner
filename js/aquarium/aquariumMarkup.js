@@ -23,7 +23,7 @@
       <button class="aq-tab active" data-tab="tank" onclick="aqSetTab('tank')">Tank</button>
       <button class="aq-tab" data-tab="residents" onclick="aqSetTab('residents')">Residents</button>
       <button class="aq-tab" data-tab="water" onclick="aqSetTab('water')">Water</button>
-      <button class="aq-tab" data-tab="history" onclick="aqSetTab('history')">History</button>
+      <button class="aq-tab" data-tab="history" onclick="aqSetTab('history')">Journal</button>
     </div>
     <div id="aq-tank-body"></div>
   </div>
