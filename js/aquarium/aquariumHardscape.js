@@ -142,8 +142,12 @@ function aqRemoveHardscape(n) {
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
-/** Arrange tank: ⇋ mirrors the selected piece. */
-function aqFlipHardscape(n) {
+/** Arrange tank: ⇋ mirrors the selected piece (or one plant). */
+function aqFlipHardscape(n, kind, copy) {
+  if (kind === 'plants') {
+    const t = aqTankById(_aqOpenTankId), p = t && (t.plants || [])[n];
+    return p && aqSetCopy('plants', n, copy || 0, { f: !_aqPlantPos(p, copy || 0).f });
+  }
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   const hardscape = (tank.hardscape || []).map((h, i) => i === n ? { ...h, flip: !h.flip } : h);
   aqUpdateTank(tank.id, { hardscape }).catch(() => AQ_HOST.toast('⚠️ Could not save'));
@@ -153,10 +157,11 @@ function aqFlipHardscape(n) {
  * Arrange tank: ⬆ Front / ⬇ Back moves the selected piece one step in front of (or behind) the
  * nearest thing it overlaps — a plant layer or another piece. Saved as hardscape[n].z.
  */
-function aqLayerHardscape(n, dir) {
+function aqLayerHardscape(n, dir, kind, copy) {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  kind = kind || 'hardscape'; copy = copy || 0;
   const scene = document.querySelector('.aq-scene-arrange');
-  const me = scene && scene.querySelector(`.aq-plant[data-kind="hardscape"][data-entry="${n}"]`);
+  const me = scene && scene.querySelector(`.aq-plant[data-kind="${kind}"][data-entry="${n}"][data-copy="${copy}"]`);
   if (!me) return;
   const box = me.getBoundingClientRect(), myZ = parseFloat(me.dataset.z);
   const hits = el => { const r = el.getBoundingClientRect(); return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top; };
@@ -164,6 +169,7 @@ function aqLayerHardscape(n, dir) {
     .filter(Number.isFinite).sort((a, b) => a - b);
   const z = aqNextLayer(myZ, zs, dir);
   if (z === null) { AQ_HOST.toast(dir > 0 ? 'Already at the front' : 'Already at the back'); return; }
+  if (kind === 'plants') return aqSetCopy('plants', n, copy, { z });
   const hardscape = (tank.hardscape || []).map((h, i) => i === n ? { ...h, z } : h);
   aqUpdateTank(tank.id, { hardscape }).catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
