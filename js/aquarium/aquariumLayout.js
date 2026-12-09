@@ -245,7 +245,7 @@ function aqTankAction(id) {
     const p = AQ_STATE.products, cond = aqConditioner(tank);
     if (p.length === 1) aqOpenDoseSheet(p[0].id);
     else if (!p.length) aqOpenProductSheet();
-    else { aqSetTab('water'); setTimeout(() => { const el = document.getElementById('aq-dosing-card'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }
+    else { aqSetTab('tools'); setTimeout(() => { const el = document.getElementById('aq-tools-dosing'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }
     return;
   }
   const task = (tank.tasks || {})[id]; if (!task) return;

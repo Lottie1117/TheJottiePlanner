@@ -241,28 +241,33 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
 
 
 /** "Water change recommended: 35%" — when the last test is above the ideal range. */
-function _aqAdviceHtml(tank) {
-  const a = aqWaterChangeAdvice(tank);
-  if (!a) return '';
+let _aqWaterMoreOpen = false;
+function aqToggleWaterMore() { _aqWaterMoreOpen = !_aqWaterMoreOpen; aqRenderTank(); }
+
+/** "How's the water?" — one plain-words summary with the two things you might log. */
+function _aqWaterSummaryHtml(tank) {
+  const s = aqWaterSummary(tank), vol = aqVolumeLitres(tank), a = s.wc;
   const u = r => aqParamUnit(r.param) ? ' ' + aqParamUnit(r.param) : '';
-  const why = a.reasons.filter(r => !r.stuck).map(r => `<b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> (${r.max > 0 ? `ideal max ${_aqFmtNum(r.max)}` : 'should be 0'})`).join(' · ');
-  const stuck = a.reasons.filter(r => r.stuck).map(r => `
-      <div class="aq-suggest-warn">⚠️ <b>${r.param.label} ${_aqFmtNum(r.value)}${u(r)}</b> is above your ideal max (${_aqFmtNum(r.max)}), but your tap water is ${_aqFmtNum(r.tap)}${u(r)} — water changes alone can't bring it into range. More live plants, mixing in RO water, or a higher range (if your fish are happy) can help.</div>`).join('');
-  const tapNote = a.tap ? `Allows for your tap water (${a.reasons.filter(r => r.tap != null).map(r => `${r.param.label} ${_aqFmtNum(r.tap)}${u(r)}`).join(', ')}).`
-                        : 'Assumes your fresh water has none of these — log a tap test below to include it.';
+  const stuck = a ? a.reasons.filter(r => r.stuck).map(r => `
+      <div class="aq-ws-more">Your tap water's ${r.param.label.toLowerCase()} is ${_aqFmtNum(r.tap)}${u(r)}, about the same as your range (${_aqFmtNum(r.max)}${u(r)}). Some keepers use more plants or mix in RO water.</div>`).join('') : '';
   return `
-    <div class="aq-card aq-advice">
-      <div class="aq-advice-title">💧 ${a.percent ? `Water change recommended: ${a.percent}%` : `${a.reasons.map(r => r.param.label).join(' & ')} above range`}</div>
-      ${why ? `<div class="aq-advice-why">${why}</div>` : ''}
+    <div class="aq-card aq-ws aq-ws-${s.tone}">
+      <div class="aq-ws-label">How's the water?</div>
+      <div class="aq-ws-row">
+        <span class="aq-ws-icon">${s.icon}</span>
+        <div><div class="aq-ws-title">${aqEsc(s.title)}</div>${s.sub ? `<div class="aq-ws-sub">${aqEsc(s.sub)}</div>` : ''}</div>
+      </div>
+      ${a && a.repeat ? '<div class="aq-ws-more">That\'s more than many keepers change in one go, so it may be worth doing it in two goes, testing in between.</div>' : ''}
       ${stuck}
-      ${a.repeat ? `<div class="aq-advice-why">That's more than it's safe to change in one go — do ${a.percent}% now, then test again tomorrow.</div>` : ''}
-      ${a.percent ? `<button class="aq-btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})">Log ${a.percent}% water change · ${aqVolTxt(a.litres)}</button>` : ''}
-      <div class="aq-hint">From your test ${aqDaysAgo(tank.lastParams.at)}. ${tapNote} A guide only — keep an eye on your fish and ask your fish shop if you're unsure.</div>
+      <div class="aq-ws-btns">
+        <button class="${a && a.percent ? 'aq-btn-ghost' : 'aq-btn-primary'}" onclick="aqOpenParamsSheet()">🧪 Log a test</button>
+        <button class="${a && a.percent ? 'aq-btn-primary' : 'aq-btn-ghost'}" onclick="aqOpenWaterChangeSheet(${a && a.percent ? a.percent : ''})" ${vol ? '' : 'disabled'}>💧 ${a && a.percent ? `Log ${a.percent}% change` : 'Water change'}</button>
+      </div>
+      ${s.setRanges ? '<button class="aq-link-btn" onclick="aqOpenIdealSheet()">🎯 Set your ideal ranges ›</button>' : ''}
     </div>`;
 }
 
 function _aqWaterHtml(tank) {
-  const vol = aqVolumeLitres(tank);
   const latest = _aqLogs.params[0];
   const tiles = latest ? AQ_PARAMS.map(p => `
     <div class="aq-param-tile">
@@ -270,30 +275,34 @@ function _aqWaterHtml(tank) {
       <div class="aq-param-lbl">${p.label}${aqParamUnit(p) ? ' <span>' + aqParamUnit(p) + '</span>' : ''}</div>
     </div>`).join('') : '';
   const last = tank.lastWaterChange;
+  const more = [AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);
   return `
+    ${_aqWaterSummaryHtml(tank)}
     ${aqCycleCardHtml(tank, _aqLogs.params)}
-    ${_aqAdviceHtml(tank)}
+    ${latest ? `
     <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">🧪 Water parameters</div>
-        ${_aqLogs.params.length ? `<span class="aq-link" onclick="aqHistoryFilter('test')">All tests ›</span>` : ''}
+        <div class="aq-card-title">🧪 Latest test</div>
+        <span class="aq-link" onclick="aqHistoryFilter('test')">All tests ›</span>
       </div>
-      ${latest ? `<div class="aq-hint" style="margin-top:0">Latest test · ${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div><div class="aq-param-grid">${tiles}</div>`
-               : '<div class="aq-feed-line">No tests logged yet</div>'}
-      <button class="aq-btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>
-    </div>
+      <div class="aq-hint" style="margin-top:0">${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div>
+      <div class="aq-param-grid">${tiles}</div>
+    </div>` : ''}
     ${_aqChartCardHtml(tank)}
-    ${_aqIdealSummaryHtml(tank)}
     <div class="aq-card">
       <div class="aq-card-hdr">
         <div class="aq-card-title">💧 Water changes</div>
         ${_aqLogs.waterChanges.length ? `<span class="aq-link" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
       </div>
       <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqVolTxt(last.litres)})` : 'No water changes logged yet'}</div>
-      <button class="aq-btn-primary" onclick="aqOpenWaterChangeSheet()" ${vol ? '' : 'disabled'}>+ Log water change</button>
     </div>
+    <button class="aq-water-more" onclick="aqToggleWaterMore()" aria-expanded="${_aqWaterMoreOpen}">
+      <span>More</span><span class="aq-water-more-sub">${_aqWaterMoreOpen ? 'Fold away ▴' : more.join(', ') + ' ▾'}</span>
+    </button>
+    ${_aqWaterMoreOpen ? `
+    ${_aqIdealSummaryHtml(tank)}
     <div id="aq-dosing-card">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>
-    ${aqTapCardHtml(tank)}`;
+    ${aqTapCardHtml(tank)}` : ''}`;
 }
 
 // ── Bottom sheet forms ───────────────────────────────────────────

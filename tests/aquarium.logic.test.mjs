@@ -618,3 +618,22 @@ test('card stats are just for fun but always the same for the same fish', () => 
   assert.ok(aq.aqCardMove(card));
   assert.equal(aq.aqCardMove({ key: 'x', species: 'Hillstream loach' }).length > 0, true);
 });
+
+// ── Water summary ─────────────────────────────────────────────────
+test("how's the water: calm when in range, gentle for nitrate, alert only for ammonia/nitrite", () => {
+  const { aq } = load();
+  const ideal = { nitrate: [0, 20], ammonia: [0, 0], ph: [6.5, 7.5] };
+  const now = ts(Date.now());
+  assert.equal(aq.aqWaterSummary(tank60({})).title, 'No tests yet');
+  assert.equal(aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 10, ph: 7 } })).tone, 'calm');
+  const n = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 40 } }));
+  assert.equal(n.tone, 'gentle');
+  assert.match(n.title, /Nitrate's a little high/);
+  assert.ok(n.wc && n.wc.percent > 0);
+  const am = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, ammonia: 0.5 } }));
+  assert.equal(am.tone, 'alert');
+  const ph = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, ph: 8.4, nitrate: 5 } }));
+  assert.equal(ph.tone, 'gentle');
+  assert.match(ph.title, /pH is a little outside your range/);
+  assert.equal(aq.aqWaterSummary(tank60({ lastParams: { at: now, nitrate: 5 } })).setRanges, true);
+});
