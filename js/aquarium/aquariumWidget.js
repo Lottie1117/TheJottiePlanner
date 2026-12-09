@@ -57,11 +57,11 @@ function _aqDashSteps(tank) {
 
 /** "Next: Water change in 3 days" for the all-done state. */
 function _aqDashNext(tank) {
-  const ups = aqTaskList(tank).filter(t => t.link !== 'params')
+  const ups = aqCareTasks(tank).filter(t => t.link !== 'params')
     .map(t => ({ t, s: aqTaskStatus(t) })).filter(x => x.s.dueAt)
     .map(x => ({ label: aqIsCleaningTask(x.t) ? 'Clean' : x.t.label, at: x.s.dueAt.getTime() }));
   const lastTest = aqLastTestAt(tank);
-  if (lastTest) ups.push({ label: 'Water test', at: lastTest + aqTestEveryDays(tank) * 86400000 });
+  if (lastTest && !tank.simple) ups.push({ label: 'Water test', at: lastTest + aqTestEveryDays(tank) * 86400000 });
   if (!ups.length) return '';
   const next = ups.sort((a, b) => a.at - b.at)[0];
   const days = Math.max(1, Math.ceil((next.at - Date.now()) / 86400000));
@@ -105,7 +105,7 @@ function _aqDashTaskCounts(tank) {
   const target = fishless || away || (aqIsFastDay(tank) && !feeds.count) ? 0 : aqFeedTarget(tank);
   let total = target, done = Math.min(feeds.count, target);
   let wcDue = false;
-  aqTaskList(tank).forEach(t => {
+  aqCareTasks(tank).forEach(t => {
     if (t.link === 'params') return;   // the water test is counted below
     if (t.lastDone && t.lastDoneBy !== 'fresh' && isToday(t.lastDone.toMillis())) { total++; done++; }
     else if (!away && aqTaskStatus(t).state === 'due') { total++; if (t.link === 'waterChange') wcDue = true; }

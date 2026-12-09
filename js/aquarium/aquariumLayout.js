@@ -63,7 +63,7 @@ function aqTaskWord(t) {
 }
 
 /** Tasks that have built up: due and waiting a day or more. */
-function aqBuiltUp(tank) { return aqTaskList(tank).filter(t => !t.hidden && t.lastDone && aqDaysWaiting(t) >= 1); }
+function aqBuiltUp(tank) { return aqCareTasks(tank).filter(t => t.lastDone && aqDaysWaiting(t) >= 1); }
 
 /** "Welcome back" shows when 3+ jobs have built up (and not waved away this week). */
 function aqWelcomeBackDue(tank) {
@@ -101,6 +101,7 @@ function _aqTankNotes(tank) {
       <div class="aq-welcome-h">Welcome back 👋</div>
       <p>Life gets busy. Want a fresh start? Every job's timer starts again from today, and nothing is lost from your history.</p>
       <div class="aq-welcome-row"><button class="aq-pill-btn" onclick="aqStartFresh()">🌱 Start fresh</button><button class="aq-pill-btn soft" onclick="aqWelcomeLater()">Not now</button></div>
+      ${tank.simple ? '' : `<button class="aq-link-btn aq-welcome-simple" onclick="aqSetSimple('${tank.id}', true).then(() => AQ_HOST.toast('🌿 Keeping it simple. Change it any time in ⚙ Setup'))">Feeling swamped? Keep it simple: just feeding, water changes and one clean ›</button>`}
     </div>`);
   [aqSettleBannerHtml(tank), aqQtNudgeHtml(tank), _aqNudgeHtml(tank), aqGiftNoteHtml(tank), aqMilestoneBannerHtml(tank), aqWrappedBannerHtml(tank)]
     .forEach(h => { if (h && h.trim()) notes.push(...h.split(/(?=\n\s*<div class="aq-(?:nudge|milestone))/).filter(x => x.trim())); });
@@ -153,7 +154,7 @@ function _aqTankTabHtml(tank) {
   let waiting = fed || fast || (away && !feeds.count) ? 0 : 1;
   aqTaskList(tank).forEach(t => {
     if (ed) { today.push(tile(`aqOpenTaskMenu('${t.id}')`, aqEsc(t.icon), t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing', t.id)); return; }
-    if (t.hidden) return;
+    if (aqTaskQuiet(tank, t)) return;
     const done = aqDoneToday(t), s = aqTaskStatus(t);
     if (away && !done) { later.push(tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, 'Paused', '')); return; }
     const isToday = done || s.state === 'due';
@@ -161,7 +162,7 @@ function _aqTankTabHtml(tank) {
     (isToday && s.state !== 'unscheduled' ? today : later).push(
       tile(`aqTankAction('${t.id}')`, aqEsc(t.icon), t.label, aqTaskWord(t), done ? 'done' : s.state === 'due' && t.lastDone ? 'due' : ''));
   });
-  const dose = AQ_HOST.has('dosing') && !tank.hideDose;
+  const dose = AQ_HOST.has('dosing') && !tank.hideDose && !tank.simple;
   if (ed) {
     if (AQ_HOST.has('dosing')) today.push(tile(`aqUpdateTank('${tank.id}', { hideDose: ${!tank.hideDose} })`, '🧴', 'Dose', tank.hideDose ? 'Hidden · tap to show' : 'Tap to hide', tank.hideDose ? 'editing aq-act-hidden' : 'editing'));
     today.push(tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'editing aq-act-add'));
@@ -173,7 +174,7 @@ function _aqTankTabHtml(tank) {
     : waiting ? `${_AQ_COUNT_WORD[waiting]} small job${waiting === 1 ? '' : 's'} today 🌿`
     : today.length > 1 || fed ? 'All done. Enjoy your tank ✨' : 'Nothing due today. Enjoy your tank ✨';
   // Coming up: the soonest scheduled job, then everything else on tap
-  const next = ed ? null : aqTaskList(tank).filter(t => !t.hidden && !aqDoneToday(t) && ['soon', 'ok'].includes(aqTaskStatus(t).state))
+  const next = ed ? null : aqCareTasks(tank).filter(t => !aqDoneToday(t) && ['soon', 'ok'].includes(aqTaskStatus(t).state))
     .sort((a, b) => aqTaskStatus(a).dueAt - aqTaskStatus(b).dueAt)[0];
   const nextTxt = next ? `${aqEsc(next.label.charAt(0).toLowerCase() + next.label.slice(1))} ${aqTaskWord(next).replace(/^On /, 'on ').replace(/^In /, 'in ').replace('Tomorrow', 'tomorrow')}` : 'other jobs, whenever you like';
 
@@ -215,7 +216,7 @@ function _aqNudgeHtml(tank) {
     return n('🧪', !tank.lastParams ? '<b>Log your first water test</b><span class="aq-nudge-sub">Whenever you\'re ready</span>'
       : `<b>A water test would be nice</b><span class="aq-nudge-sub">The last one was ${aqDaysAgo(tank.lastParams.at)}</span>`, 'aqOpenParamsSheet()', 'Test');
   }
-  if (!tank.ideal || !Object.keys(tank.ideal).length) return n('🎯', '<b>Set your ideal ranges</b><span class="aq-nudge-sub">So the app can keep an eye on the water for you</span>', "aqSetTab('water')");
+  if (!tank.simple && (!tank.ideal || !Object.keys(tank.ideal).length)) return n('🎯', '<b>Set your ideal ranges</b><span class="aq-nudge-sub">So the app can keep an eye on the water for you</span>', "aqSetTab('water')");
   return '';
 }
 
@@ -619,6 +620,36 @@ const AQ_EQUIP_TYPES = [
 ];
 const _aqEquipType = id => AQ_EQUIP_TYPES.find(t => t[0] === id) || AQ_EQUIP_TYPES[AQ_EQUIP_TYPES.length - 1];
 
+/** Setup: Keep it simple, and how reminders arrive. */
+function _aqEaseCardHtml(tank) {
+  const keep = tank.simpleKeep || aqSimpleDefaultKeep(tank);
+  const cleans = aqTaskList(tank).filter(t => aqIsCleaningTask(t) && !t.hidden);
+  const weekly = tank.reminders === 'weekly';
+  return `
+    <div class="aq-card">
+      <div class="aq-card-title">🌿 Keeping it easy</div>
+      <label class="aq-setting">
+        <span><b>Keep it simple</b><span class="aq-setting-hint">Just feeding, water changes and one cleaning job. Tests, dosing and the rest step back (nothing's deleted) and there are no test reminders.</span></span>
+        <input type="checkbox" ${tank.simple ? 'checked' : ''} onchange="aqSetSimple('${tank.id}', this.checked)">
+      </label>
+      ${tank.simple && cleans.length > 1 ? `
+      <div class="aq-form-label">The cleaning job to keep</div>
+      <div class="aq-chips">${cleans.map(t => `<button class="aq-chip${keep.includes(t.id) ? ' active' : ''}" onclick="aqSimpleClean('${t.id}')">${aqEsc(t.icon || '')} ${aqEsc(t.label)}</button>`).join('')}</div>` : ''}
+      <div class="aq-form-label">Reminders</div>
+      <div class="aq-seg">
+        <button class="${weekly ? '' : 'active'}" onclick="aqUpdateTank('${tank.id}', { reminders: 'each' })">As each job comes up</button>
+        <button class="${weekly ? 'active' : ''}" onclick="aqUpdateTank('${tank.id}', { reminders: 'weekly' })">One summary on Sundays</button>
+      </div>
+      <div class="aq-hint">${weekly ? 'Sunday morning, one note with the week\'s jobs, e.g. "This week: water change and clean glass". Nothing in between.' : 'A reminder when each job falls due.'}</div>
+    </div>`;
+}
+
+function aqSimpleClean(taskId) {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const wc = aqTaskList(tank).filter(t => t.link === 'waterChange').map(t => t.id);
+  aqUpdateTank(tank.id, { simpleKeep: [...wc, taskId] });
+}
+
 function _aqSetupHtml(tank) {
   const vol = aqVolumeLitres(tank), target = aqFeedTarget(tank);
   const toggle = (key, on, label, hint) => `
@@ -667,6 +698,8 @@ function _aqSetupHtml(tank) {
     </div>
 
 
+
+    ${_aqEaseCardHtml(tank)}
 
     ${_aqFoodsCardHtml(tank)}
 

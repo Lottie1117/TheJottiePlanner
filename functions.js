@@ -379,12 +379,61 @@ exports.sendAquariumReminders = onSchedule(
   }
 );
 
+/**
+ * Tasks to remind about: not hidden, and when the tank is set to "Keep it simple",
+ * only the ones it keeps (same rule as aqCareTasks in js/aquarium/aquariumState.js).
+ */
+function aquariumCareTasks(tank) {
+  const all = Object.entries(tank.tasks || {}).map(([id, t]) => ({ id, ...t }))
+    .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  let keep = null;
+  if (tank.simple) {
+    keep = tank.simpleKeep;
+    if (!keep) {
+      const isClean = t => t.link !== 'waterChange' && t.link !== 'params' && !String(t.link || '').startsWith('dose:');
+      const wc = all.find(t => t.link === 'waterChange');
+      const clean = all.find(t => t.id === 'glass') || all.find(t => t.id === 'gravel') || all.find(t => isClean(t) && !t.hidden);
+      keep = [wc, clean].filter(Boolean).map(t => t.id);
+    }
+  }
+  return all.filter(t => !t.hidden && (!keep || keep.includes(t.id)));
+}
+
+/** Sunday morning, 9–10am London: one note per tank with the week's jobs. */
+async function aquariumWeeklySummary(hh, tankDoc, tank) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date());
+  const weekday = parts.find(p => p.type === 'weekday').value, hour = Number(parts.find(p => p.type === 'hour').value);
+  if (weekday !== 'Sun' || hour !== 9) return;
+  const today = londonToday();
+  if (tank.weeklySentFor === today) return;
+  const now = Date.now();
+  const jobs = aquariumCareTasks(tank).filter(t => t.freqDays && (!t.lastDone || t.lastDone.toMillis() + t.freqDays * 86400000 < now + 7 * 86400000))
+    .map(t => t.label.charAt(0).toLowerCase() + t.label.slice(1));
+  const claimed = await hh.db.runTransaction(async tx => {
+    const snap = await tx.get(tankDoc.ref);
+    if (!snap.exists || snap.data().weeklySentFor === today) return false;
+    tx.update(tankDoc.ref, { weeklySentFor: today });
+    return true;
+  });
+  if (!claimed || !jobs.length) return;
+  const list = jobs.length > 1 ? jobs.slice(0, -1).join(', ') + ' and ' + jobs[jobs.length - 1] : jobs[0];
+  await notifyBoth(hh, {
+    type: 'aquarium', icon: '🐠',
+    title: `🐠 ${tank.name || 'Tank'} this week`,
+    body: `This week: ${list}. Whenever suits you 🌿`,
+    deepLink: { section: 'aquarium', tankId: tankDoc.id },
+  });
+}
+
 async function aquariumRemindersFor(hh) {
     const db = hh.db;
     const tanks = await db.collection('aquariumTanks').get();
     for (const tankDoc of tanks.docs) {
       const tank = tankDoc.data();
-      for (const [taskId, task] of Object.entries(tank.tasks || {})) {
+      if (tank.awayUntil && tank.awayUntil >= londonToday()) continue;   // holiday mode
+      if (tank.reminders === 'weekly') { await aquariumWeeklySummary(hh, tankDoc, tank); continue; }
+      for (const task of aquariumCareTasks(tank)) {
+        const taskId = task.id;
         if (!task.freqDays) continue;
         const due = !task.lastDone ||
           task.lastDone.toMillis() + task.freqDays * 86400000 <= Date.now();

@@ -1550,3 +1550,9 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
   border-radius: 14px; border: 1px dashed var(--sg-aqua-b, var(--border)); background: transparent; color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer;
 }
 .aq-water-more-sub { font-weight: 500; font-size: 13px; color: var(--muted); text-align: right; }
+
+/* Keeping it easy (Setup) */
+.aq-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sg-glass, var(--bg)); border: 1px solid var(--sg-glass-b, var(--border)); }
+.aq-seg button { border: 0; background: transparent; padding: 9px 6px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; line-height: 1.25; }
+.aq-seg button.active { background: var(--sg-btn, var(--primary)); color: var(--sg-btn-t, #fff); }
+.aq-welcome-simple { display: block; margin-top: 10px; text-align: left; font-size: 13px; }

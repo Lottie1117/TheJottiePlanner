@@ -637,3 +637,33 @@ test("how's the water: calm when in range, gentle for nitrate, alert only for am
   assert.match(ph.title, /pH is a little outside your range/);
   assert.equal(aq.aqWaterSummary(tank60({ lastParams: { at: now, nitrate: 5 } })).setRanges, true);
 });
+
+// ── Keep it simple and weekly summaries ───────────────────────────
+test('keep it simple: only the water change and one clean stay in view', () => {
+  const { aq, patches } = load();
+  const old = ts(Date.now() - 30 * 86400000);
+  const tasks = { waterChange: { label: 'Water change', link: 'waterChange', freqDays: 7, lastDone: old, order: 0 },
+    waterTest: { label: 'Test water', link: 'params', freqDays: 7, order: 1 }, gravel: { label: 'Gravel vacuum', freqDays: 14, lastDone: old, order: 2 },
+    glass: { label: 'Clean glass', freqDays: 7, lastDone: old, order: 3 }, filter: { label: 'Rinse filter', freqDays: 30, lastDone: old, order: 4 } };
+  const tank = tank60({ tasks });
+  aq.AQ_STATE.tanks = [tank];
+  assert.equal(aq.aqCareTasks(tank).length, 5);
+  tank.simple = true;
+  assert.deepEqual(JSON.parse(JSON.stringify(aq.aqCareTasks(tank).map(t => t.id))), ['waterChange', 'glass']);
+  assert.equal(aq.aqTestDue(tank), false, 'no test reminders');
+  tank.simpleKeep = ['waterChange', 'gravel'];
+  assert.deepEqual(JSON.parse(JSON.stringify(aq.aqDueCleaningTasks(tank).map(t => t.id))), ['gravel']);
+  aq.aqSetSimple('t1', false);
+  assert.equal(patches.at(-1).patch.simple, false);
+});
+
+test('weekly summary lists the jobs due in the coming week', () => {
+  const { aq } = load();
+  const day = 86400000, at = n => ts(Date.now() - n * day);
+  const tank = tank60({ tasks: {
+    waterChange: { label: 'Water change', link: 'waterChange', freqDays: 7, lastDone: at(3) },
+    glass: { label: 'Clean glass', freqDays: 7, lastDone: at(10) },
+    filter: { label: 'Rinse filter', freqDays: 30, lastDone: at(2) },
+    plants: { label: 'Trim plants', freqDays: 14, lastDone: at(1), hidden: true } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(aq.aqWeekAhead(tank))), ['Water change', 'Clean glass']);
+});
