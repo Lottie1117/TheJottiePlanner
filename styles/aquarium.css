@@ -1602,3 +1602,5 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
 .aq-share-making { color: var(--muted); font-weight: 700; }
 .aq-res-row.aq-stock-tap .aq-stock-name::after { content: none; }
 .aq-res-row.aq-stock-tap::after { content: '›'; color: var(--muted); margin-left: 8px; font-size: 18px; }
+.aq-wrapped-tabs { background: rgba(255,255,255,.14); }
+.aq-share-shape-year { background: linear-gradient(180deg, #d8f1f4, #7cc3cf 60%, #3f8592); }

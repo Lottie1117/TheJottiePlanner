@@ -194,6 +194,7 @@ const AQ_SHARE_FORMATS = [
   { id: 'story',   icon: '📱', label: 'Story',             sub: 'Tall, for stories and status', ar: 9 / 16 },
   { id: 'phone',   icon: '🌊', label: 'Phone wallpaper',   sub: 'Clear of the clock and icons', ar: 9 / 19.5 },
   { id: 'desktop', icon: '🖥️', label: 'Computer wallpaper', sub: 'Widescreen background', ar: 16 / 9 },
+  { id: 'year',    icon: '🎁', label: 'Year card',         sub: 'Your tank and its year in numbers', ar: 4 / 5 },
   { id: 'tank',    icon: '✂️', label: 'Just the tank',     sub: 'No background, for your own edits', ar: 1.6 },
 ];
 const _aqShare = { snap: null, format: null, blob: null, url: null };
@@ -250,6 +251,7 @@ async function _aqTankOn(ctx, tank, snap, cx, cy, maxW, maxH) {
 async function aqSharePicture(tank, format, snapIn) {
   const snap = snapIn || _aqSnapScene(tank);
   if (format === 'post') return aqTankCardCanvas(tank, snap);
+  if (format === 'year') return aqYearCardCanvas(tank, aqWrappedStats(tank, await aqYearLogs(tank), aqWrappedYear()), snap);
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
   const seed = `${tank.id}|${format}`;
   if (format === 'tank') {
