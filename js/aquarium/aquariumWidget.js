@@ -107,7 +107,7 @@ function _aqDashTaskCounts(tank) {
   let wcDue = false;
   aqTaskList(tank).forEach(t => {
     if (t.link === 'params') return;   // the water test is counted below
-    if (t.lastDone && isToday(t.lastDone.toMillis())) { total++; done++; }
+    if (t.lastDone && t.lastDoneBy !== 'fresh' && isToday(t.lastDone.toMillis())) { total++; done++; }
     else if (!away && aqTaskStatus(t).state === 'due') { total++; if (t.link === 'waterChange') wcDue = true; }
   });
   const advice = aqWaterChangeAdvice(tank);

@@ -1299,3 +1299,110 @@ body.aq-tl-noscroll { overflow: hidden; }
 .aq-pl-green { background: #3DA35D; }
 .aq-pl-red { background: #D2453B; }
 .aq-pl-other { background: conic-gradient(#8a5cf6, #3aa0d8, #c88a3a, #8a5cf6); }
+
+/* ══════════════════════════════════════════════════════════════════
+   Sea-glass theme — while the Aquarium section is open, Jottie's purple
+   gives way to frosted aqua, seafoam and deep blue. Same shapes, fonts
+   and layout as the rest of Jottie; only the colours and finish change.
+   ══════════════════════════════════════════════════════════════════ */
+html:has(#aquarium-section.active) {
+  --primary: #2F6F8F; --primary-light: #DCEFEE; --accent: #4E9A6A;
+  --text: #1E3640; --muted: #5F7A80; --bg: #F3F0E8; --card: #FBFAF6; --border: #DCE6E2;
+  --shadow: 0 6px 18px rgba(30, 70, 80, 0.08);
+  --aq-blue: #2F6F8F; --aq-blue-light: #DCEFEE;
+  --sg-glass: rgba(255, 255, 255, 0.58); --sg-glass-b: rgba(255, 255, 255, 0.85);
+  --sg-aqua: rgba(143, 211, 209, 0.42); --sg-aqua-b: rgba(110, 190, 190, 0.55); --sg-aqua-t: #23707A;
+  --sg-foam: rgba(176, 214, 186, 0.48); --sg-foam-b: rgba(130, 190, 150, 0.55); --sg-foam-t: #2F6B47;
+  --sg-alert: rgba(232, 150, 140, 0.32); --sg-alert-b: rgba(210, 120, 110, 0.5); --sg-alert-t: #9A3B31;
+  --sg-glow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -10px 18px rgba(255, 255, 255, 0.22), 0 6px 16px rgba(30, 70, 80, 0.07);
+  --sg-btn: linear-gradient(160deg, #3F8FA3, #2F6F8F);
+  --sg-btn-t: #fff;
+}
+html.dark:has(#aquarium-section.active) {
+  --primary: #7FC6CF; --primary-light: #1B3238; --accent: #8FD0A8;
+  --text: #E3EEEE; --muted: #93ABAF; --bg: #0E1C22; --card: #15262D; --border: #22393F;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --aq-blue: #7FC6CF; --aq-blue-light: #1B3238;
+  --sg-glass: rgba(160, 215, 215, 0.07); --sg-glass-b: rgba(190, 235, 235, 0.14);
+  --sg-aqua: rgba(110, 200, 200, 0.16); --sg-aqua-b: rgba(130, 210, 210, 0.3); --sg-aqua-t: #9FDCDA;
+  --sg-foam: rgba(130, 200, 150, 0.15); --sg-foam-b: rgba(140, 210, 160, 0.3); --sg-foam-t: #A7DDB6;
+  --sg-alert: rgba(220, 120, 110, 0.18); --sg-alert-b: rgba(230, 140, 130, 0.35); --sg-alert-t: #F2A69C;
+  --sg-glow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 6px 16px rgba(0, 0, 0, 0.25);
+  --sg-btn: linear-gradient(160deg, #8FD3D8, #6FB6C2);
+  --sg-btn-t: #0E1C22;
+}
+html:has(#aquarium-section.active) body {
+  background:
+    radial-gradient(320px 260px at 8% 55%, rgba(143, 211, 209, 0.28), transparent 70%),
+    radial-gradient(340px 280px at 100% 85%, rgba(176, 214, 186, 0.32), transparent 70%),
+    radial-gradient(260px 200px at 85% 30%, rgba(120, 170, 200, 0.14), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html.dark:has(#aquarium-section.active) body {
+  background:
+    radial-gradient(320px 260px at 8% 55%, rgba(90, 180, 180, 0.12), transparent 70%),
+    radial-gradient(340px 280px at 100% 85%, rgba(110, 190, 140, 0.1), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html:has(#aquarium-section.active) header { background: linear-gradient(120deg, #2F6F8F 0%, #4E9FA8 55%, #8CC9B0 100%); }
+html.dark:has(#aquarium-section.active) header { background: linear-gradient(120deg, #16384A 0%, #22585E 55%, #2E6650 100%); }
+html:has(#aquarium-section.active) .bottom-nav-new { background: color-mix(in srgb, var(--card) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* Frosted glass surfaces */
+#aquarium-section .aq-card,
+#aquarium-section .aq-tabs,
+#aquarium-section .aq-act,
+#aquarium-section .aq-coming-up,
+#aquarium-section .aq-nudge,
+#aquarium-section .aq-milestone {
+  background: var(--sg-glass); border: 1px solid var(--sg-glass-b); box-shadow: var(--sg-glow);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+#aquarium-section .aq-card { border-radius: 22px; }
+#aquarium-section .aq-tabs { border-radius: 16px; }
+#aquarium-section .aq-tab.active { background: var(--sg-btn); color: var(--sg-btn-t); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+#aquarium-section .aq-btn-primary, #aquarium-section .aq-nudge-btn, .aq-pill-btn { background: var(--sg-btn); color: var(--sg-btn-t); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+#aquarium-section .aq-scene { border-color: #CDBFA6; box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.35), 0 8px 22px rgba(35, 112, 122, 0.2); border-radius: 22px; }
+html.dark #aquarium-section .aq-scene { border-color: #5E5444; }
+
+/* Tank tab: together line, notes, today's care, coming up */
+.aq-together { text-align: center; font-size: 12.5px; color: var(--muted); margin: -6px 0 12px; }
+.aq-notes { display: flex; flex-direction: column; gap: 8px; }
+.aq-notes .aq-nudge, .aq-notes .aq-milestone { margin: 0; border-radius: 20px; padding: 12px 14px; }
+#aquarium-section .aq-notes .aq-nudge { background: var(--sg-aqua); border-color: var(--sg-aqua-b); }
+#aquarium-section .aq-notes .aq-note-calm, #aquarium-section .aq-notes .aq-milestone, #aquarium-section .aq-notes .aq-wrapped-banner { background: var(--sg-foam); border-color: var(--sg-foam-b); }
+#aquarium-section .aq-notes .aq-note-alert { background: var(--sg-alert); border-color: var(--sg-alert-b); }
+.aq-note-alert .aq-nudge-text b { color: var(--sg-alert-t); }
+.aq-notes .aq-nudge-text { font-size: 14px; line-height: 1.35; }
+.aq-notes .aq-nudge-text > b { font-size: 14.5px; }
+.aq-nudge-sub { display: block; font-weight: 400; color: var(--text); opacity: .85; margin-top: 1px; }
+.aq-notes-more { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 6px 0 0; padding: 2px 4px; border: none; background: none; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+.aq-dots { display: flex; gap: 4px; }
+.aq-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--sg-aqua-b, var(--border)); }
+.aq-dots i.on { background: var(--sg-aqua-t, var(--primary)); }
+.aq-welcome { border-radius: 22px; padding: 16px; background: linear-gradient(160deg, var(--sg-aqua, var(--primary-light)), var(--sg-foam, var(--primary-light))); border: 1px solid var(--sg-glass-b, var(--border)); box-shadow: var(--sg-glow, var(--shadow)); }
+.aq-welcome-h { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+.aq-welcome p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+.aq-welcome-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.aq-pill-btn { border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.aq-pill-btn.soft { background: rgba(255, 255, 255, 0.6); color: var(--primary); border: 1px solid var(--sg-glass-b, var(--border)); box-shadow: none; }
+html.dark .aq-pill-btn.soft { background: rgba(255, 255, 255, 0.06); }
+#aquarium-section .aq-acts-head { margin: 18px 2px 10px; align-items: flex-end; }
+#aquarium-section .aq-acts-title { font-size: 17px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text); margin: 0; }
+.aq-acts-sum { font-size: 13px; color: var(--muted); margin-top: 2px; }
+#aquarium-section .aq-acts { gap: 9px; }
+#aquarium-section .aq-act { border-radius: 20px 22px 18px 21px; min-height: 96px; }
+#aquarium-section .aq-act.due { background: linear-gradient(160deg, rgba(255, 255, 255, 0.35), transparent 60%), var(--sg-aqua); border-color: var(--sg-aqua-b); }
+#aquarium-section .aq-act.due .aq-act-sub { color: var(--sg-aqua-t); font-weight: 700; }
+#aquarium-section .aq-act.done { background: linear-gradient(160deg, rgba(255, 255, 255, 0.35), transparent 60%), var(--sg-foam); border-color: var(--sg-foam-b); }
+#aquarium-section .aq-act.done .aq-act-sub { color: var(--sg-foam-t); font-weight: 700; }
+html.dark #aquarium-section .aq-act.due, html.dark #aquarium-section .aq-act.done { background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.06), transparent 60%); }
+#aquarium-section .aq-act.editing { border-style: dashed; border-color: var(--sg-aqua-b); }
+.aq-coming-up { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 11px 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.aq-coming-up-t { flex: 1; min-width: 0; }
+.aq-coming-up-t b { font-weight: 700; }
+.aq-coming-up-n { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.aq-acts-later { margin-top: 9px; }
+#aquarium-section .aq-acts-later .aq-act { opacity: .92; }

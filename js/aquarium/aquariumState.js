@@ -296,7 +296,7 @@ async function aqCompleteCleaning(tankId) {
 function aqLastTestAt(tank) {
   const a = tank && tank.lastParams && tank.lastParams.at ? tank.lastParams.at.toMillis() : 0;
   const t = aqTaskList(tank).find(x => x.link === 'params');
-  const b = t && t.lastDone ? t.lastDone.toMillis() : 0;
+  const b = t && t.lastDone && t.lastDoneBy !== 'fresh' ? t.lastDone.toMillis() : 0;   // a fresh start isn't a test
   return Math.max(a, b) || null;
 }
 
@@ -344,7 +344,9 @@ function _aqAdaptTestTask(tankId) {
 }
 
 function aqTestDue(tank) {
-  const last = aqLastTestAt(tank);
+  const t = aqTaskList(tank).find(x => x.link === 'params');
+  const fresh = t && t.lastDoneBy === 'fresh' && t.lastDone ? t.lastDone.toMillis() : 0;   // …but it does restart the timer
+  const last = Math.max(aqLastTestAt(tank) || 0, fresh) || null;
   return !last || Date.now() - last >= aqTestEveryDays(tank) * 86400000;
 }
 
