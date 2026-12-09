@@ -363,6 +363,8 @@ function aqSettleBannerHtml(tank) {
 /** The Residents tab card. */
 function aqSettleCardHtml(tank) {
   const run = aqSettleRun();
+  if (!(run && run.tankId === tank.id)) return `
+    <button class="aq-settle-link" onclick="aqOpenSettle()">🫧 Bringing new fish home? <span>Settling-in timer ›</span></button>`;
   return `
     <button class="aq-settle-entry" onclick="aqOpenSettle()">
       <span class="aq-nudge-icon">🫧</span>
