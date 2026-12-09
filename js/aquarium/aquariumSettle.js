@@ -56,6 +56,26 @@ function aqSettleSuggest(names) {
   return (names || []).map(aqSettleRoutineFor).reduce((a, b) => order.indexOf(b) > order.indexOf(a) ? b : a, (names || []).length ? 'fish' : null);
 }
 
+/**
+ * After fish are added from the guide: offer the settling-in timer, opened on the
+ * routine suggested for that species. Asked once; "Not now" leaves it.
+ */
+async function aqOfferSettle(tankId, name, qty) {
+  if (aqSettleRun()) return;
+  const kind = aqSettleRoutineFor(name), r = AQ_SETTLE_ROUTINES.find(x => x.id === kind);
+  if (!r) return;
+  const them = qty > 1 ? 'them' : 'it';
+  const ok = await AQ_HOST.confirm(
+    `Bringing ${them} home today? The settling-in timer can walk you through it step by step. For ${name}, a common routine is "${r.name}" (${aqSettleTimeTxt(aqSettleMinutes(r.steps))}). You can change any step.`,
+    { title: '🫧 Settle them in?', confirmLabel: 'Settle them in', cancelLabel: 'Not now' });
+  if (!ok) return;
+  if (typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen) aqCloseGuide();
+  if (_aqOpenTankId !== tankId) aqOpenTank(tankId);
+  _aqSettleWho = [name];
+  aqOpenSettle();
+  aqSettleOpenRoutine(kind);
+}
+
 function aqSettleMinutes(steps) { return (steps || []).reduce((m, s) => m + (Number(s.min) || 0) * Math.max(1, Number(s.times) || 1), 0); }
 function aqSettleTimeTxt(min) {
   if (!min) return 'no timers';
@@ -376,7 +396,7 @@ function aqSettleCardHtml(tank) {
 aqOnUpdate(() => { if (_aqSettleView !== 'run') aqRenderSettle(); });
 if (aqSettleRun()) setTimeout(_aqSettleTick, 0);
 
-Object.assign(window, { AQ_SETTLE_ROUTINES, aqSettleRoutineFor, aqSettleSuggest, aqSettleMinutes, aqSettleTimeTxt, aqSettleRun,
+Object.assign(window, { AQ_SETTLE_ROUTINES, aqOfferSettle, aqSettleRoutineFor, aqSettleSuggest, aqSettleMinutes, aqSettleTimeTxt, aqSettleRun,
   aqSettleStart, aqSettleNext, aqSettleAddMinute, aqSettleStop, aqSettleLog, aqOpenSettle, aqSettleToggleWho, aqSettleOpenRoutine,
   aqSettleNewRoutine, aqSettleBack, aqSettleAddStep, aqSettleRemoveStep, aqSettleMoveStep, aqSettleSaveRoutine, aqSettleDeleteRoutine,
   aqSettleStartDraft, aqRenderSettle, aqSettleBannerHtml, aqSettleCardHtml });

@@ -39,7 +39,7 @@ function aqNoteCareDay(tankId) {
 }
 
 function aqCareDays(tank) { return Number(tank && tank.care && tank.care.days) || 0; }
-function aqGiftsEarned(tank) { return 1 + Math.floor(aqCareDays(tank) / AQ_CARD_EVERY); }
+function aqGiftsEarned(tank) { return 1 + Math.floor(aqCareDays(tank) / AQ_CARD_EVERY) + (Number(tank && tank.giftsBonus) || 0); }
 function aqGiftsWaiting(tank) {
   return aqNextCard(tank, () => 0) ? Math.max(0, aqGiftsEarned(tank) - (Number(tank.giftsOpened) || 0)) : 0;
 }
@@ -257,13 +257,58 @@ function aqShowCollection(tankId) {
   const waiting = aqGiftsWaiting(tank), toGo = aqCareToNextGift(tank);
   _aqCardsPop().innerHTML = `
     <div class="aq-fc-album" role="dialog" aria-modal="true" aria-label="Fin cards">
-      <div class="aq-fc-album-h">🃏 Fin cards · ${aqEsc(tank.name)}</div>
+      <div class="aq-fc-album-h" onclick="aqCardsTitleTap()">🃏 Fin cards · ${aqEsc(tank.name)}</div>
       <div class="aq-fc-album-sub">${cards.length} collected${waiting ? '' : ` · next gift in ${toGo} care day${toGo === 1 ? '' : 's'}`}</div>
       ${waiting ? `<button class="aq-gift-line" onclick="aqOpenGift('${tank.id}')">🎁 ${waiting === 1 ? 'A gift is' : waiting + ' gifts are'} waiting — open ›</button>` : ''}
       ${cards.length ? `<div class="aq-fc-grid">${cards.map(c => aqCardHtml(c, tank, { small: true, onclick: `aqShowCard('${tank.id}','${aqEsc(c.key).replace(/'/g, '&#39;')}')` })).join('')}</div>`
         : '<p class="aq-fc-empty">No cards yet. Gifts arrive as you look after your tank — any feed, task, test or water change counts.</p>'}
+      ${_aqCardsTestOn() ? `
+      <div class="aq-fc-test">
+        <b>🧪 Test mode</b>
+        <button class="aq-btn-ghost" onclick="aqCardsTestGift('${tank.id}')">🎁 Give a test gift</button>
+        <button class="aq-btn-ghost" onclick="aqCardsPreview('${tank.id}')">👀 Preview every card (not saved)</button>
+        <button class="aq-link-btn" onclick="aqCardsTestMode(false)">Turn off test mode</button>
+      </div>` : ''}
       <p class="aq-fc-note">Days of care add up and never reset, so there's no streak to keep. Stats are just for fun.</p>
       <div class="aq-fc-actions"><button class="aq-btn-primary" onclick="aqCloseCards()">Close</button></div>
+    </div>`;
+}
+
+// ── Test mode (tap the album title 5 times) ─────────────────────
+// For trying cards out without waiting for care days. A test gift is a real gift
+// (the card is kept); the preview shows every resident's card in each edition, unsaved.
+let _aqCardsTaps = 0, _aqCardsTapTimer = null;
+function _aqCardsTestOn() { try { return AQ_HOST.local.get('fincards:test') === '1'; } catch (e) { return false; } }
+function aqCardsTestMode(on) {
+  AQ_HOST.local.set('fincards:test', on ? '1' : '');
+  AQ_HOST.toast(on ? '🧪 Fin cards test mode on' : 'Test mode off');
+  aqShowCollection(_aqCardsTankId);
+}
+function aqCardsTitleTap() {
+  _aqCardsTaps++;
+  clearTimeout(_aqCardsTapTimer);
+  _aqCardsTapTimer = setTimeout(() => { _aqCardsTaps = 0; }, 1500);
+  if (_aqCardsTaps >= 5) { _aqCardsTaps = 0; aqCardsTestMode(!_aqCardsTestOn()); }
+}
+async function aqCardsTestGift(tankId) {
+  const tank = aqTankById(tankId); if (!tank) return;
+  if (!aqNextCard(tank, () => 0)) { AQ_HOST.toast('Every card here is already Golden ✨'); return; }
+  await aqUpdateTank(tankId, { giftsBonus: (Number(tank.giftsBonus) || 0) + 1 });
+  aqOpenGift(tankId);
+}
+function aqCardsPreview(tankId) {
+  const tank = aqTankById(tankId); if (!tank) return;
+  const subjects = aqCardSubjects(tank);
+  const cards = subjects.flatMap(s => AQ_CARD_EDITIONS.map((_, e) => ({
+    key: s.key, species: s.species, name: s.name, variant: s.variant, group: s.group, edition: e,
+    flavour: aqCardFlavour(s), careDays: aqCareDays(tank), at: AQ_HOST.now(),
+  })));
+  _aqCardsPop().innerHTML = `
+    <div class="aq-fc-album" role="dialog" aria-modal="true" aria-label="Card preview">
+      <div class="aq-fc-album-h">👀 Preview · ${aqEsc(tank.name)}</div>
+      <div class="aq-fc-album-sub">Every resident in each edition. Nothing here is saved.</div>
+      <div class="aq-fc-preview">${cards.map(c => aqCardHtml(c, tank)).join('') || '<p class="aq-fc-empty">Add some fish to see their cards.</p>'}</div>
+      <div class="aq-fc-actions"><button class="aq-btn-ghost" onclick="aqShowCollection('${tank.id}')">‹ Back</button></div>
     </div>`;
 }
 
@@ -311,5 +356,6 @@ Object.assign(window, {
   aqNoteCareDay, aqCareDays, aqGiftsEarned, aqGiftsWaiting, aqCareToNextGift, aqCardSubjects, aqNextCard,
   aqCardStats, aqCardMove, aqCardFlavour, aqCardTitle, aqOpenGiftCard, aqCardHtml,
   aqOpenGift, aqUnwrapGift, aqShowCard, aqShowCollection, aqCloseCards,
+  aqCardsTitleTap, aqCardsTestMode, aqCardsTestGift, aqCardsPreview,
   aqGiftNoteHtml, aqCardsLineHtml, aqFishCardKey, aqCardEntries,
 });

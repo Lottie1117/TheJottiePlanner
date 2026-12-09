@@ -99,7 +99,7 @@ function _aqListenLogs(id) {
 function aqSetTab(tab) {
   _aqTab = AQ_TAB_ALIASES[tab] || tab;
   aqRenderTank();
-  if (_aqTab === 'setup') window.scrollTo(0, 0);
+  if (_aqTab === 'setup' || _aqTab === 'tools') window.scrollTo(0, 0);
 }
 
 // ── Tank list ────────────────────────────────────────────────────
@@ -157,6 +157,7 @@ function aqRenderTank() {
                  : _aqTab === 'water' ? _aqWaterHtml(tank)
                  : _aqTab === 'history' ? _aqHistoryTabHtml(tank)
                  : _aqTab === 'setup' ? _aqSetupHtml(tank)
+                 : _aqTab === 'tools' ? aqToolsHtml(tank)
                  : _aqTankTabHtml(tank);
 
   // Keep the living tank's swimmers mid-swim when nothing in it changed

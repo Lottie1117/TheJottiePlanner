@@ -4682,7 +4682,9 @@ function appConfirm(message, opts) {
     confirmBtn.textContent = opts.confirmLabel || 'Confirm';
     confirmBtn.classList.toggle('danger', !!opts.danger);
     confirmBtn.onclick = () => _closeAppDialog(true);
-    document.getElementById('app-dialog-cancel-btn').onclick = () => _closeAppDialog(false);
+    const cancelBtn = document.getElementById('app-dialog-cancel-btn');
+    cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+    cancelBtn.onclick = () => _closeAppDialog(false);
     document.getElementById('app-dialog-overlay').classList.add('open');
   });
 }
@@ -4701,7 +4703,9 @@ function appPrompt(message, opts) {
     confirmBtn.textContent = opts.confirmLabel || 'Save';
     confirmBtn.classList.remove('danger');
     confirmBtn.onclick = () => _closeAppDialog(input.value.trim() || null);
-    document.getElementById('app-dialog-cancel-btn').onclick = () => _closeAppDialog(null);
+    const cancelBtn = document.getElementById('app-dialog-cancel-btn');
+    cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+    cancelBtn.onclick = () => _closeAppDialog(null);
     document.getElementById('app-dialog-overlay').classList.add('open');
     input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); confirmBtn.click(); } };
     setTimeout(() => input.focus(), 50);

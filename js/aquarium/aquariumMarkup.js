@@ -17,6 +17,7 @@
       <button class="aq-back-btn" onclick="aqCloseTank()" aria-label="Back to tanks">‹ Tanks</button>
       <div class="aq-detail-title" id="aq-tank-title"></div>
       <div class="aq-title-volume" id="aq-tank-volume"></div>
+      <button class="aq-header-btn aq-tools-btn" onclick="aqSetTab('tools')" aria-label="Tools">🧰</button>
       <button class="aq-header-btn aq-setup-btn" onclick="aqSetTab('setup')" aria-label="Tank setup">⚙</button>
     </div>
     <div class="aq-tabs">
