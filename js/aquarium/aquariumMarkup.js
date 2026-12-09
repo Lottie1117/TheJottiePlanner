@@ -62,6 +62,7 @@
   <input type="date" id="aq-wc-date">
   <div id="aq-wc-amount"></div>
   <div class="aq-form-preview" id="aq-wc-litres"></div>
+  <div id="aq-wc-cond"></div>
   <textarea id="aq-wc-notes" placeholder="Notes (optional)"></textarea>
   <button class="aq-btn-primary" id="aq-wc-save" onclick="aqSubmitWaterChange()">Save Water Change</button>
   <button class="aq-btn-ghost aq-delete-entry" id="aq-wc-delete" onclick="aqDeleteEditing()" style="display:none">Delete entry</button>
@@ -87,6 +88,9 @@
   <button class="aq-btn-ghost" id="aq-pr-delete" onclick="aqDeleteProductFromSheet()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Delete product</button>
 </template>
 
+<template id="bs-tpl-aquarium-share">
+  <div id="aq-share-sheet"></div>
+</template>
 <template id="bs-tpl-aquarium-look">
   <div id="aq-look-sheet"></div>
 </template>

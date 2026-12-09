@@ -141,19 +141,19 @@ function _aqDoseScheduleHtml(tank, p) {
 }
 
 // ── Dose log (per tank) ──────────────────────────────────────────
-function aqLogDose(tankId, product, litres) {
+function aqLogDose(tankId, product, litres, at) {
   aqNoteCareDay(tankId);
   return _aqRef(tankId).collection('doses').add({
     productId: product.id, name: product.name, unit: product.unit,
     amount: Math.round(aqDoseFor(product, litres) * 100) / 100, litres: Math.round(litres * 10) / 10,
-    at: AQ_HOST.now(), by: AQ_HOST.me(),
+    at: at || AQ_HOST.now(), by: AQ_HOST.me(),
   });
 }
 
 // ── Sheets (tank page) ───────────────────────────────────────────
 let _aqProductEditId = null;
 
-function aqOpenProductSheet(editId) {
+function aqOpenProductSheet(editId, presetType) {
   _aqProductEditId = editId || null;
   const p = editId && aqProductById(editId);
   const tank = aqTankById(_aqOpenTankId), cond = aqConditioner(tank);
@@ -162,13 +162,13 @@ function aqOpenProductSheet(editId) {
   document.getElementById('aq-pr-type').innerHTML = AQ_PRODUCT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
   document.getElementById('aq-pr-unit').innerHTML = AQ_DOSE_UNITS.map(u => `<option value="${u.id}">${u.many}</option>`).join('');
   document.getElementById('aq-pr-name').value = p ? p.name : '';
-  document.getElementById('aq-pr-type').value = p ? p.type : (cond ? 'fertiliser' : 'conditioner');
+  document.getElementById('aq-pr-type').value = p ? p.type : presetType || (cond ? 'fertiliser' : 'conditioner');
   document.getElementById('aq-pr-amount').value = p ? p.amount : '';
   document.getElementById('aq-pr-unit').value = p ? p.unit : 'ml';
   document.getElementById('aq-pr-litres').value = p ? (aqUS() ? Math.round(p.perLitres / AQ_GAL * 1000) / 1000 : p.perLitres) : '';
   document.getElementById('aq-pr-vol-unit').textContent = aqVolUnit();
   document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
-  document.getElementById('aq-pr-cond').checked = p ? !!(cond && cond.id === p.id) : !cond;
+  document.getElementById('aq-pr-cond').checked = p ? !!(cond && cond.id === p.id) : !cond && (!presetType || presetType === 'conditioner');
   document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
 }
 
@@ -367,7 +367,7 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
   return `
     <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">🧴 Dosing</div>
+        <div class="aq-card-title">🧴 Care products</div>
         <span class="aq-link" onclick="aqOpenProductSheet()">+ Add product</span>
       </div>
       ${products || '<div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label — the app works out how much to add for any amount of water.</div>'}

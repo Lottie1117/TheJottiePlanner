@@ -1564,3 +1564,41 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
 .aq-seg button { border: 0; background: transparent; padding: 9px 6px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; line-height: 1.25; }
 .aq-seg button.active { background: var(--sg-btn, var(--primary)); color: var(--sg-btn-t, #fff); }
 .aq-welcome-simple { display: block; margin-top: 10px; text-align: left; font-size: 13px; }
+
+/* Water change form: the conditioner to add for the new water */
+.aq-wc-cond { margin: 4px 0 12px; padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--primary) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent); transition: opacity .2s; }
+.aq-wc-cond-top { display: flex; gap: 10px; align-items: flex-start; }
+.aq-wc-cond-icon { font-size: 22px; line-height: 1; }
+.aq-wc-cond-amt { font-size: 17px; font-weight: 800; color: var(--primary); }
+.aq-wc-cond-for { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.aq-wc-cond-pick { margin-top: 8px; }
+.aq-wc-cond-log { margin: 10px 0 0; font-size: 13.5px; }
+.aq-wc-cond-off .aq-wc-cond-top { opacity: .5; }
+.aq-wc-cond-add { margin: 4px 0 12px; }
+
+/* Residents: plant tiles (taller art) and the list view */
+.aq-plant-tile .aq-fish-tile-art { height: 58px; }
+.aq-res-row .aq-stock-name small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.aq-res-row .aq-res-fish-art { object-fit: contain; }
+.aq-view-btn { font-size: 15px; }
+
+/* 📸 Share a picture: the choice of pictures, then a preview */
+.aq-share-opts { display: grid; gap: 8px; }
+.aq-share-opt { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.aq-share-opt:active { transform: scale(.98); }
+.aq-share-shape { flex: none; height: 46px; max-width: 70px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #d8f1f4, #7cc3cf 60%, #3f8592); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
+.aq-share-shape i { width: 62%; aspect-ratio: 1.6; border-radius: 3px; background: linear-gradient(180deg, #bfe8f0 0 75%, #e8c995 75%); border: 1.5px solid #8A4B32; }
+.aq-share-shape-post { background: linear-gradient(180deg, #f4f0fb, #e9f5f8); }
+.aq-share-shape-tank { background: repeating-conic-gradient(#e7eef0 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
+.aq-share-shape-tank i { width: 84%; }
+.aq-share-txt b { display: block; font-size: 14.5px; }
+.aq-share-txt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.aq-share-preview { margin: 10px 0 12px; border-radius: 16px; overflow: hidden; background: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 220px; }
+.aq-share-preview img { display: block; max-width: 100%; max-height: 56vh; object-fit: contain; }
+.aq-share-preview-clear { background: repeating-conic-gradient(#e7eef0 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.aq-share-making { color: var(--muted); font-weight: 700; }
+.aq-res-row.aq-stock-tap .aq-stock-name::after { content: none; }
+.aq-res-row.aq-stock-tap::after { content: '›'; color: var(--muted); margin-left: 8px; font-size: 18px; }

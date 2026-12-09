@@ -105,6 +105,12 @@ const FISH = [
 // Seen from the front of the tank, clinging to the glass (for the living tank)
 const GLASS_VIEW = 'VIEW: NOT a side view. Show the animal from the front of the aquarium, looking straight through the glass at its UNDERSIDE while it clings flat against the glass: head pointing UP at the top of the image, tail hanging DOWN, fins spread out flat and symmetrical left and right. From underneath, the eyes are hidden: draw NO EYES at all (this overrides the big-eye face rule). Keep it cute with a soft rose-pink blush on either side of the mouth.';
 
+// Batch 6: redraws and stragglers. Run: --batch 6
+FISH.push(
+  ['celestial-pearl-danio', 'Celestial pearl danio (Danio margaritatus)',
+    'A TINY, slim, slightly deep-bellied little fish. The body is a dark slate blue-grey covered all over in small round PEARLY gold-cream spots (like a starry night sky). The belly and throat are warm orange-red. The dorsal fin and the anal fin each have two or three thin bold BLACK and bright ORANGE-RED stripes running along them, with clear edges. The pelvic fins are orange-red with a white tip. The tail fin is clear with an orange-red and black band at the top and bottom edges near the base. Small rounded head.', { batch: 6 }],
+);
+
 // Batch 2: suckers on glass + Amano shrimp. Run: --batch 2
 FISH.push(
   ['hillstream-loach', 'Spotted hillstream loach (Sewellia lineolata)',
