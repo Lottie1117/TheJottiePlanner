@@ -23,7 +23,7 @@ for f in sorted(glob.glob(os.path.join(src, '**', '*.png'), recursive=True)):
     a = np.asarray(im).astype(int)
     bg = np.median(np.array([a[2, 2], a[2, -3], a[-3, 2], a[-3, -3]]), axis=0)
     near = np.sqrt(((a - bg) ** 2).sum(axis=2)) < 38
-    m = Image.fromarray(np.where(near, 255, 0).astype(np.uint8))
+    m = Image.fromarray(np.where(near, 255, 0).astype(np.uint8)).copy()   # copy: newer Pillow makes fromarray images read-only, so floodfill would do nothing
     H, W = near.shape
     for x in range(0, W, 8):
         for y in (0, H - 1):
@@ -34,6 +34,8 @@ for f in sorted(glob.glob(os.path.join(src, '**', '*.png'), recursive=True)):
             if m.getpixel((x, y)) == 255:
                 ImageDraw.floodfill(m, (x, y), 128)
     alpha = np.where(np.asarray(m) == 128, 0, 255).astype(np.uint8)
+    if alpha.min() == 255:
+        print(f'⚠ {os.path.basename(f)}: no background found to remove — check this one')
     rgba = im.convert('RGBA')
     rgba.putalpha(Image.fromarray(alpha).filter(ImageFilter.GaussianBlur(0.8)))   # soften the cut edge
     bbox = Image.fromarray(alpha).getbbox() or (0, 0, W, H)
