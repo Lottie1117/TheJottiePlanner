@@ -1012,6 +1012,7 @@ html.dark .aq-qt-badge.done { color: #8fdcaa; background: #1f3a2a; }
 .aq-hist-tool { width: 32px; height: 32px; padding: 0; }
 .aq-hist-tool.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 .aq-share-btns { display: flex; flex-direction: column; gap: 8px; }
+.aq-share-btns .aq-btn-ghost { height: auto; min-height: 44px; padding: 10px 14px; }
 
 /* ── Plant pictures ────────────────────────────────────────────── */
 .aq-plant-art img { max-height: 34px; }
@@ -1676,3 +1677,6 @@ html.dark .aq-scape-sub span { background: var(--s2d, #B8986A); }
 .aq-scape-switch input:checked + span { background: #3C8C86; }
 .aq-scape-switch input:checked + span::after { transform: translateX(18px); }
 .aq-scape-drawer .aq-wide-btn { margin-top: 12px; }
+.aq-setup-sec { font-size: 16px; font-weight: 800; color: var(--text); margin: 22px 4px 8px; }
+.aq-setup-hdr + .aq-setup-sec { margin-top: 4px; }
+.aq-equip-scape { margin-top: 8px; }

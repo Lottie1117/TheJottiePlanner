@@ -627,7 +627,7 @@ function _aqEaseCardHtml(tank) {
   const weekly = tank.reminders === 'weekly';
   return `
     <div class="aq-card">
-      <div class="aq-card-title">🌿 Keeping it easy</div>
+      <div class="aq-card-title">⏰ Care &amp; reminders</div>
       <label class="aq-setting">
         <span><b>Keep it simple</b><span class="aq-setting-hint">Just feeding, water changes and one cleaning job. Tests, dosing and the rest step back (nothing's deleted) and there are no test reminders.</span></span>
         <input type="checkbox" ${tank.simple ? 'checked' : ''} onchange="aqSetSimple('${tank.id}', this.checked)">
@@ -641,6 +641,11 @@ function _aqEaseCardHtml(tank) {
         <button class="${weekly ? 'active' : ''}" onclick="aqUpdateTank('${tank.id}', { reminders: 'weekly' })">One summary on Sundays</button>
       </div>
       <div class="aq-hint">${weekly ? 'Sunday morning, one note with the week\'s jobs, e.g. "This week: water change and clean glass". Nothing in between.' : 'A reminder when each job falls due.'}</div>
+      ${tank.simple ? '' : `      <label class="aq-setting">
+        <span><b>Test sooner when the water's off</b><span class="aq-setting-hint">After a reading out of range (or nitrate creeping up), the test reminder comes in 2–4 days instead of a week</span></span>
+        <input type="checkbox" ${tank.adaptiveTest !== false ? 'checked' : ''} onchange="aqUpdateTank('${tank.id}', { adaptiveTest: this.checked }).then(() => _aqAdaptTestTask('${tank.id}'))">
+      </label>`}
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqTankMenuCycle()">${aqIsCycling(tank) ? '⏹ Stop tracking the cycle' : '🔄 Track tank cycle'}</button>
     </div>`;
 }
 
@@ -678,6 +683,7 @@ function _aqSetupHtml(tank) {
       <div class="aq-setup-title">⚙ Tank setup</div>
     </div>
 
+    <div class="aq-setup-sec">🐠 This tank</div>
     <div class="aq-card">
       <div class="aq-card-hdr">
         <div class="aq-card-title">${aqEsc(aqTankIcon(tank))} ${aqEsc(tank.name || 'Tank')}</div>
@@ -688,45 +694,26 @@ function _aqSetupHtml(tank) {
       ${aqTankSinceHtml(tank)}
       ${aqQuarantineSettingHtml(tank)}
       <label class="aq-setting">
-        <span><b>Test sooner when the water's off</b><span class="aq-setting-hint">After a reading out of range (or nitrate creeping up), the test reminder comes in 2–4 days instead of a week</span></span>
-        <input type="checkbox" ${tank.adaptiveTest !== false ? 'checked' : ''} onchange="aqUpdateTank('${tank.id}', { adaptiveTest: this.checked }).then(() => _aqAdaptTestTask('${tank.id}'))">
-      </label>
-      <label class="aq-setting">
         <span><b>Show on Today</b><span class="aq-setting-hint">This tank's card on your Today page</span></span>
         <input type="checkbox" ${tank.onDashboard !== false ? 'checked' : ''} onchange="aqToggleOnDashboard('${tank.id}')">
       </label>
     </div>
-
-
-
-    ${_aqEaseCardHtml(tank)}
-
-    ${_aqFoodsCardHtml(tank)}
-
     <div class="aq-card">
       <div class="aq-card-hdr">
         <div class="aq-card-title">🔌 Equipment</div>
         <span class="aq-link" onclick="aqOpenEquipSheet()">+ Add</span>
       </div>
       ${equip || '<div class="aq-feed-line">Keep a note of your filter, heater, light and so on — make, model, when you got it, and what\'s inside.</div>'}
+      ${equip ? `<button class="aq-link-btn aq-equip-scape" onclick="aqOpenAquascape('gear')">🪴 Show it in your living tank</button>` : ''}
     </div>
-
     <div class="aq-card">
       <div class="aq-card-title">📝 Notes</div>
       <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
         onchange="aqUpdateTank('${tank.id}', { notes: this.value })">${aqEsc(tank.notes)}</textarea>
     </div>
-
-    <div class="aq-card">
-      <div class="aq-card-title">📤 Share &amp; export</div>
-      <div class="aq-share-btns">
-        <button class="aq-btn-ghost" onclick="aqShareTank()">📸 Share a picture of ${aqEsc(tank.name || 'your tank')}</button>
-        <button class="aq-btn-ghost" onclick="aqExportHistory()">📄 Export history as a spreadsheet</button>
-        <button class="aq-btn-ghost" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet</button>
-      </div>
-      <div class="aq-hint">The spreadsheet has every water change, test, dose, feed, task and glimmer — opens in Excel, Numbers or Google Sheets.</div>
-    </div>
-
+    <div class="aq-setup-sec">🌿 Day-to-day care</div>
+    ${_aqEaseCardHtml(tank)}
+    ${_aqFoodsCardHtml(tank)}
     <div class="aq-card">
       <div class="aq-card-title">🏖 Holiday mode</div>
       ${aqAway(tank) ? `
@@ -740,12 +727,28 @@ function _aqSetupHtml(tank) {
       </div>
       <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Make a fish-sitter sheet</button>`}
     </div>
-
+    <div class="aq-setup-sec">🎨 Look &amp; feel</div>
     <div class="aq-card">
-      <div class="aq-card-title">✨ Settings</div>
+      <div class="aq-card-title">🐟 Living tank</div>
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenAquascape()">🪴 Open Aquascape</button>
       ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
       ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation each time you log a task')}
       ${toggle('dirt', AQ_HOST.local.get('dirt') !== 'off', 'Dirt that shows', 'Algae creeps over the glass and specks build up on the sand when cleaning is overdue')}
+      <div class="aq-hint">These switches apply to all your tanks on this device.</div>
+    </div>
+    <div class="aq-setup-sec">📤 Sharing</div>
+    <div class="aq-card">
+      <div class="aq-card-title">📤 Share &amp; export</div>
+      <div class="aq-share-btns">
+        <button class="aq-btn-ghost" onclick="aqShareTank()">📸 Share a picture of ${aqEsc(tank.name || 'your tank')}</button>
+        <button class="aq-btn-ghost" onclick="aqExportHistory()">📄 Export history as a spreadsheet</button>
+        <button class="aq-btn-ghost" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet</button>
+      </div>
+      <div class="aq-hint">The spreadsheet has every water change, test, dose, feed, task and glimmer — opens in Excel, Numbers or Google Sheets.</div>
+    </div>
+    <div class="aq-setup-sec">📱 On this device</div>
+    <div class="aq-card">
+      <div class="aq-card-title">📏 Units</div>
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
         <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>
@@ -754,7 +757,6 @@ function _aqSetupHtml(tank) {
     </div>
 
     <div class="aq-setup-actions">
-      <button class="aq-btn-ghost" onclick="aqTankMenuCycle()">${aqIsCycling(tank) ? '⏹ Stop tracking the cycle' : '🔄 Track tank cycle'}</button>
       <button class="aq-btn-ghost aq-btn-danger" onclick="aqTankMenuDelete()">🗑 Delete tank</button>
     </div>`;
 }
