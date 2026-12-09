@@ -33,6 +33,20 @@ function _aqInTankCounts(tank) {
   return inTank;
 }
 
+/** "In the wild": where they come from, the flow, and what their home water is like. */
+function _aqHabitatHtml(sp) {
+  const h = aqFishHabitat(sp);
+  if (!h) return '';
+  const flow = AQ_FLOW[h.flow];
+  return `
+      <div class="aq-sp-wild">
+        <div class="aq-sp-wild-t">🌿 In the wild</div>
+        <div class="aq-sp-wild-pills"><span>📍 ${aqEsc(h.from)}</span>${flow ? `<span>${flow[1]} ${flow[0]}</span>` : ''}</div>
+        <div class="aq-sp-wild-d">${aqEsc(h.wild)}</div>
+        <div class="aq-sp-wild-fact">✨ ${aqEsc(h.fact)}</div>
+      </div>`;
+}
+
 /** Popup with a species' pH / GH / KH (and temp), whether it fits, and Add to tank. */
 let _aqSpOpts = null;
 function aqShowSpecies(i, opts) {
@@ -86,6 +100,7 @@ function aqShowSpecies(i, opts) {
       </div>
       ${sp[1].length ? `<div class="aq-sp-aka">Also called: ${sp[1].slice(0, 4).map(aqEsc).join(', ')}</div>` : ''}
       ${facts}
+      ${_aqHabitatHtml(sp)}
       <div class="aq-sp-rows">${rows}</div>
       ${fits}
       ${clashHtml}

@@ -798,6 +798,13 @@ html.dark .aq-nudge { background: #1E3446; }
 .aq-sp-plant { font-size: 54px; text-align: center; margin: 4px 0 6px; }
 .aq-sp-tip { font-size: 13px; line-height: 1.45; background: var(--bg); border-radius: 12px; padding: 10px 12px; margin: 10px 0 4px; }
 .aq-stock-tap { cursor: pointer; }
+/* In the wild */
+.aq-sp-wild { background: var(--sg-glass, var(--bg)); border: 1px solid var(--sg-aqua-b, transparent); border-radius: 14px; padding: 10px 12px; margin: 10px 0 4px; }
+.aq-sp-wild-t { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.aq-sp-wild-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.aq-sp-wild-pills span { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--sg-aqua, var(--card)); color: var(--sg-aqua-t, inherit); }
+.aq-sp-wild-d { font-size: 13px; line-height: 1.45; }
+.aq-sp-wild-fact { font-size: 13px; line-height: 1.45; margin-top: 6px; color: var(--muted); }
 .aq-stock-tap .aq-stock-name::after { content: ' ›'; color: var(--muted); }
 .aq-sp-card .aq-sp-lbl { min-width: 62px; }
 .aq-disclaimer { font-size: 11px; line-height: 1.45; color: var(--muted); text-align: center; padding: 12px 6px 10px; }
