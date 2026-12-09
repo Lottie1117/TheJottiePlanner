@@ -70,7 +70,8 @@ const aqHardscapeLabel = item => item ? (aqHardscapeShapes(aqHardscapeType(item[
 let _aqHsOpen = null;   // the kind whose shapes are showing in the picker
 
 /** The picker in 🎨 Tank look: tap a kind (wood or rock), then the shape to add it to the tank. */
-function aqHardscapePickerHtml(tank) {
+function aqHardscapePickerHtml(tank, opts) {
+  const only = opts && opts.only;   // 'wood' | 'rock': just that group (🪴 Aquascape tabs)
   const kinds = AQ_HARDSCAPE.filter(h => !h[0].includes('--') && aqHardscapeShapes(h[0]).length);
   if (!kinds.length) return '';
   const have = {}, haveKind = {};   // per shape, and per kind
@@ -90,11 +91,12 @@ function aqHardscapePickerHtml(tank) {
       </div>`;
   };
   const group = (kind, label) => {
+    if (only && only !== kind) return '';
     const list = kinds.filter(h => h[2] === kind);
     if (!list.length) return '';
     const open = list.some(h => h[0] === _aqHsOpen) ? _aqHsOpen : null;
     return `
-      <div class="aq-hs-group">${label}</div>
+      ${label ? `<div class="aq-hs-group">${label}</div>` : ''}
       <div class="aq-hs-grid">${list.map(([slug, name]) => {
         const n = aqHardscapeShapes(slug).length;
         return `
@@ -107,9 +109,9 @@ function aqHardscapePickerHtml(tank) {
       ${open ? shapesHtml(open) : ''}`;
   };
   return `
-    <div class="aq-form-label">Hardscape</div>
-    <div class="aq-hint aq-hs-hint">${full ? `That's the most a tank can show (${AQ_SCENE_MAX_HARDSCAPE}). Remove a piece in Arrange tank to add another.` : 'Tap a wood or rock to see its shapes, add the ones that match your tank, then arrange them — move, resize, turn, flip and layer each piece.'}</div>
-    ${group('wood', 'Wood')}${group('rock', 'Rocks')}`;
+    ${only ? '' : '<div class="aq-form-label">Hardscape</div>'}
+    <div class="aq-hint aq-hs-hint">${full ? `That's the most a tank can show (${AQ_SCENE_MAX_HARDSCAPE}). Remove a piece to add another.` : only ? `Tap a ${only === 'wood' ? 'wood' : 'rock'} to see its shapes and add the ones that match your tank. Then tap a piece in the tank to move, resize, turn, flip or layer it.` : 'Tap a wood or rock to see its shapes, add the ones that match your tank, then arrange them — move, resize, turn, flip and layer each piece.'}</div>
+    ${group('wood', only ? '' : 'Wood')}${group('rock', only ? '' : 'Rocks')}`;
 }
 
 /** Tap a kind: show its shapes (or add it straight away when it only has one). */
@@ -117,6 +119,7 @@ function aqHardscapeKind(tankId, type) {
   if (aqHardscapeShapes(type).length <= 1) return aqAddHardscape(tankId, type);
   _aqHsOpen = _aqHsOpen === type ? null : type;
   if (typeof aqRenderLookSheet === 'function') aqRenderLookSheet();
+  if (typeof aqRenderAquascape === 'function') aqRenderAquascape();
 }
 
 function aqAddHardscape(tankId, slug) {
@@ -125,7 +128,7 @@ function aqAddHardscape(tankId, slug) {
   const list = tank.hardscape || [];
   if (list.length >= AQ_SCENE_MAX_HARDSCAPE) return;
   aqUpdateTank(tankId, { hardscape: [...list, { name: slug }] })
-    .then(() => AQ_HOST.toast(`${aqHardscapeLabel(item)} added`, { label: 'Arrange', onClick: () => { AQ_HOST.closeSheet(); aqArrangePlants(true); } }))
+    .then(() => AQ_HOST.toast(`${aqHardscapeLabel(item)} added`, document.getElementById('aq-scape') ? undefined : { label: 'Arrange', onClick: () => { AQ_HOST.closeSheet(); aqOpenAquascape(item[2] === 'wood' ? 'wood' : 'rock'); } }))
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
