@@ -64,7 +64,7 @@ function aqSubmitDoseEdit() {
 
 // Water change form: log it as a % of the tank or as an amount of water, from a few common
 // options or "Other". Remembers which way you logged last time (this device).
-const _aqWc = { mode: 'pct', value: AQ_DEFAULT_WC_PERCENT, other: false };
+const _aqWc = { mode: 'pct', value: AQ_DEFAULT_WC_PERCENT, other: false, dose: true, condId: null };
 const AQ_WC_PCTS = [10, 20, 25, 30, 50];
 const _aqWcVols = () => aqUS() ? [1, 2, 3, 5, 10] : [5, 10, 15, 20, 30];   // in the user's unit
 
@@ -83,6 +83,9 @@ function aqOpenWaterChangeSheet(percent, editing) {
   }
   const presets = _aqWc.mode === 'pct' ? AQ_WC_PCTS : _aqWcVols();
   _aqWc.other = !presets.includes(_aqWc.value);
+  // The tank's water conditioner: how much to add for this much new water, logged with the change
+  const cond = aqConditioner(aqTankById(_aqOpenTankId));
+  Object.assign(_aqWc, { dose: true, condId: cond ? cond.id : null });
   _aqFormMode('aq-wc', e ? 'Edit Water Change' : 'Log Water Change', e ? 'Save Changes' : 'Save Water Change');
   aqRenderWcAmount();
 }
@@ -143,7 +146,41 @@ function aqPreviewWaterChange() {
   const { percent, litres } = _aqWcAmount();
   document.getElementById('aq-wc-litres').textContent = percent > 0
     ? (_aqWc.mode === 'pct' ? `≈ ${aqVolNum(litres)} ${aqVolWord()}` : `≈ ${Math.round(percent)}% of the tank`) : '';
+  _aqWcCondRender(litres);
   return litres;
+}
+
+/** Conditioner products to choose from: the ones typed as conditioner, plus the tank's chosen one. */
+function _aqWcConditioners() {
+  const tank = aqTankById(_aqOpenTankId), cur = aqConditioner(tank);
+  const list = (AQ_STATE.products || []).filter(p => p.type === 'conditioner');
+  return cur && !list.some(p => p.id === cur.id) ? [cur, ...list] : list;
+}
+
+/** In the water change form: "Add 6 ml of Prime" for the new water, and log it too. */
+function _aqWcCondRender(litres) {
+  const el = document.getElementById('aq-wc-cond'); if (!el) return;
+  if (_aqEdit || !AQ_HOST.has('dosing')) { el.innerHTML = ''; return; }
+  const list = _aqWcConditioners();
+  if (!list.length) {
+    el.innerHTML = `<button class="aq-setting aq-wc-cond-add" onclick="aqOpenProductSheet(null, 'conditioner')">
+      <span><b>💧 Water conditioner</b><span class="aq-setting-hint">Add yours, with the dose from its label, and the app will say how much to add for each water change</span></span><span class="aq-health-go">›</span></button>`;
+    return;
+  }
+  const p = aqProductById(_aqWc.condId) || list[0];
+  _aqWc.condId = p.id;
+  el.innerHTML = `
+    <div class="aq-wc-cond${_aqWc.dose ? '' : ' aq-wc-cond-off'}">
+      <div class="aq-wc-cond-top">
+        <span class="aq-wc-cond-icon">💧</span>
+        <div class="aq-wc-cond-body">
+          ${litres > 0 ? `<div class="aq-wc-cond-amt">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))} of ${aqEsc(p.name)}</div>
+          <div class="aq-wc-cond-for">for ${aqVolTxt(litres)} of new water · label: ${aqEsc(aqFmtLabel(p))}</div>` : `<div class="aq-wc-cond-for">Pick how much you changed to see how much ${aqEsc(p.name)} to add</div>`}
+        </div>
+      </div>
+      ${list.length > 1 ? `<div class="aq-chips aq-wc-cond-pick">${list.map(x => `<button class="aq-chip${x.id === p.id ? ' active' : ''}" onclick="_aqWc.condId='${x.id}'; aqPreviewWaterChange()">${aqEsc(x.name)}</button>`).join('')}</div>` : ''}
+      <label class="aq-check-row aq-wc-cond-log"><input type="checkbox" ${_aqWc.dose ? 'checked' : ''} onchange="_aqWc.dose = this.checked; aqPreviewWaterChange()"> Log this dose with the water change</label>
+    </div>`;
 }
 
 function aqSubmitWaterChange() {
@@ -159,12 +196,19 @@ function aqSubmitWaterChange() {
       .then(() => AQ_HOST.toast('Water change updated 💧')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
     return;
   }
-  aqAddWaterChange(_aqOpenTankId, { at, percent, litres, notes })
-    .then(() => {
-      AQ_HOST.toast('Water change logged 💧');
-      aqPlayAnim('waterChange', _aqOpenTankId);
-      const cond = aqConditioner(aqTankById(_aqOpenTankId));
-      if (cond && litres > 0) setTimeout(() => aqOpenDoseSheet(cond.id, litres), 350);
+  const tankId = _aqOpenTankId;
+  const cond = AQ_HOST.has('dosing') && _aqWc.dose && litres > 0 ? aqProductById(_aqWc.condId) : null;
+  aqAddWaterChange(tankId, { at, percent, litres, notes })
+    .then(async () => {
+      aqPlayAnim('waterChange', tankId);
+      if (!cond) { AQ_HOST.toast('Water change logged 💧'); return; }
+      // The conditioner dose goes in the log too (and ticks off a dose reminder for it)
+      await aqLogDose(tankId, cond, litres, at);
+      if (typeof _aqCompleteLinked === 'function') _aqCompleteLinked(tankId, 'dose:' + cond.id, at);
+      // Remember it as this tank's conditioner
+      const tank = aqTankById(tankId);
+      if (tank && tank.conditionerId !== cond.id) aqUpdateTank(tankId, { conditionerId: cond.id }).catch(() => {});
+      AQ_HOST.toast(`Water change and ${cond.name} logged 💧`);
     })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }

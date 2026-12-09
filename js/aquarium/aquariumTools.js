@@ -16,25 +16,42 @@ function _aqToolTile(onclick, icon, label, sub) {
     </button>`;
 }
 
+// Dose calculator and medication courses open as their own page within Tools (‹ Tools to go back)
+let _aqToolView = null;   // null (the tiles) | 'dosing' | 'courses'
+
+function aqToolOpen(view) {
+  _aqToolView = view || null;
+  aqRenderTank();
+  const top = document.getElementById('aq-tank-body'); if (top) top.scrollIntoView({ block: 'start' });
+}
+
 function _aqToolsCoursesHtml(tank) {
   const running = typeof aqCourseCardsHtml === 'function' ? aqCourseCardsHtml(tank) : '';
-  const products = AQ_STATE.products || [];
-  const idle = products.filter(p => !aqCourseFor(tank, p.id));
+  // Only products tagged as medication (and anything already on a course)
+  const meds = (AQ_STATE.products || []).filter(p => p.type === 'medication');
+  const idle = meds.filter(p => !aqCourseFor(tank, p.id));
   return `
-    <div class="aq-card" id="aq-tools-courses">
-      <div class="aq-card-title">💊 Medication courses</div>
-      <div class="aq-hint" style="margin-top:4px">For a treatment given over several days. Follow the directions on the label; the app keeps track of which dose you're on.</div>
+    <div class="aq-card">
+      <div class="aq-hint" style="margin-top:0">For a treatment given over several days. Follow the directions on the label; the app keeps track of which dose you're on.</div>
       ${idle.length ? `<div class="aq-form-label">Start a course with</div>
-        <div class="aq-chips">${idle.map(p => `<button class="aq-chip" onclick="aqOpenCourseSheet('${p.id}')">${aqProductType(p).icon} ${aqEsc(p.name)}</button>`).join('')}</div>`
-        : products.length ? '' : '<div class="aq-feed-line">Add a product below first, with the dose from its label.</div>'}
+        <div class="aq-chips">${idle.map(p => `<button class="aq-chip" onclick="aqOpenCourseSheet('${p.id}')">💊 ${aqEsc(p.name)}</button>`).join('')}</div>`
+        : meds.length ? '' : '<div class="aq-feed-line">No medication saved yet. Add one with the dose from its label and it will show here.</div>'}
+      <button class="aq-btn-ghost aq-wide-btn" style="margin-top:10px" onclick="aqOpenProductSheet(null, 'medication')">＋ Add a medication</button>
     </div>
     ${running}`;
 }
 
 function aqToolsHtml(tank) {
+  if (_aqToolView === 'courses' || _aqToolView === 'dosing') {
+    return `
+      <div class="aq-setup-hdr">
+        <button class="aq-link-btn" onclick="aqToolOpen(null)">‹ Tools</button>
+        <div class="aq-setup-title">${_aqToolView === 'courses' ? '💊 Medication courses' : '🧴 Dose calculator'}</div>
+      </div>
+      ${_aqToolView === 'courses' ? _aqToolsCoursesHtml(tank) : aqDosingCardHtml(tank, _aqLogs.doses, '', '')}`;
+  }
   const run = typeof aqSettleRun === 'function' && aqSettleRun();
   const cards = (tank.cards || []).length, gifts = typeof aqGiftsWaiting === 'function' ? aqGiftsWaiting(tank) : 0;
-  const scrollTo = id => `document.getElementById('${id}').scrollIntoView({ behavior: 'smooth', block: 'start' })`;
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Back to tank</button>
@@ -42,8 +59,8 @@ function aqToolsHtml(tank) {
     </div>
     <div class="aq-tools">
       ${_aqToolTile('aqOpenSettle()', '🫧', 'Settling-in timer', run ? 'Running now' : 'Bringing fish home')}
-      ${AQ_HOST.has('dosing') ? _aqToolTile(scrollTo('aq-tools-dosing'), '🧴', 'Dose calculator', 'Any product, any amount of water') : ''}
-      ${AQ_HOST.has('dosing') ? _aqToolTile(scrollTo('aq-tools-courses'), '💊', 'Medication courses', aqCourses(tank).length ? `${aqCourses(tank).length} running` : 'Track a treatment') : ''}
+      ${AQ_HOST.has('dosing') ? _aqToolTile("aqToolOpen('dosing')", '🧴', 'Dose calculator', 'Any product, any amount of water') : ''}
+      ${AQ_HOST.has('dosing') ? _aqToolTile("aqToolOpen('courses')", '💊', 'Medication courses', aqCourses(tank).length ? `${aqCourses(tank).length} running` : 'Track a treatment') : ''}
       ${_aqToolTile('aqOpenWaterChangeSheet()', '💧', 'Water change', 'How much to take out')}
       ${_aqToolTile("aqOpenGuide('fish')", '📖', 'Fish guide', 'Water, size, habitat')}
       ${_aqToolTile("aqOpenGuide('plants')", '🌿', 'Plant guide', 'Light, growth, colour')}
@@ -51,8 +68,7 @@ function aqToolsHtml(tank) {
       ${_aqToolTile(`aqShowCollection('${tank.id}')`, '🃏', 'Fin cards', gifts ? `🎁 ${gifts} to open` : `${cards} collected`)}
       ${typeof aqFishTv === 'function' ? _aqToolTile('aqFishTv(true)', '📺', 'Fish TV', 'Your tank, full screen') : ''}
       ${_aqToolTile('aqShareTank()', '📸', 'Share a picture', 'Of your tank')}
-    </div>
-    ${AQ_HOST.has('dosing') ? `${_aqToolsCoursesHtml(tank)}<div id="aq-tools-dosing">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>` : ''}`;
+    </div>`;
 }
 
-Object.assign(window, { aqToolsHtml });
+Object.assign(window, { aqToolsHtml, aqToolOpen });

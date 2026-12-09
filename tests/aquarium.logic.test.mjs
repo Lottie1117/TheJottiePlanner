@@ -692,3 +692,11 @@ test('front / back steps past the next overlapping layer', () => {
   const z = aq.aqNextLayer(2.5, [1.501, 2], -1);             // two pieces close together: lands between them
   assert.ok(z > 1.501 && z < 2, String(z));
 });
+
+test('every fish picture in the app can be redrawn by the image script', () => {
+  const { aq } = load();
+  const src = fs.readFileSync(new URL('../scripts/generate-fish-images.mjs', import.meta.url), 'utf8');
+  const drawn = new Set([...src.matchAll(/^  \['([a-z0-9-]+)',/gm)].map(m => m[1]));
+  const files = JSON.parse(vm.runInContext('JSON.stringify(Object.values(AQ_FISH_ART))', aq));
+  assert.deepEqual(files.filter(f => !drawn.has(f)), []);
+});

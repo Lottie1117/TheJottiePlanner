@@ -96,8 +96,9 @@ function _aqListenLogs(id) {
     aqListenLog(id, kind, rows => { _aqLogs[kind] = rows; if (_aqTab === 'water' || _aqTab === 'history' || (_aqTab === 'tank' && kind === 'activity') || aqIsCycling(aqTankById(id))) aqRenderTank(); }));
 }
 
-function aqSetTab(tab) {
+function aqSetTab(tab, toolView) {
   _aqTab = AQ_TAB_ALIASES[tab] || tab;
+  if (_aqTab === 'tools' && typeof _aqToolView !== 'undefined') _aqToolView = toolView || null;   // 🧰 opens on the tiles
   aqRenderTank();
   if (_aqTab === 'setup' || _aqTab === 'tools') window.scrollTo(0, 0);
 }
@@ -180,6 +181,10 @@ function aqToggleStockEdit(kind) {
   aqRenderTank();
 }
 
+/** Residents: 'grid' (tiles, rows of 3) or 'list', per kind, remembered on this device. */
+function _aqResView(kind) { return AQ_HOST.local.get('resView:' + kind) === 'list' ? 'list' : 'grid'; }
+function aqResToggleView(kind) { AQ_HOST.local.set('resView:' + kind, _aqResView(kind) === 'grid' ? 'list' : 'grid'); aqRenderTank(); }
+
 function _aqStockCardHtml(tank, kind, title, emptyText) {
   const list = tank[kind] || [];
   const removed = _aqStockRemoved[kind];
@@ -197,27 +202,28 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         </div>
       </div>`;
     }
-    if (kind === 'fish') {
-      // Tiles: the fish's picture, its name, and the count in the corner. Tap → guide card.
-      const sp = aqMatchSpecies(s.name), art = sp && aqSpeciesArt(sp, s.variant);
-      const vLabel = sp && aqSpeciesVariants(sp).length ? aqVariantLabel(sp, s.variant) : '';
-      return `
-      <div class="aq-fish-tile" onclick="aqOpenFishSheet(${i})" role="button" tabindex="0">
-        <span class="aq-fish-tile-count">${qty}</span>
-        <div class="aq-fish-tile-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🐟</span>'}</div>
+    // Fish and plants: tiles in rows of 3 (grid) or a compact list — the ▦ / ☰ toggle, remembered per kind
+    const isFish = kind === 'fish';
+    const sp = isFish ? aqMatchSpecies(s.name) : null, pm = isFish ? null : aqMatchPlant(s.name);
+    const art = isFish ? sp && aqSpeciesArt(sp, s.variant) : aqPlantArt(pm);
+    const vLabel = sp && aqSpeciesVariants(sp).length ? aqVariantLabel(sp, s.variant) : '';
+    const sub = [vLabel, s.nick ? s.name : ''].filter(Boolean).join(' · ');
+    const tap = isFish ? `aqOpenFishSheet(${i})` : pm ? `aqShowPlant(${AQ_PLANTS.indexOf(pm)}, { fromTank: true })` : '';
+    const none = `<span class="aq-fish-tile-none">${isFish ? '🐟' : '🌿'}</span>`;
+    if (_aqResView(kind) === 'grid') return `
+      <div class="aq-fish-tile${isFish ? '' : ' aq-plant-tile'}"${tap ? ` onclick="${tap}" role="button" tabindex="0"` : ''}>
+        ${isFish || qty > 1 ? `<span class="aq-fish-tile-count">${qty}</span>` : ''}
+        <div class="aq-fish-tile-art">${art ? `<img src="${art}" alt="" loading="lazy">` : none}</div>
         <div class="aq-fish-tile-name">${aqEsc(s.nick || s.name)}</div>
-        ${s.nick || vLabel ? `<div class="aq-fish-tile-species">${aqEsc([vLabel, s.nick ? s.name : ''].filter(Boolean).join(' · '))}</div>` : ''}
-        ${aqQtBadgeHtml(tank, s)}
+        ${sub ? `<div class="aq-fish-tile-species">${aqEsc(sub)}</div>` : ''}
+        ${isFish ? aqQtBadgeHtml(tank, s) : ''}
       </div>`;
-    }
-    // Plants only show a count when there's more than one; tap one that's in the guide for its card
-    const badge = qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : '';
-    const pm = aqMatchPlant(s.name);
     return `
-      <div class="aq-stock-row${pm ? ' aq-stock-tap' : ''}"${pm ? ` onclick="aqShowPlant(${AQ_PLANTS.indexOf(pm)}, { fromTank: true })" role="button"` : ''}>
-        ${aqPlantArt(pm) ? `<img class="aq-stock-plant-art" src="${aqPlantArt(pm)}" alt="" loading="lazy">` : '<span class="aq-stock-plant-art aq-stock-plant-none">🌿</span>'}
-        <div class="aq-stock-name">${aqEsc(s.name)}</div>
-        ${badge}
+      <div class="aq-stock-row aq-res-row${tap ? ' aq-stock-tap' : ''}"${tap ? ` onclick="${tap}" role="button" tabindex="0"` : ''}>
+        ${art ? `<img class="aq-stock-plant-art${isFish ? ' aq-res-fish-art' : ''}" src="${art}" alt="" loading="lazy">` : `<span class="aq-stock-plant-art aq-stock-plant-none">${isFish ? '🐟' : '🌿'}</span>`}
+        <div class="aq-stock-name">${aqEsc(s.nick || s.name)}${sub ? `<small>${aqEsc(sub)}</small>` : ''}</div>
+        ${isFish ? aqQtBadgeHtml(tank, s) : ''}
+        ${isFish || qty > 1 ? `<span class="aq-count-badge">${qty}</span>` : ''}
       </div>`;
   }).join('') + (editing ? removed.map((r, n) => `
       <div class="aq-stock-row aq-stock-removed">
@@ -230,11 +236,12 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         <div class="aq-card-title">${title}</div>
         <div class="aq-card-actions">
           <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
+          ${list.length && !editing ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('${kind}')" aria-label="${_aqResView(kind) === 'grid' ? 'Show as a list' : 'Show as tiles'}">${_aqResView(kind) === 'grid' ? '☰' : '▦'}</button>` : ''}
           ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
       </div>
       ${!rows ? `<div class="aq-empty-line">${emptyText}</div>`
-        : kind === 'fish' && !editing ? `<div class="aq-fish-tiles">${rows}</div>` : rows}
+        : !editing && _aqResView(kind) === 'grid' ? `<div class="aq-fish-tiles">${rows}</div>` : rows}
     </div>`;
 }
 
@@ -416,6 +423,6 @@ aqOnUpdate(() => {
 });
 
 // Globals for inline onclick handlers.
-Object.assign(window, {
+Object.assign(window, { aqResToggleView,
   aqInit, aqOpenTank, aqCloseTank, aqSetTab, aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqToggleStockEdit, aqStockUndoRemove, aqStockQty, aqToggleOnDashboard, aqPickTankIcon, aqDaysAgo,
 });
