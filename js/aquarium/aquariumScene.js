@@ -61,7 +61,7 @@ const AQ_SCENE_MAX_EACH = 3;
 
 // Species that sometimes cling to the glass, with their "seen through the glass" picture.
 // Which ones are on the glass changes day to day.
-const AQ_FISH_GLASS = { 'Bristlenose pleco': 'bristlenose-pleco-glass', 'Otocinclus': 'otocinclus-glass' };   // glass picture only shows once the species has its side picture
+const AQ_FISH_GLASS = { 'Bristlenose pleco': 'bristlenose-pleco-glass', 'Otocinclus': 'otocinclus-glass', 'Hillstream loach': 'hillstream-loach-glass' };   // glass picture only shows once the species has its side picture
 
 // Tank look (tank.look = { water, sand }): gradient stops for light and dark mode.
 const AQ_SCENE_WATERS = [
