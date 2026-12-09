@@ -28,7 +28,7 @@ function load() {
   };
   ctx.document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, visibilityState: 'visible' };
   ctx.setTimeout = setTimeout; ctx.clearInterval = clearInterval; ctx.setInterval = setInterval;
-  for (const f of ['Config', 'Species', 'Habitat', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline', 'Cards']) {
+  for (const f of ['Config', 'Species', 'Habitat', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline', 'Cards', 'Hardscape']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -666,4 +666,29 @@ test('weekly summary lists the jobs due in the coming week', () => {
     filter: { label: 'Rinse filter', freqDays: 30, lastDone: at(2) },
     plants: { label: 'Trim plants', freqDays: 14, lastDone: at(1), hidden: true } } });
   assert.deepEqual(JSON.parse(JSON.stringify(aq.aqWeekAhead(tank))), ['Water change', 'Clean glass']);
+});
+
+// ── Hardscape shapes and layers ─────────────────────────────────────
+test('every hardscape piece in the image script is in the app catalogue, and the other way round', () => {
+  const { aq } = load();
+  const src = fs.readFileSync(new URL('../scripts/generate-fish-images.mjs', import.meta.url), 'utf8');
+  const block = src.slice(src.indexOf('const HARDSCAPE = ['), src.indexOf('const PLANT_MODE'));
+  const drawn = [...block.matchAll(/^  \['([a-z-]+)',/gm)].map(m => m[1]).sort();
+  const app = JSON.parse(vm.runInContext('JSON.stringify(AQ_HARDSCAPE.map(h => h[0]).sort())', aq));
+  assert.deepEqual(app, drawn);
+  // every shape has a label and belongs to a kind with a classic piece
+  for (const h of JSON.parse(vm.runInContext('JSON.stringify(AQ_HARDSCAPE)', aq))) {
+    assert.ok(h[4], `${h[0]} has a shape label`);
+    assert.ok(app.includes(h[0].split('--')[0]), `${h[0]} has a classic piece`);
+  }
+});
+
+test('front / back steps past the next overlapping layer', () => {
+  const { aq } = load();
+  assert.equal(aq.aqNextLayer(1.5, [0, 2, 4], 1), 3);       // past the midground plants, behind the foreground
+  assert.equal(aq.aqNextLayer(3, [0, 2, 4], 1), 4.5);       // past the foreground: right at the front
+  assert.equal(aq.aqNextLayer(4.5, [0, 2, 4], 1), null);    // already at the front
+  assert.equal(aq.aqNextLayer(1.5, [0, 2, 4], -1), -0.5);   // behind the background plants
+  const z = aq.aqNextLayer(2.5, [1.501, 2], -1);             // two pieces close together: lands between them
+  assert.ok(z > 1.501 && z < 2, String(z));
 });
