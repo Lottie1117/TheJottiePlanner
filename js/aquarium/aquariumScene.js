@@ -330,7 +330,8 @@ function aqSceneHardscape(tank) {
     const mine = _aqPlantPos(p, 0);
     if (Number.isFinite(mine.x)) x = mine.x;
     if (Number.isFinite(mine.y)) y = mine.y;
-    return { name: item[1], art, where: 'hardscape', kind: 'hardscape', entry: n, copy: 0, flip: !!p.flip, z: wood ? 1.5 : 2.5,
+    const z = Number.isFinite(p.z) ? p.z : (wood ? 1.5 : 2.5) + n * 0.001;   // later pieces in front, until layered by hand
+    return { name: aqHardscapeLabel(item), art, where: 'hardscape', kind: 'hardscape', entry: n, copy: 0, flip: !!p.flip, z,
       style: `left:${x.toFixed(1)}%;bottom:${y.toFixed(1)}%;height:${(h * mine.s).toFixed(1)}%;--h0:${h.toFixed(1)};--rot:${mine.r}deg` };
   }).filter(Boolean);
 }
@@ -483,7 +484,7 @@ function aqSceneHtml(tank, opts) {
       <svg class="aq-scene-sand aq-scene-sand-back" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 6 C 12 2, 22 9, 35 5 S 58 1, 70 6 S 90 9, 100 4 L100 20 L0 20 Z" class="aq-sand-back"/>
       </svg>
-      ${plants.map(p => `<div class="aq-plant aq-plant-${p.where}${p.flip ? ' aq-hs-flip' : ''}${arranging && _aqPlantSel === `${p.kind}:${p.entry}:${p.copy}` ? ' aq-plant-sel' : ''}" style="${p.style}" aria-label="${aqEsc(p.name)}"${arranging ? ` data-kind="${p.kind}" data-entry="${p.entry}" data-copy="${p.copy}" data-where="${p.where}" onpointerdown="aqPlantDragStart(event, this)"` : ''}><img src="${p.art}" alt="" draggable="false">${arranging ? `<span class="aq-plant-resize" aria-label="Resize">${p.where === 'floating' ? '⤡' : '⤢'}</span>` : ''}${arranging && p.kind === 'hardscape' ? `<span class="aq-hs-rotate" aria-label="Rotate">↻</span><span class="aq-hs-tools${parseFloat(p.style.slice(5)) < 22 ? ' aq-hs-tools-l' : parseFloat(p.style.slice(5)) > 78 ? ' aq-hs-tools-r' : ''}"><button class="aq-hs-btn aq-hs-flipbtn" onclick="aqFlipHardscape(${p.entry})" aria-label="Flip ${aqEsc(p.name)}">⇋ Flip</button><button class="aq-hs-btn aq-hs-remove" onclick="aqRemoveHardscape(${p.entry})" aria-label="Remove ${aqEsc(p.name)}">✕ Remove</button></span>` : ''}</div>`).join('')}
+      ${plants.map(p => `<div class="aq-plant aq-plant-${p.where}${p.flip ? ' aq-hs-flip' : ''}${arranging && _aqPlantSel === `${p.kind}:${p.entry}:${p.copy}` ? ' aq-plant-sel' : ''}" style="${p.style}" aria-label="${aqEsc(p.name)}"${arranging ? ` data-kind="${p.kind}" data-entry="${p.entry}" data-copy="${p.copy}" data-where="${p.where}" data-z="${p.z}" onpointerdown="aqPlantDragStart(event, this)"` : ''}><img src="${p.art}" alt="" draggable="false">${arranging ? `<span class="aq-plant-resize" aria-label="Resize">${p.where === 'floating' ? '⤡' : '⤢'}</span>` : ''}${arranging && p.kind === 'hardscape' ? `<span class="aq-hs-rotate" aria-label="Rotate">↻</span><span class="aq-hs-tools${parseFloat(p.style.slice(5)) < 22 ? ' aq-hs-tools-l' : parseFloat(p.style.slice(5)) > 78 ? ' aq-hs-tools-r' : ''}"><button class="aq-hs-btn" onclick="aqLayerHardscape(${p.entry}, 1)" aria-label="Bring ${aqEsc(p.name)} to the front">⬆ Front</button><button class="aq-hs-btn" onclick="aqLayerHardscape(${p.entry}, -1)" aria-label="Send ${aqEsc(p.name)} back">⬇ Back</button><button class="aq-hs-btn aq-hs-flipbtn" onclick="aqFlipHardscape(${p.entry})" aria-label="Flip ${aqEsc(p.name)}">⇋ Flip</button><button class="aq-hs-btn aq-hs-remove" onclick="aqRemoveHardscape(${p.entry})" aria-label="Remove ${aqEsc(p.name)}">✕ Remove</button></span>` : ''}</div>`).join('')}
       ${swimmers}
       <svg class="aq-scene-sand" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 10 C 15 7, 28 13, 42 10 S 66 6, 80 11 S 95 12, 100 9 L100 20 L0 20 Z" class="aq-sand-front"/>
