@@ -124,18 +124,84 @@ function aqWrappedCanvas(tank, s) {
 let _aqWrapped = null;   // { el, canvas, tank }
 
 /** Opens the year in review: gathers the logs, draws the picture, shows it with Share. */
+/** Every log for a tank (for the year in review). */
+async function aqYearLogs(tank) {
+  const ref = AQ_HOST.db().collection('aquariumTanks').doc(tank.id), logs = {};
+  await Promise.all(['waterChanges', 'params', 'doses', 'activity', 'glimmers'].map(async k => {
+    const snap = await ref.collection(k).orderBy('at', 'desc').get(); logs[k] = snap.docs.map(x => x.data());
+  }));
+  return logs;
+}
+
+/**
+ * The year card: the tank as it looks now, on its sea-glass background, with the year's
+ * best four numbers underneath — a keepsake to go with the Tank Wrapped stats.
+ */
+async function aqYearCardCanvas(tank, s, snap) {
+  const W = AQ_SHARE_W, H = AQ_SHARE_H;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  _aqBackdrop(ctx, W, H, snap, `${tank.id}|year|${s.year}`);
+  const ink = snap.dark ? '#F3EEF8' : '#1F3540', soft = snap.dark ? '#C9D8DE' : '#4A6470';
+  const panel = (x, y, w, h, r) => {
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 6;
+    _aqRoundRect(ctx, x, y, w, h, r); ctx.fillStyle = snap.dark ? 'rgba(10,25,32,0.55)' : 'rgba(255,255,255,0.62)'; ctx.fill();
+    ctx.restore(); _aqRoundRect(ctx, x, y, w, h, r); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
+  };
+  ctx.textAlign = 'center';
+  panel(72, 64, W - 144, 210, 40);
+  ctx.fillStyle = soft; ctx.font = '700 38px Inter, system-ui, sans-serif';
+  ctx.fillText(`${aqTankIcon(tank)} ${tank.name || 'My tank'}`, W / 2, 134);
+  ctx.fillStyle = ink; ctx.font = '900 92px Inter, system-ui, sans-serif';
+  ctx.fillText(`${s.year}`, W / 2, 236);
+  const box = await _aqTankOn(ctx, tank, snap, W / 2, 560, W - 144, 470);
+  // The year's best four numbers
+  const tiles = aqWrappedTiles(s).slice(0, 4), gap = 24, tw = (W - 144 - gap) / 2, th = 150, y0 = box.ty + box.th + 56;
+  if (!tiles.length) {
+    panel(72, y0, W - 144, 130, 32);
+    ctx.fillStyle = ink; ctx.font = '600 36px Inter, system-ui, sans-serif';
+    ctx.fillText(`A quiet year in the logbook 🫧`, W / 2, y0 + 78);
+  }
+  tiles.forEach(([icon, num, label], i) => {
+    const x = 72 + (i % 2) * (tw + gap), y = y0 + Math.floor(i / 2) * (th + gap);
+    panel(x, y, tw, th, 30);
+    ctx.textAlign = 'left'; ctx.fillStyle = ink;
+    ctx.font = '40px Inter, system-ui, sans-serif'; ctx.fillText(icon, x + 26, y + 62);
+    const big = String(num); ctx.font = `900 ${big.length > 7 ? 40 : 56}px Inter, system-ui, sans-serif`; ctx.fillText(big, x + 84, y + 66);
+    ctx.font = '700 28px Inter, system-ui, sans-serif'; ctx.fillStyle = soft; ctx.fillText(_aqWrap(ctx, label, tw - 52)[0], x + 26, y + 116);
+  });
+  ctx.textAlign = 'center'; ctx.font = '700 28px Inter, system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 12;
+  ctx.fillText(`my ${s.year} in the tank · made with ${AQ_HOST.appName || 'Jottie'} 🐠`, W / 2, H - 50);
+  ctx.shadowColor = 'transparent'; ctx.textAlign = 'left';
+  return c;
+}
+
+/** In the Tank Wrapped pop-up: switch between the stats and the year card. */
+async function aqWrappedSwitch(which) {
+  const w = _aqWrapped; if (!w || !w.stats) return;
+  if (which === 'card' && !w.cardCanvas) {
+    try { w.cardCanvas = await aqYearCardCanvas(w.tank, w.stats, w.snap || _aqSnapScene(w.tank)); }
+    catch (e) { console.warn('aqYearCard:', e); AQ_HOST.toast('⚠️ Could not make the year card'); return; }
+    if (_aqWrapped !== w) return;
+    if (!w.statsCanvas) w.statsCanvas = w.canvas;
+  }
+  w.canvas = which === 'card' ? w.cardCanvas : (w.statsCanvas || w.canvas);
+  w.view = which;
+  w.el.querySelector('img').src = w.canvas.toDataURL('image/png');
+  w.el.querySelectorAll('.aq-wrapped-tabs button').forEach(b => b.classList.toggle('active', b.dataset.v === which));
+}
+
 async function aqOpenWrapped(tankId) {
   const tank = aqTankById(tankId || _aqOpenTankId); if (!tank) return;
   const year = aqWrappedYear();
   AQ_HOST.local.set(`wrapped:${tank.id}:${year}`, 'seen');
   AQ_HOST.toast('🎁 Wrapping your year…');
   try {
-    const ref = AQ_HOST.db().collection('aquariumTanks').doc(tank.id), logs = {};
-    await Promise.all(['waterChanges', 'params', 'doses', 'activity', 'glimmers'].map(async k => {
-      const snap = await ref.collection(k).orderBy('at', 'desc').get(); logs[k] = snap.docs.map(x => x.data());
-    }));
-    const c = aqWrappedCanvas(tank, aqWrappedStats(tank, logs, year));
-    _aqWrappedShow(tank, c, year);
+    const snap = typeof _aqSnapScene === 'function' ? _aqSnapScene(tank) : null;   // the tank as it is now, for the year card
+    const stats = aqWrappedStats(tank, await aqYearLogs(tank), year);
+    _aqWrappedShow(tank, aqWrappedCanvas(tank, stats), year);
+    Object.assign(_aqWrapped, { stats, snap });
   } catch (e) { console.warn('aqOpenWrapped:', e); AQ_HOST.toast('⚠️ Could not make your year in review'); }
 }
 
@@ -147,6 +213,10 @@ function _aqWrappedShow(tank, canvas, year) {
   el.setAttribute('aria-label', `${tank.name} ${year} Tank Wrapped`);
   el.innerHTML = `
     <div class="aq-wrapped-box">
+      <div class="aq-feed-sched aq-wrapped-tabs" role="tablist">
+        <button data-v="stats" class="active" onclick="aqWrappedSwitch('stats')">🎁 The numbers</button>
+        <button data-v="card" onclick="aqWrappedSwitch('card')">🖼️ Year card</button>
+      </div>
       <img src="${canvas.toDataURL('image/png')}" alt="${aqEsc(tank.name || 'Tank')}: ${year} in review">
       <div class="aq-wrapped-actions">
         <button class="aq-btn-ghost" onclick="aqCloseWrapped()">Close</button>
@@ -164,7 +234,7 @@ function _aqWrappedClose() { if (_aqWrapped) { _aqWrapped.el.remove(); _aqWrappe
 async function aqShareWrapped() {
   const w = _aqWrapped; if (!w) return;
   const blob = await new Promise(res => w.canvas.toBlob(res, 'image/png'));
-  const name = `${String(w.tank.name || 'tank').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tank'}-${w.year}-wrapped.png`;
+  const name = `${String(w.tank.name || 'tank').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tank'}-${w.year}-${w.view === 'card' ? 'year-card' : 'wrapped'}.png`;
   const how = await aqShareOrDownload(blob, name, `${w.tank.name} · ${w.year} Tank Wrapped`);
   if (how === 'downloaded') AQ_HOST.toast('🎁 Picture saved to your downloads');
 }
@@ -187,5 +257,5 @@ function aqDismissWrapped(tankId) {
   AQ_HOST.toast('🎁 It\'s in History whenever you want it');
 }
 
-Object.assign(window, { aqWrappedYear, aqWrappedStats, aqWrappedTiles, aqWrappedCanvas, aqOpenWrapped, aqShareWrapped, aqWrappedBannerHtml, aqDismissWrapped,
+Object.assign(window, { aqYearLogs, aqYearCardCanvas, aqWrappedSwitch, aqWrappedYear, aqWrappedStats, aqWrappedTiles, aqWrappedCanvas, aqOpenWrapped, aqShareWrapped, aqWrappedBannerHtml, aqDismissWrapped,
   aqCloseWrapped: _aqWrappedClose });

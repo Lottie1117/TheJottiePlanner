@@ -492,8 +492,8 @@ function _aqResidentsTabHtml(tank) {
 }
 
 // ── History tab ──────────────────────────────────────────────────
-// The Journal opens on moments (glimmers, milestones, arrivals, goodbyes); the full log is one tap away.
-const AQ_HISTORY_FILTERS = [['moments', '✨ Moments'], ['all', 'Everything'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
+// The Journal opens on ✨ Glimmers (glimmers, plus milestones, arrivals and goodbyes); the full log is one tap away.
+const AQ_HISTORY_FILTERS = [['moments', '✨ Glimmers'], ['all', 'Everything'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
 let _aqHistFilter = 'moments';
 let _aqHistShown = 40;
 
@@ -565,7 +565,7 @@ function _aqHistoryTabHtml(tank) {
   const pills = AQ_HISTORY_FILTERS.map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
   return `
     ${typeof aqTimelineCardHtml === 'function' ? aqTimelineCardHtml(tank) : ''}
-    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a moment</button>
+    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
     <div class="aq-hist-bar">
       <div class="aq-chart-pills aq-hist-pills">${pills}</div>
       <div class="aq-hist-tools">
@@ -601,7 +601,7 @@ function _aqHistListHtml(tank) {
       </div>`;
   }).join('');
   return `
-      ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : _aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : _aqHistFilter === 'moments' ? 'Little moments live here: glimmers, milestones and new arrivals. Add one any time ✨' : 'Nothing here yet'}</div>`}
+      ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : _aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : _aqHistFilter === 'moments' ? 'Your glimmers live here, with milestones and new arrivals. Add one any time ✨' : 'Nothing here yet'}</div>`}
       ${list.length > shown.length ? `<button class="aq-link-btn aq-log-more" onclick="aqHistoryMore()">Show more</button>` : ''}`;
 }
 
