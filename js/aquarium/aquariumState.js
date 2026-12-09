@@ -188,6 +188,7 @@ function aqFeedsToday(tank) {
 }
 
 function aqLogFeed(tankId) {
+  aqNoteCareDay(tankId);
   const f = aqFeedsToday(aqTankById(tankId));
   return aqUpdateTank(tankId, { feeds: { dateKey: f.dateKey, count: f.count + 1, lastAt: _aqNow(), lastBy: AQ_HOST.me() } });
 }
@@ -203,6 +204,7 @@ function aqUndoFeed(tankId) {
  * for the History tab: aquariumTanks/{id}/activity/{doc} = { at, kind: 'task'|'feed', taskId?, label, icon, by }
  */
 function aqLogActivity(tankId, entry) {
+  aqNoteCareDay(tankId);
   return _aqRef(tankId).collection('activity').add({ at: _aqNow(), by: AQ_HOST.me(), ...entry });
 }
 
@@ -215,6 +217,7 @@ function aqListenLog(tankId, kind, onData) {
 }
 
 async function aqAddWaterChange(tankId, { at, percent, litres, notes }) {
+  aqNoteCareDay(tankId);
   const ref = await _aqRef(tankId).collection('waterChanges').add({ at, percent, litres, notes: notes || '', by: AQ_HOST.me() });
   const tank = aqTankById(tankId);
   const last = tank && tank.lastWaterChange;
@@ -238,6 +241,7 @@ async function aqQuickWaterChange(tankId, percent) {
 }
 
 async function aqAddParams(tankId, reading) {
+  aqNoteCareDay(tankId);
   await _aqRef(tankId).collection('params').add({ ...reading, by: AQ_HOST.me() });
   const tank = aqTankById(tankId);
   const last = tank && tank.lastParams;
@@ -276,6 +280,7 @@ function aqDueCleaningTasks(tank) {
 
 /** Ticks off every due cleaning task; resolves with an undo(). */
 async function aqCompleteCleaning(tankId) {
+  aqNoteCareDay(tankId);
   const due = aqDueCleaningTasks(aqTankById(tankId));
   const before = due.map(t => ({ id: t.id, lastDone: t.lastDone || null, lastDoneBy: t.lastDoneBy || null }));
   const update = {};

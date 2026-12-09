@@ -102,7 +102,7 @@ function _aqTankNotes(tank) {
       <p>Life gets busy. Want a fresh start? Every job's timer starts again from today, and nothing is lost from your history.</p>
       <div class="aq-welcome-row"><button class="aq-pill-btn" onclick="aqStartFresh()">🌱 Start fresh</button><button class="aq-pill-btn soft" onclick="aqWelcomeLater()">Not now</button></div>
     </div>`);
-  [aqSettleBannerHtml(tank), aqQtNudgeHtml(tank), _aqNudgeHtml(tank), aqMilestoneBannerHtml(tank), aqWrappedBannerHtml(tank)]
+  [aqSettleBannerHtml(tank), aqQtNudgeHtml(tank), _aqNudgeHtml(tank), aqGiftNoteHtml(tank), aqMilestoneBannerHtml(tank), aqWrappedBannerHtml(tank)]
     .forEach(h => { if (h && h.trim()) notes.push(...h.split(/(?=\n\s*<div class="aq-(?:nudge|milestone))/).filter(x => x.trim())); });
   if (!notes.length) {
     const h = aqWaterHealth(tank);
@@ -483,6 +483,7 @@ function _aqResidentsTabHtml(tank) {
   return `
     ${_aqStockCardHtml(tank, 'fish', '🐟 Fish', 'No fish added yet')}
     ${aqSettleCardHtml(tank)}
+    ${aqCardsLineHtml(tank)}
     ${_aqStockCardHtml(tank, 'plants', '🌿 Plants', 'No plants added yet')}
     ${aqWishlistCardHtml(tank)}
     ${aqStockingCardHtml(tank)}
