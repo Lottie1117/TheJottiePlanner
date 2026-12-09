@@ -138,6 +138,7 @@ async function aqGuideAdd(i, tankId) {
   const clash = aqIssuesIfAdded({ ...tank, fish: (tank.fish || []).filter(f => aqMatchSpecies(f.name) !== sp) }, sp);
   AQ_HOST.toast(clash.length ? `🐟 ${qty} ${sp[0]} added — ⚠️ ${clash[0]}` : `🐟 ${qty} ${sp[0]} added to ${tank.name}`);
   if (_aqGuideOpen) aqRenderGuide();
+  if (typeof aqOfferSettle === 'function') aqOfferSettle(tank.id, j >= 0 ? list[j].name : sp[0], qty);
   return true;
 }
 
