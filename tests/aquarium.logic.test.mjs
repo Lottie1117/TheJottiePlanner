@@ -28,7 +28,7 @@ function load() {
   };
   ctx.document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, visibilityState: 'visible' };
   ctx.setTimeout = setTimeout; ctx.clearInterval = clearInterval; ctx.setInterval = setInterval;
-  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses']) {
+  for (const f of ['Config', 'Species', 'Plants', 'Compat', 'State', 'Dosing', 'Tap', 'Cycle', 'Milestones', 'Wishlist', 'Share', 'Wrapped', 'Sitter', 'Settle', 'Courses', 'Timeline']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/aquarium/aquarium${f}.js`, import.meta.url), 'utf8'), ctx, { filename: `aquarium${f}.js` });
   }
   // Writes are recorded instead of going to Firestore
@@ -466,6 +466,26 @@ test('treatment course: each dose can have its own amount', () => {
   assert.equal(aq.aqCourseDoseProduct(tank, product, [dose('c', 0), dose('b', 1), dose('a', 3)]).course, null);
   const same = tank60({ courses: { m1: { ...course, amounts: null } } });
   assert.equal(aq.aqCourseDoseProduct(same, product, []).product, product);
+});
+
+test('tank timeline: corners square up, photos cross-fade', () => {
+  const { aq } = load();
+  // a photo where the tank front is a skewed quad → the stage rectangle
+  const src = [[120, 80], [1050, 130], [1010, 700], [150, 660]], dst = [[0, 0], [600, 0], [600, 350], [0, 350]];
+  const h = aq.aqHomography(src, dst);
+  src.forEach((p, i) => { const q = aq.aqHomApply(h, p); assert.ok(Math.abs(q[0] - dst[i][0]) < 1e-6 && Math.abs(q[1] - dst[i][1]) < 1e-6); });
+  assert.match(aq.aqHomCss(h), /^matrix3d\(([-\d.e]+,){15}[-\d.e]+\)$/);
+  // aspect from the tank's own measurements
+  assert.equal(aq.aqTlAspect({ lengthCm: 60, heightCm: 30 }), 2);
+  // slider at 1.25 of 4 photos: photo 1 full, photo 2 a quarter in
+  assert.equal(aq.aqTlOpacities(4, 1.25).join(), '0,1,0.25,0');
+  assert.equal(aq.aqTlOpacities(3, 2).join(), '0,0,1');
+  // corners in order (clockwise from top left) are fine; crossed or flat ones aren't
+  const c = (...xy) => xy.map(([x, y]) => ({ x, y }));
+  assert.ok(aq.aqTlCornersOk(c([0.1, 0.1], [0.9, 0.12], [0.88, 0.9], [0.12, 0.88])));
+  assert.ok(!aq.aqTlCornersOk(c([0.9, 0.1], [0.1, 0.1], [0.1, 0.9], [0.9, 0.9])));   // mirrored
+  assert.ok(!aq.aqTlCornersOk(c([0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.9])));   // crossed
+  assert.ok(!aq.aqTlCornersOk(c([0.1, 0.5], [0.9, 0.5], [0.9, 0.51], [0.1, 0.51]))); // squashed
 });
 
 test('fish-sitter sheet: only repeats the owner\'s own setup', () => {

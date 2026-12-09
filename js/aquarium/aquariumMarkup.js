@@ -106,6 +106,10 @@
   <div id="aq-settle-sheet"></div>
 </template>
 
+<template id="bs-tpl-aquarium-timeline">
+  <div id="aq-tl-sheet"></div>
+</template>
+
 <template id="bs-tpl-aquarium-course">
   <div id="aq-course-sheet"></div>
 </template>
