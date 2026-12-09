@@ -10,6 +10,9 @@
  * This in-app check is a backup that runs whenever tank data changes and
  * hourly while the app is open. Both stamp `remindedFor` with the due
  * cycle in a transaction, so between them only one reminder is sent.
+ * Hidden tasks, and those set aside by "Keep it simple", aren't reminded about.
+ * A tank set to weekly reminders gets one summary on Sunday morning instead
+ * (server only).
  */
 
 let _aqReminderTimer = null;
@@ -23,8 +26,8 @@ function aqCheckReminders() {
   if (!AQ_HOST.db() || !AQ_HOST.me()) return;
   if (AQ_STATE.tanks.some(t => t.awayUntil && !aqAway(t))) { aqEndHoliday(); return; }   // holiday over
   AQ_STATE.tanks.forEach(tank => {
-    if (aqAway(tank)) return;
-    aqTaskList(tank).forEach(task => {
+    if (aqAway(tank) || tank.reminders === 'weekly') return;   // weekly summaries come from the server
+    aqCareTasks(tank).forEach(task => {
       if (aqTaskStatus(task).state !== 'due') return;
       const dueKey = _aqDueKey(task);
       if (task.remindedFor === dueKey) return;

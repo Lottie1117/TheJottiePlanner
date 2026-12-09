@@ -126,6 +126,40 @@ function aqTaskList(tank) {
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 }
 
+// ── Keep it simple ───────────────────────────────────────────────
+/**
+ * "Keep it simple" (tank.simple): only feeding, the water change and one
+ * cleaning job (tank.simpleKeep, chosen when it's switched on) are shown or
+ * reminded about. Nothing is deleted; switching it off brings everything back.
+ */
+function aqSimpleDefaultKeep(tank) {
+  const list = aqTaskList(tank);
+  const wc = list.find(t => t.link === 'waterChange');
+  const clean = list.find(t => t.id === 'glass') || list.find(t => t.id === 'gravel') || list.find(t => aqIsCleaningTask(t) && !t.hidden);
+  return [wc, clean].filter(Boolean).map(t => t.id);
+}
+/** A task that's out of sight: hidden, or set aside while keeping it simple. */
+function aqTaskQuiet(tank, t) {
+  if (t.hidden) return true;
+  if (!tank || !tank.simple) return false;
+  return !(tank.simpleKeep || aqSimpleDefaultKeep(tank)).includes(t.id);
+}
+/** The tasks shown on the Tank tab and reminded about. */
+function aqCareTasks(tank) { return aqTaskList(tank).filter(t => !aqTaskQuiet(tank, t)); }
+
+function aqSetSimple(tankId, on) {
+  const tank = aqTankById(tankId); if (!tank) return Promise.resolve();
+  return aqUpdateTank(tankId, on ? { simple: true, simpleKeep: tank.simpleKeep || aqSimpleDefaultKeep(tank) } : { simple: false });
+}
+
+/**
+ * The weekly summary (reminders: 'weekly'): jobs due now or within the next 7 days.
+ * → ['Water change', 'Clean glass']
+ */
+function aqWeekAhead(tank, now = Date.now()) {
+  return aqCareTasks(tank).filter(t => t.freqDays && (!t.lastDone || t.lastDone.toMillis() + t.freqDays * 86400000 < now + 7 * 86400000)).map(t => t.label);
+}
+
 /**
  * Schedule status for a task, derived from lastDone + freqDays.
  *   state: 'unscheduled' | 'ok' | 'soon' (due within a day) | 'due'
@@ -275,7 +309,7 @@ async function _aqRecalcLastParams(tankId) {
 function aqIsCleaningTask(t) { return t.link !== 'waterChange' && t.link !== 'params' && !String(t.link || '').startsWith('dose:'); }
 
 function aqDueCleaningTasks(tank) {
-  return aqTaskList(tank).filter(t => aqIsCleaningTask(t) && aqTaskStatus(t).state === 'due');
+  return aqCareTasks(tank).filter(t => aqIsCleaningTask(t) && aqTaskStatus(t).state === 'due');
 }
 
 /** Ticks off every due cleaning task; resolves with an undo(). */
@@ -315,7 +349,7 @@ const AQ_TEST_SOON = { toxic: 2, out: 3, rising: 4 };
 function aqTestPlan(tank) {
   if (typeof aqIsCycling === 'function' && aqIsCycling(tank)) return { days: AQ_CYCLE_TEST_EVERY_DAYS, reason: 'cycling' };
   const lp = tank && tank.lastParams;
-  if (!lp || tank.adaptiveTest === false) return { days: AQ_TEST_EVERY_DAYS, reason: '' };
+  if (!lp || tank.adaptiveTest === false || tank.simple) return { days: AQ_TEST_EVERY_DAYS, reason: '' };
   const off = AQ_PARAMS.filter(p => aqOutOfRange(tank, p, lp[p.id]));
   const toxic = off.filter(p => p.toxic);
   if (toxic.length) return { days: AQ_TEST_SOON.toxic, reason: `${toxic[0].label} was up last time` };
@@ -349,6 +383,7 @@ function _aqAdaptTestTask(tankId) {
 }
 
 function aqTestDue(tank) {
+  if (tank && tank.simple) return false;   // keeping it simple: no test reminders
   const t = aqTaskList(tank).find(x => x.link === 'params');
   const fresh = t && t.lastDoneBy === 'fresh' && t.lastDone ? t.lastDone.toMillis() : 0;   // …but it does restart the timer
   const last = Math.max(aqLastTestAt(tank) || 0, fresh) || null;
@@ -513,6 +548,7 @@ window._aqAdaptTestTask = _aqAdaptTestTask;
 window._aqCompleteLinked = _aqCompleteLinked;
 window.aqWaterHealth = aqWaterHealth;
 window.aqWaterSummary = aqWaterSummary;
+Object.assign(window, { aqSimpleDefaultKeep, aqTaskQuiet, aqCareTasks, aqSetSimple, aqWeekAhead });
 window.aqLogFeed = aqLogFeed;
 window.aqUndoFeed = aqUndoFeed;
 window.aqListenLog = aqListenLog;

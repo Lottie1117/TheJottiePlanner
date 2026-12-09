@@ -275,10 +275,7 @@ function _aqWaterHtml(tank) {
       <div class="aq-param-lbl">${p.label}${aqParamUnit(p) ? ' <span>' + aqParamUnit(p) + '</span>' : ''}</div>
     </div>`).join('') : '';
   const last = tank.lastWaterChange;
-  const more = [AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);
-  return `
-    ${_aqWaterSummaryHtml(tank)}
-    ${aqCycleCardHtml(tank, _aqLogs.params)}
+  const testCards = `
     ${latest ? `
     <div class="aq-card">
       <div class="aq-card-hdr">
@@ -288,7 +285,12 @@ function _aqWaterHtml(tank) {
       <div class="aq-hint" style="margin-top:0">${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div>
       <div class="aq-param-grid">${tiles}</div>
     </div>` : ''}
-    ${_aqChartCardHtml(tank)}
+    ${_aqChartCardHtml(tank)}`;
+  const more = [tank.simple ? 'tests and chart' : '', AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);
+  return `
+    ${_aqWaterSummaryHtml(tank)}
+    ${aqCycleCardHtml(tank, _aqLogs.params)}
+    ${tank.simple ? '' : testCards}
     <div class="aq-card">
       <div class="aq-card-hdr">
         <div class="aq-card-title">💧 Water changes</div>
@@ -300,6 +302,7 @@ function _aqWaterHtml(tank) {
       <span>More</span><span class="aq-water-more-sub">${_aqWaterMoreOpen ? 'Fold away ▴' : more.join(', ') + ' ▾'}</span>
     </button>
     ${_aqWaterMoreOpen ? `
+    ${tank.simple ? testCards : ''}
     ${_aqIdealSummaryHtml(tank)}
     <div id="aq-dosing-card">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>
     ${aqTapCardHtml(tank)}` : ''}`;
