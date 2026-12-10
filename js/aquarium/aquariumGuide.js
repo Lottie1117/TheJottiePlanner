@@ -78,7 +78,7 @@ function _aqRenderGuideShell() {
   const what = _aqGuideKind === 'fish' ? 'fish' : 'plant';
   el.innerHTML = `
     <div class="aq-detail-header">
-      <button class="aq-back-btn" onclick="aqCloseGuide()" aria-label="Back">‹ ${aqEsc(back ? back.name : 'Tanks')}</button>
+      <button class="aq-back-btn" onclick="aqCloseGuide()" aria-label="Back">‹ ${aqEsc(back ? back.name : 'Fish Room')}</button>
       <div class="aq-detail-title">📖 Guide</div>
     </div>
     <div class="aq-dividers" role="tablist">

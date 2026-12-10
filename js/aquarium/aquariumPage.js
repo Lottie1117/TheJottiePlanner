@@ -108,10 +108,15 @@ function aqRenderList() {
   const el = document.getElementById('aq-list-view');
   if (!el) return;
   if (!AQ_STATE.loaded) { el.innerHTML = '<div class="aq-loading">Loading…</div>'; return; }
+  if (_aqRoomOpen && AQ_STATE.tanks.length) { el.innerHTML = aqRoomSettingsHtml(); return; }
+  _aqRoomOpen = false;
   const switcher = `
-    <div class="aq-switch" role="tablist">
-      <button role="tab" aria-selected="true" class="active">🐠 My tanks</button>
-      <button role="tab" aria-selected="false" onclick="aqOpenGuide('fish')">📖 Guide</button>
+    <div class="aq-room-top">
+      <div class="aq-switch" role="tablist">
+        <button role="tab" aria-selected="true" class="active">🐠 My Fish Room</button>
+        <button role="tab" aria-selected="false" onclick="aqOpenGuide('fish')">📖 Guide</button>
+      </div>
+      ${AQ_STATE.tanks.length ? '<button class="aq-room-cog" onclick="aqOpenRoomSettings()" aria-label="Settings for all your tanks">⚙</button>' : ''}
     </div>`;
   if (!AQ_STATE.tanks.length) {
     el.innerHTML = `${switcher}
@@ -274,6 +279,23 @@ function _aqWaterSummaryHtml(tank) {
     </div>`;
 }
 
+/** Water → More: how test reminders behave, and starting cycle tracking. */
+function _aqTestingCardHtml(tank) {
+  const cycling = aqIsCycling(tank);
+  if (tank.simple && cycling) return '';
+  return `
+    <div class="aq-card">
+      <div class="aq-card-title">🧪 Testing</div>
+      ${tank.simple ? '' : `
+      <label class="aq-setting">
+        <span><b>Test sooner when the water's off</b><span class="aq-setting-hint">After a reading out of range (or nitrate creeping up), the test reminder comes in 2–4 days instead of a week</span></span>
+        <input type="checkbox" ${tank.adaptiveTest !== false ? 'checked' : ''} onchange="aqUpdateTank('${tank.id}', { adaptiveTest: this.checked }).then(() => _aqAdaptTestTask('${tank.id}'))">
+      </label>`}
+      ${cycling ? '' : `<button class="aq-btn-ghost aq-wide-btn" onclick="aqTankMenuCycle()">🔄 Track tank cycle</button>
+      <div class="aq-hint">For a new tank (or a restart): follow ammonia, nitrite and nitrate until it's ready for fish.</div>`}
+    </div>`;
+}
+
 function _aqWaterHtml(tank) {
   const latest = _aqLogs.params[0];
   const tiles = latest ? AQ_PARAMS.map(p => `
@@ -293,7 +315,7 @@ function _aqWaterHtml(tank) {
       <div class="aq-param-grid">${tiles}</div>
     </div>` : ''}
     ${_aqChartCardHtml(tank)}`;
-  const more = [tank.simple ? 'tests and chart' : '', AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);
+  const more = [tank.simple ? 'tests and chart' : 'testing', AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);
   return `
     ${_aqWaterSummaryHtml(tank)}
     ${aqCycleCardHtml(tank, _aqLogs.params)}
@@ -310,6 +332,7 @@ function _aqWaterHtml(tank) {
     </button>
     ${_aqWaterMoreOpen ? `
     ${tank.simple ? testCards : ''}
+    ${_aqTestingCardHtml(tank)}
     ${_aqIdealSummaryHtml(tank)}
     <div id="aq-dosing-card">${aqDosingCardHtml(tank, _aqLogs.doses, '', '')}</div>
     ${aqTapCardHtml(tank)}` : ''}`;

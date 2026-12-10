@@ -537,6 +537,16 @@ test('fresh start: restarts the test timer but never counts as a test', () => {
   assert.equal(aq.aqLastTestAt(tank), now - 40 * DAY);              // …but the last real test is still 40 days ago
 });
 
+test('foods are one list shared by every tank', () => {
+  const { aq } = load();
+  aq.AQ_STATE.tanks = [tank60({ id: 'a', foods: ['Flakes', 'Bloodworms'], foodOpened: { Flakes: '2026-01-01' } }),
+    tank60({ id: 'b', foods: ['flakes', 'Pellets'], foodOpened: { Flakes: '2026-03-01' }, foodNudge: false })];
+  assert.equal(aq.aqFoods().join('|'), 'Flakes|Bloodworms|Pellets');     // no duplicates, whatever the case
+  assert.equal(aq.aqFoodOpenedMap().Flakes, '2026-03-01');               // the newest opened date wins
+  assert.equal(aq.aqFoodNudgeOn(), false);
+  aq.AQ_STATE.tanks = [];
+});
+
 test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
   const { aq } = load();
   aq.aqTankIcon = t => t.icon || '🐠';   // from the page script, not loaded here

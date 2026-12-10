@@ -183,6 +183,20 @@ function _aqCompleteLinked(tankId, link, at) {
 
 // ── Feeding (resets daily via dateKey) ───────────────────────────
 /** Feeds per day from the tank's schedule (1 or 2; once a day if not set). */
+// Foods: one list shared by all your tanks (kept on every tank; reads merge them all)
+/** All your foods, first-added first. tank: one to include even if it isn't saved yet. */
+function aqFoods(tank) {
+  const out = [];
+  [tank, ...AQ_STATE.tanks].filter(Boolean).forEach(t => (t.foods || []).forEach(f => { if (!out.some(x => x.toLowerCase() === String(f).toLowerCase())) out.push(f); }));
+  return out;
+}
+function aqFoodOpenedMap() {
+  const out = {};
+  AQ_STATE.tanks.forEach(t => Object.entries(t.foodOpened || {}).forEach(([f, d]) => { if (d && (!out[f] || d > out[f])) out[f] = d; }));
+  return out;
+}
+function aqFoodNudgeOn() { return AQ_STATE.tanks.every(t => t.foodNudge !== false); }
+
 function aqFeedTarget(tank) { return tank && tank.feedPerDay === 2 ? 2 : 1; }
 
 /** Holiday mode: the date the household is away until (YYYY-MM-DD), while it's still running; else null. */
@@ -558,3 +572,4 @@ window.aqDeleteLogEntry = aqDeleteLogEntry;
 window.aqUpdateLogEntry = aqUpdateLogEntry;
 window.aqLogActivity = aqLogActivity;
 Object.assign(window, { aqAway, aqIsFastDay, aqStartHoliday, aqEndHoliday });
+Object.assign(window, { aqFoods, aqFoodOpenedMap, aqFoodNudgeOn });
