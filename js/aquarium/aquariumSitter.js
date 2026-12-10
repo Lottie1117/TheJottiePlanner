@@ -17,7 +17,7 @@ function _aqSitter(tank) { return (tank && tank.sitter) || {}; }
 function aqSitterSections(tank) {
   const s = _aqSitter(tank), out = [];
   // Feeding
-  const foods = (tank.foods || []).filter(f => !s.foods || s.foods.includes(f));
+  const foods = aqFoods(tank).filter(f => !s.foods || s.foods.includes(f));
   const feed = [`${aqFeedTarget(tank) === 2 ? 'Twice a day' : 'Once a day'}${foods.length ? `: ${foods.join(', ')}` : ''}`];
   if (s.amount) feed.push(`How much: ${s.amount}`);
   if (tank.fastWeekday != null && tank.fastWeekday !== '') feed.push(`No food on ${AQ_DAYS[Number(tank.fastWeekday)]}s (fast day)`);
@@ -64,7 +64,7 @@ function aqRenderSitterSheet() {
   if (!el || !tank) return;
   if (el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;   // don't reset what's being typed
   const s = _aqSitter(tank), id = tank.id;
-  const foods = tank.foods || [], tasks = aqTaskList(tank).filter(t => !t.hidden);
+  const foods = aqFoods(tank), tasks = aqTaskList(tank).filter(t => !t.hidden);
   const chip = (on, call, label) => `<button class="aq-chip${on ? ' active' : ''}" onclick="${call}">${aqEsc(label)}</button>`;
   el.innerHTML = `
     <div class="aq-hint aq-sitter-intro">Made from your tank's setup plus your own notes. Check it over, then send it to whoever's looking after ${aqEsc(tank.name || 'your tank')}.</div>
@@ -96,9 +96,9 @@ function aqSitterSet(key, value) {
 function aqSitterToggle(key, value) {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   const s = _aqSitter(tank);
-  let list = key === 'foods' ? (s.foods || [...(tank.foods || [])]) : [...(s.jobs || [])];
+  let list = key === 'foods' ? (s.foods || [...aqFoods(tank)]) : [...(s.jobs || [])];
   list = list.includes(value) ? list.filter(v => v !== value) : [...list, value];
-  if (key === 'foods' && (tank.foods || []).every(f => list.includes(f))) list = null;
+  if (key === 'foods' && aqFoods(tank).every(f => list.includes(f))) list = null;
   aqSitterSet(key, list).then(() => aqRenderSitterSheet());
 }
 

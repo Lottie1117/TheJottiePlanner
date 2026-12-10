@@ -65,6 +65,7 @@ function aqToolsHtml(tank) {
       ${_aqToolTile('aqOpenWaterChangeSheet()', '💧', 'Water change', 'How much to take out')}
       ${_aqToolTile("aqOpenGuide('fish')", '📖', 'Fish guide', 'Water, size, habitat')}
       ${_aqToolTile("aqOpenGuide('plants')", '🌿', 'Plant guide', 'Light, growth, colour')}
+      ${_aqToolTile('aqOpenHolidaySheet()', '🏖', 'Holiday mode', AQ_STATE.tanks.map(aqAway).find(Boolean) ? `Away until ${_aqDayTxt(AQ_STATE.tanks.map(aqAway).find(Boolean))}` : 'Pause reminders while away')}
       ${_aqToolTile('aqOpenSitterSheet()', '📋', 'Fish-sitter sheet', 'For when you\'re away')}
       ${_aqToolTile(`aqShowCollection('${tank.id}')`, '🃏', 'Fin cards', gifts ? `🎁 ${gifts} to open` : `${cards} collected`)}
       ${typeof aqFishTv === 'function' ? _aqToolTile('aqFishTv(true)', '📺', 'Fish TV', 'Your tank, full screen') : ''}

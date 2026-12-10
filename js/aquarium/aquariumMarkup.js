@@ -14,7 +14,7 @@
   <div id="aq-list-view"></div>
   <div id="aq-tank-view" style="display:none">
     <div class="aq-detail-header">
-      <button class="aq-back-btn" onclick="aqCloseTank()" aria-label="Back to tanks">‹ Tanks</button>
+      <button class="aq-back-btn" onclick="aqCloseTank()" aria-label="Back to My Fish Room">‹ Fish Room</button>
       <div class="aq-detail-title" id="aq-tank-title"></div>
       <div class="aq-title-volume" id="aq-tank-volume"></div>
       <button class="aq-header-btn aq-tools-btn" onclick="aqSetTab('tools')" aria-label="Tools">🧰</button>
@@ -99,6 +99,12 @@
   <div id="aq-fish-sheet"></div>
 </template>
 
+<template id="bs-tpl-aquarium-foods">
+  <div id="aq-foods-sheet-body"></div>
+</template>
+<template id="bs-tpl-aquarium-holiday">
+  <div id="aq-holiday-sheet"></div>
+</template>
 <template id="bs-tpl-aquarium-feed">
   <div id="aq-feed-sheet"></div>
 </template>
