@@ -139,6 +139,8 @@ function renderToday() {
 }
 // ── Firebase init ───────────────────────────────────────────────
 function initFirebase() {
+  // ?demo: aquarium preview with example tanks, no sign-in (js/aquarium/aquariumDemo.js)
+  if (typeof aqDemoOn === 'function' && aqDemoOn()) { aqDemoBoot(); return; }
   if (!configured) {
     document.getElementById('setup-notice').style.display = 'block';
     ['calendar-list','shopping-list','todo-list'].forEach(id => {

@@ -88,9 +88,12 @@ const AQ_SCENE_POSTERS = [
   { id: 'frosted', label: 'Frosted' },
   { id: 'planted', label: 'Planted' },
 ];
+let _aqPosterN = 0;
 function aqPosterSvg(id) {
+  // Own ids per copy: a hidden copy (e.g. the Fish Room card) earlier in the page would otherwise blank this one
+  const uid = 'aqp' + (++_aqPosterN);
   const svg = inner => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" preserveAspectRatio="none" width="100%" height="100%">${inner}</svg>`;
-  const fade = (stops) => `<defs><linearGradient id="aqp-${id}" x1="0" y1="0" x2="0" y2="1">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient></defs><rect width="200" height="100" fill="url(#aqp-${id})"/>`;
+  const fade = (stops) => `<defs><linearGradient id="${uid}-${id}" x1="0" y1="0" x2="0" y2="1">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient></defs><rect width="200" height="100" fill="url(#${uid}-${id})"/>`;
   if (id === 'black') return svg(fade([[0, '#0a0f14', 0.86], [1, '#04070a', 0.93]]));
   if (id === 'blue') return svg(fade([[0, '#0b2a5c', 0.85], [0.55, '#1c5aa6', 0.5], [1, '#3b8fd6', 0.12]]));
   if (id === 'frosted') return svg(fade([[0, '#ffffff', 0.58], [1, '#ffffff', 0.34]]));
@@ -102,9 +105,9 @@ function aqPosterSvg(id) {
       parts.push(`<path d="M${x.toFixed(1)} 102 Q${(x + bend * 0.4).toFixed(1)} ${(100 - h * 0.55).toFixed(1)} ${(x + bend).toFixed(1)} ${(100 - h).toFixed(1)}" stroke-width="${(2 + r() * 3).toFixed(1)}"/>`);
     }
     const bushes = Array.from({ length: 9 }, () => `<ellipse cx="${(r() * 200).toFixed(1)}" cy="${(88 + r() * 10).toFixed(1)}" rx="${(10 + r() * 16).toFixed(1)}" ry="${(8 + r() * 12).toFixed(1)}"/>`).join('');
-    return svg(`<defs><filter id="aqp-blur"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
+    return svg(`<defs><filter id="${uid}-blur"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
       <rect width="200" height="100" fill="#1d4a2a" fill-opacity="0.16"/>
-      <g filter="url(#aqp-blur)" opacity="0.42"><g fill="none" stroke="#1f5a2c" stroke-linecap="round">${parts.join('')}</g><g fill="#245f31">${bushes}</g></g>`);
+      <g filter="url(#${uid}-blur)" opacity="0.42"><g fill="none" stroke="#1f5a2c" stroke-linecap="round">${parts.join('')}</g><g fill="#245f31">${bushes}</g></g>`);
   }
   return '';
 }
