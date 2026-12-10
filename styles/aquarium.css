@@ -1706,3 +1706,19 @@ html.dark .aq-room-link { background: linear-gradient(135deg, rgba(40, 80, 78, 0
 .aq-room-link > span:last-child { font-size: 20px; opacity: .5; }
 .aq-room-top { margin-bottom: 14px; }
 .aq-room-top .aq-switch, .aq-room-top .aq-room-cog { margin: 0; }
+
+/* ── ?demo preview (js/aquarium/aquariumDemo.js) ── */
+html.aq-demo #nav-today-btn, html.aq-demo #nav-search-btn, html.aq-demo #nav-more-btn,
+html.aq-demo #notif-bell-btn { visibility: hidden; pointer-events: none; }
+.aq-demo-bar {
+  position: fixed; right: 16px; z-index: 190; top: calc(env(safe-area-inset-top, 0px) + 22px);
+  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 11px; border-radius: 999px;
+  font-size: 12px; line-height: 1.2; color: #1f4a4a; background: rgba(214, 240, 236, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.aq-demo-bar button {
+  flex: none; border: 0; border-radius: 999px; padding: 4px 9px; font: inherit; font-weight: 600;
+  color: #fff; background: #4f9a94; cursor: pointer;
+}
+html.dark .aq-demo-bar { color: #d6f0ec; background: rgba(28, 60, 60, 0.88); border-color: rgba(120, 190, 180, 0.3); }
+html.aq-scape-on .aq-demo-bar { display: none; }
