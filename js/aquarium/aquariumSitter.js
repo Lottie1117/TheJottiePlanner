@@ -20,8 +20,6 @@
 
 const AQ_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const AQ_SIT_WINDOW_DAYS = 14;
-/** Foods that can't sit in a pill box. */
-const AQ_SIT_FRESH = /frozen|live|fresh|blanch|cucumber|courgette|zucchini|\bpeas?\b/i;
 const AQ_SIT_PLANS = [
   ['same', 'Same as you', 'Feeds as you usually do, mixing foods the way you have been.'],
   ['alt', 'Every other day', 'Common hobby practice: a little less food while you\'re away is safer than too much, so many keepers ask sitters to feed every other day.'],
@@ -65,10 +63,12 @@ function _aqSitFast(tank) { return tank.fastWeekday != null && tank.fastWeekday 
 /** What goes in each day: [{ key, text, none?, box? }]. For 'box', `box` is what you put in that day's compartment. */
 function aqSitterFeedPlan(tank, days, plan, feeds) {
   const { rotation } = aqSitterRotation(tank, feeds);
-  const rot = plan === 'box' ? rotation.map(r => r.filter(f => !AQ_SIT_FRESH.test(f))).filter(r => r.length) : rotation;
+  // Only dry food can sit in a pill box
+  const rot = plan === 'box' ? rotation.map(r => r.filter(f => aqFoodType(f) === 'dry')).filter(r => r.length) : rotation;
   const per = aqFeedTarget(tank), fast = _aqSitFast(tank);
   let n = 0, fedDays = 0;
-  const next = () => rot.length ? rot[n++ % rot.length].join(' + ') : 'Their usual food';
+  const withAmt = f => plan === 'box' || !aqFoodAmount(f, tank) ? f : `${f} (${aqFoodAmount(f, tank)})`;
+  const next = () => rot.length ? rot[n++ % rot.length].map(withAmt).join(' + ') : 'Their usual food';
   return days.map(key => {
     if (fast === _aqSitDate(key).getDay()) return { key, text: 'No food (fast day)', none: true };
     if (plan === 'alt') return fedDays++ % 2 === 0 ? { key, text: next() } : { key, text: 'No food today', none: true };
@@ -96,7 +96,8 @@ function aqSitterFeeding(tank, days, plan, feeds) {
     lines.push(plan === 'alt' ? `Every other day: ${what}` : `${per === 2 ? 'Twice a day' : 'Once a day'}: ${what}`);
     if (fastLine) lines.push(fastLine);
   } else lines.push(plan === 'alt' ? 'Every other day, as below' : `${per === 2 ? 'Twice a day' : 'Once a day'}, as below`);
-  if (s.amount) lines.push(`How much: ${s.amount}`);
+  const anyAmt = aqSitterRotation(tank, feeds).allowed.some(x => aqFoodAmount(x, tank));
+  if (s.amount && !anyAmt) lines.push(`How much: ${s.amount}`);   // from before amounts lived on each food
   return { lines, grid: kinds.size > 1 ? cells : null, cells };
 }
 
@@ -317,7 +318,7 @@ function aqRenderSitterSheet(force) {
         ${foods.length ? `<div class="aq-chips">${foods.map(x => chip(!s.foods || s.foods.includes(x), `aqSitterToggle('${t.id}', 'foods', ${q(x)})`, x)).join('')}</div>` : '<div class="aq-hint">Add your foods in 🧺 Supplies to list them here.</div>'}
         ${plan[0] === 'box' ? `
         <div class="aq-sit-box"><b>📦 What goes in each compartment</b>${f.cells.filter(c => c.box).slice(0, 7).map(c => `<div><span>${aqEsc(_aqSitDay(c.key))}</span>${aqEsc(c.box)}</div>`).join('')}${f.cells.filter(c => c.box).length > 7 ? '<div class="aq-hint">…then the same again each week</div>' : ''}</div>`
-        : `<input type="text" class="aq-sitter-in" placeholder="How much? In your words, e.g. one small pinch" value="${aqEsc(s.amount || '')}" onchange="aqSitterSet('${t.id}', 'amount', this.value)" aria-label="How much food${many ? ' for ' + aqEsc(t.name) : ''}">`}
+        : rot.allowed.some(x => !aqFoodAmount(x, t)) ? `<div class="aq-hint">Add how much per feed to each food in 🧺 Supplies and it shows here.</div>` : ''}
         <div class="aq-sit-says"><span>The sheet will say</span>${f.lines.map(l => `<div>${aqEsc(l)}</div>`).join('')}${f.grid ? `<div class="aq-sit-grid">${f.grid.map(c => `<div class="${c.none ? 'none' : ''}"><b>${aqEsc(_aqSitDay(c.key))}</b>${aqEsc(c.text)}</div>`).join('')}</div>` : ''}</div>`;
       }).join('')}`;
   } else if (step === 'checks') {

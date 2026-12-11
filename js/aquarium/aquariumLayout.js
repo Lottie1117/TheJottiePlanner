@@ -324,7 +324,7 @@ ${hasFoods ? `    <div class="aq-feed-recent">
       return `<button class="aq-food-btn" onclick="aqToggleFood(this)" data-i="${i}" aria-pressed="false">
         <span class="aq-food-tick">✓</span>
         <span class="aq-food-icon">${_aqFoodIcon(f)}</span>
-        <span class="aq-food-name">${aqEsc(f)}</span>
+        <span class="aq-food-name">${aqEsc(f)}${aqFoodAmount(f, tank) ? `<small class="aq-food-amt">${aqEsc(aqFoodAmount(f, tank))}</small>` : ''}</span>
         <span class="aq-food-last">${aqFoodAge(tank, f) && aqFoodAge(tank, f).stale ? '<span title="Opened over ' + AQ_FOOD_STALE_MONTHS + ' months ago">⚠️</span> ' : ''}${last ? (last === 'today' ? 'today' : last) : 'not yet'}</span>
       </button>`; }).join('')}</div>` : ''}
     ${hasFoods ? `<button class="aq-btn-primary aq-feed-go" id="aq-feed-go" onclick="aqFeedSelected()" disabled>Choose what you're feeding</button>
@@ -376,81 +376,169 @@ function aqStartHolidayFromSetup() {
 }
 
 // ── Foods: one list shared by all your tanks ──────────────────────
-// Kept on every tank (foods, foodOpened, foodNudge) so each tank still has it; reads merge them all.
+// Kept on every tank (foods, foodOpened, foodTanks, foodInfo, foodNudge) so each tank still has it; reads merge them all.
 /** Saves the shared foods to every tank. */
 function aqSaveFoods(patch) {
-  const data = { foods: aqFoods(), foodOpened: aqFoodOpenedMap(), foodTanks: aqFoodTanksMap(), ...patch };
+  const data = { foods: aqFoods(), foodOpened: aqFoodOpenedMap(), foodTanks: aqFoodTanksMap(), foodInfo: aqFoodInfoMap(), ...patch };
   return Promise.all(AQ_STATE.tanks.map(t => aqUpdateTank(t.id, data))).catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 function aqSetFoodNudge(on) { return Promise.all(AQ_STATE.tanks.map(t => aqUpdateTank(t.id, { foodNudge: on }))); }
+/** Quick add by name (with today as the day it was opened). */
 function aqAddFood(name) {
   name = String(name || '').trim(); if (!name) return;
   const foods = aqFoods();
   if (foods.some(f => f.toLowerCase() === name.toLowerCase())) return;
-  aqSaveFoods({ foods: [...foods, name] });
-}
-function aqAddFoodInput() {
-  const el = document.getElementById('aq-food-new'); if (!el) return;
-  aqAddFood(el.value); el.value = '';
+  return aqSaveFoods({ foods: [...foods, name], foodOpened: { ...aqFoodOpenedMap(), [name]: _aqKey(new Date()) } });
 }
 function aqRemoveFood(i) {
   const foods = aqFoods(), name = foods[i]; if (!name) return;
-  aqSaveFoods({ foods: foods.filter((_, j) => j !== i), foodOpened: _aqWithout(aqFoodOpenedMap(), name), foodTanks: _aqWithout(aqFoodTanksMap(), name) });
-}
-/** Supplies: which tanks a food is used in. */
-function aqSetFoodTank(i, key) {
-  const name = aqFoods()[i]; if (!name) return;
-  const map = aqFoodTanksMap(), next = aqToggleTankIn(map[name], key, AQ_STATE.tanks.map(t => t.id));
-  aqSaveFoods({ foodTanks: next ? { ...map, [name]: next } : _aqWithout(map, name) });
+  const before = { foods, foodOpened: aqFoodOpenedMap(), foodTanks: aqFoodTanksMap(), foodInfo: aqFoodInfoMap() };
+  aqSaveFoods({ foods: foods.filter((_, j) => j !== i), foodOpened: _aqWithout(before.foodOpened, name), foodTanks: _aqWithout(before.foodTanks, name), foodInfo: _aqWithout(before.foodInfo, name) })
+    .then(() => AQ_HOST.toast(`${name} removed`, { label: 'Undo', onClick: () => aqSaveFoods(before) }));
 }
 const _aqWithout = (obj, key) => { const o = { ...obj }; delete o[key]; return o; };
 
 /** When each food was opened (YYYY-MM-DD) — most lose their vitamins after about 6 months. */
 const AQ_FOOD_STALE_MONTHS = 6;
-function aqSetFoodOpened(i, v) {
-  const name = aqFoods()[i]; if (!name) return;
-  const opened = aqFoodOpenedMap();
-  aqSaveFoods({ foodOpened: v ? { ...opened, [name]: v } : _aqWithout(opened, name) });
-}
 function aqFoodAge(tank, name) {
   const k = aqFoodOpenedMap()[name]; if (!k) return null;
   const d = new Date(k + 'T12:00:00'), now = new Date();
   const months = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
   return { date: d, months, stale: months >= AQ_FOOD_STALE_MONTHS, txt: aqAgeTxt(d) };
 }
+const _aqOpenedTxt = k => new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(k + 'T12:00:00').getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 
-function _aqFoodsCardHtml(opts) {
-  const foods = aqFoods(), opened = aqFoodOpenedMap(), inSheet = !!(opts && opts.inSheet);
-  const sugg = AQ_FOOD_SUGGEST.filter(s => !foods.some(f => f.toLowerCase() === s.toLowerCase()));
+/** One row in 🧺 Supplies (foods and care products look the same). */
+function aqSupRowHtml({ icon, name, meta, tags, onEdit, warn }) {
   return `
-    <div class="${inSheet ? 'aq-foods-sheet' : 'aq-card'}">
-      ${inSheet ? '' : '<div class="aq-card-title">🍤 Foods</div>'}
-      <div class="aq-hint aq-foods-shared">${AQ_STATE.tanks.length > 1 ? 'One list for all your tanks. Pick which tanks each food is for, and Feed only offers those.' : 'Feed asks which ones you used — handy for mixing up their diet.'}</div>
-      ${foods.length ? `<div class="aq-food-rows">${foods.map((f, i) => { const age = aqFoodAge(null, f); return `
-        <div class="aq-food-row">
-          <span class="aq-food-icon">${_aqFoodIcon(f)}</span>
-          <div class="aq-food-main"><div class="aq-food-name">${aqEsc(f)}</div>
-            <div class="aq-food-opened${age && age.stale ? ' stale' : ''}">${age ? `${age.stale ? '⚠️ ' : ''}Opened ${age.txt} ago${age.stale ? ' — worth replacing' : ''}` : 'When did you open it?'}</div></div>
-          <label class="aq-food-date"><span>Opened on</span><input type="date" class="aq-since-input" value="${opened[f] || ''}" max="${_aqKey(new Date())}" onchange="aqSetFoodOpened(${i}, this.value)" aria-label="${aqEsc(f)} opened on"></label>
-          <button class="aq-remove" onclick="aqRemoveFood(${i})" aria-label="Remove ${aqEsc(f)}">✕</button>
-          ${aqTankChipsHtml(aqFoodTanksMap()[f], k => `aqSetFoodTank(${i}, '${k}')`)}
-        </div>`; }).join('')}</div>
-        <div class="aq-hint">Most foods lose their vitamins about ${AQ_FOOD_STALE_MONTHS} months after opening.</div>` : ''}
-      <div class="aq-row aq-food-add">
-        <input type="text" id="aq-food-new" placeholder="Add a food…" maxlength="40" onkeydown="if(event.key==='Enter') aqAddFoodInput()">
-        <button class="aq-btn-ghost" onclick="aqAddFoodInput()">Add</button>
+    <div class="aq-sup-row" role="button" tabindex="0" onclick="${onEdit}">
+      <span class="aq-sup-icon">${icon}</span>
+      <div class="aq-sup-main">
+        <div class="aq-sup-name">${aqEsc(name)}</div>
+        ${(tags || []).length ? `<div class="aq-sup-tags">${tags.map(t => `<span class="aq-prod-tag">${aqEsc(t)}</span>`).join('')}</div>` : ''}
+        ${(meta || []).filter(Boolean).map(m => `<div class="aq-sup-meta${warn && m === warn ? ' stale' : ''}">${aqEsc(m)}</div>`).join('')}
       </div>
-      ${sugg.length ? `<div class="aq-chart-pills">${sugg.map(s => `<button class="aq-chart-pill" onclick="aqAddFood('${s}')">+ ${s}</button>`).join('')}</div>` : ''}
-      ${foods.length ? `
-      <label class="aq-setting">
-        <span><b>Remind me to mix up foods</b><span class="aq-setting-hint">A nudge on Feed after the same food two days running</span></span>
-        <input type="checkbox" ${aqFoodNudgeOn() ? 'checked' : ''} onchange="aqSetFoodNudge(this.checked)">
-      </label>` : ''}
+      <span class="aq-icon-btn aq-sup-edit" aria-hidden="true">✏️</span>
     </div>`;
 }
 
-/** ✎ Manage foods (from Feed): the shared list in a pop-up. */
+/**
+ * The foods list, grouped Dry / Fresh & frozen / Live. Read-only rows: ✏️ opens the food sheet.
+ * filter: a tank id (only what that tank uses) or null.
+ */
+function _aqFoodsCardHtml(opts) {
+  const filter = opts && opts.filter ? aqTankById(opts.filter) : null, many = AQ_STATE.tanks.length > 1;
+  const tanksMap = aqFoodTanksMap(), all = aqFoods();
+  const shown = all.map((f, i) => ({ f, i })).filter(x => aqUsedIn(tanksMap[x.f], filter));
+  const amountTxt = f => {
+    const tanks = AQ_STATE.tanks.filter(t => aqUsedIn(tanksMap[f], t) && (!filter || t.id === filter.id));
+    const amts = tanks.map(t => [t, aqFoodAmount(f, t)]).filter(([, a]) => a);
+    if (!amts.length) return '';
+    if (!many || filter || amts.length === 1 && tanks.length === 1) return `${amts[0][1]} per feed`;
+    return amts.map(([t, a]) => `${t.name || 'Tank'}: ${a}`).join(' · ');
+  };
+  const groups = AQ_FOOD_TYPES.map(([type, icon, label]) => {
+    const rows = shown.filter(x => aqFoodType(x.f) === type).map(({ f, i }) => {
+      const age = aqFoodAge(null, f), k = aqFoodOpenedMap()[f];
+      const opened = k ? `Opened ${k === _aqKey(new Date()) ? 'today' : `${_aqOpenedTxt(k)} · ${age.txt === '0 days' ? 'today' : age.txt + ' ago'}`}${age.stale ? ' · worth replacing' : ''}` : '';
+      const used = many && !filter ? aqUsedInTxt(tanksMap[f]) : '';
+      return aqSupRowHtml({ icon: _aqFoodIcon(f), name: f, meta: [amountTxt(f), opened, used ? `Only ${used}` : ''], warn: age && age.stale ? opened : null, onEdit: `aqOpenFoodSheet(${i})` });
+    });
+    return rows.length ? `<div class="aq-card aq-sup-group"><div class="aq-card-title">${icon} ${label}</div>${rows.join('')}</div>` : '';
+  }).join('');
+  return `
+    ${groups || `<div class="aq-card"><div class="aq-feed-line">${all.length ? 'Nothing here for this tank yet.' : 'Add the foods you use. Feed asks which ones you gave, and the fish-sitter sheet uses them too.'}</div></div>`}
+    ${all.length && !(opts && opts.inSheet) ? `
+    <div class="aq-card">
+      <label class="aq-setting">
+        <span><b>Remind me to mix up foods</b><span class="aq-setting-hint">A nudge on Feed after the same food two days running</span></span>
+        <input type="checkbox" ${aqFoodNudgeOn() ? 'checked' : ''} onchange="aqSetFoodNudge(this.checked)">
+      </label>
+    </div>` : ''}`;
+}
+
+// ── Add / edit a food (a sheet, laid out like a care product's) ──
+let _aqFd = null;   // { i (index being edited, or null), name, type, opened, tanks, amounts }
 let _aqFoodsFromFeed = false;
+
+function aqOpenFoodSheet(i, fromFeed) {
+  if (fromFeed !== undefined) _aqFoodsFromFeed = !!fromFeed;
+  const name = i != null ? aqFoods()[i] : null;
+  const tank = aqTankById(_aqOpenTankId);
+  _aqFd = name != null ? {
+    i, name, type: aqFoodType(name), opened: aqFoodOpenedMap()[name] || '',
+    tanks: Array.isArray(aqFoodTanksMap()[name]) ? [...aqFoodTanksMap()[name]] : null,
+    amounts: { ...((aqFoodInfoMap()[name] || {}).amount || {}) },
+  } : { i: null, name: '', type: 'dry', opened: _aqKey(new Date()), tanks: null, amounts: {} };
+  if (name == null && !tank && AQ_STATE.tanks.length > 1 && _aqSupFilterTank()) _aqFd.tanks = [_aqSupFilterTank().id];
+  _aqOpenSheet('aquarium-food', name != null ? 'Edit food' : 'Add food');
+  _aqRenderFoodSheet();
+}
+const _aqSupFilterTank = () => typeof _aqSupFilter !== 'undefined' && _aqSupFilter ? aqTankById(_aqSupFilter) : null;
+
+/** Keep what's typed before redrawing. */
+function _aqFdRead() {
+  if (!_aqFd) return;
+  const n = document.getElementById('aq-fd-name'), o = document.getElementById('aq-fd-opened');
+  if (n) _aqFd.name = n.value; if (o) _aqFd.opened = o.value;
+  document.querySelectorAll('#aq-food-sheet [data-amt]').forEach(el => { _aqFd.amounts[el.dataset.amt] = el.value; });
+}
+function _aqRenderFoodSheet() {
+  const el = document.getElementById('aq-food-sheet'), f = _aqFd; if (!el || !f) return;
+  const used = AQ_STATE.tanks.filter(t => aqUsedIn(f.tanks, t)), many = AQ_STATE.tanks.length > 1;
+  const sugg = f.i == null ? AQ_FOOD_SUGGEST.filter(x => !aqFoods().some(y => y.toLowerCase() === x.toLowerCase())) : [];
+  el.innerHTML = `
+    <input type="text" id="aq-fd-name" placeholder="Food (e.g. Micro pellets)" maxlength="40" value="${aqEsc(f.name)}" aria-label="Food name">
+    ${sugg.length ? `<div class="aq-chart-pills aq-fd-sugg">${sugg.map(x => `<button class="aq-chart-pill" onclick="aqFoodSheetPick(${JSON.stringify(x).replace(/"/g, '&quot;')})">${aqEsc(x)}</button>`).join('')}</div>` : ''}
+    <div class="aq-form-label">Type</div>
+    <div class="aq-seg aq-fd-type">${AQ_FOOD_TYPES.map(([id, icon, l]) => `<button class="${f.type === id ? 'active' : ''}" onclick="aqFoodSheetSet('type', '${id}')">${icon} ${l}</button>`).join('')}</div>
+    <div class="aq-form-label">Opened on <span class="aq-opt">(optional)</span></div>
+    <input type="date" id="aq-fd-opened" class="aq-since-input" value="${aqEsc(f.opened)}" max="${_aqKey(new Date())}" aria-label="Opened on">
+    ${many ? `<div class="aq-form-label">Used in</div>${aqTankChipsHtml(f.tanks, k => `aqFoodSheetTank('${k}')`, ' ')}` : ''}
+    <div class="aq-form-label">How much per feed <span class="aq-opt">(optional, in your words)</span></div>
+    ${used.map(t => `<label class="aq-fd-amt">${many ? `<span>${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</span>` : ''}
+      <input type="text" data-amt="${t.id}" maxlength="40" placeholder="e.g. a small pinch, 3 pellets" value="${aqEsc(f.amounts[t.id] || '')}" aria-label="How much per feed${many ? ' in ' + aqEsc(t.name) : ''}"></label>`).join('')}
+    <div class="aq-hint">Shown when you feed, and on the fish-sitter sheet.</div>
+    <button class="aq-btn-primary" onclick="aqSaveFoodSheet()">Save</button>
+    ${f.i != null ? `<button class="aq-btn-ghost aq-wide-btn aq-danger-btn" onclick="aqDeleteFoodSheet()">Remove food</button>` : ''}`;
+}
+function aqFoodSheetPick(name) {
+  _aqFdRead(); _aqFd.name = name; _aqFd.type = aqFoodType(name); _aqRenderFoodSheet();
+}
+function aqFoodSheetSet(key, v) { _aqFdRead(); _aqFd[key] = v; _aqRenderFoodSheet(); }
+function aqFoodSheetTank(key) {
+  _aqFdRead();
+  _aqFd.tanks = aqToggleTankIn(_aqFd.tanks, key, AQ_STATE.tanks.map(t => t.id));
+  _aqRenderFoodSheet();
+}
+function _aqAfterFoodSheet() {
+  if (_aqFoodsFromFeed && _aqOpenTankId) setTimeout(() => aqOpenFeedSheet(), 120);
+}
+function aqSaveFoodSheet() {
+  _aqFdRead();
+  const f = _aqFd, name = String(f.name || '').trim(); if (!f) return;
+  if (!name) { AQ_HOST.toast('Give the food a name'); return; }
+  const foods = aqFoods(), orig = f.i != null ? foods[f.i] : null;
+  if (foods.some(x => x.toLowerCase() === name.toLowerCase() && x !== orig)) { AQ_HOST.toast(`${name} is already on your list`); return; }
+  const opened = _aqWithout(aqFoodOpenedMap(), orig), tanksMap = _aqWithout(aqFoodTanksMap(), orig), info = _aqWithout(aqFoodInfoMap(), orig);
+  if (f.opened) opened[name] = f.opened;
+  if (f.tanks) tanksMap[name] = f.tanks;
+  const amount = {};
+  AQ_STATE.tanks.filter(t => aqUsedIn(f.tanks, t)).forEach(t => { const v = String(f.amounts[t.id] || '').trim(); if (v) amount[t.id] = v; });
+  info[name] = { type: f.type, ...(Object.keys(amount).length ? { amount } : {}) };
+  AQ_HOST.closeSheet();
+  aqSaveFoods({ foods: orig != null ? foods.map(x => x === orig ? name : x) : [...foods, name], foodOpened: opened, foodTanks: tanksMap, foodInfo: info })
+    .then(() => { AQ_HOST.toast(orig != null ? `${name} saved` : `🍤 ${name} added`); _aqAfterFoodSheet(); });
+  _aqFd = null;
+}
+function aqDeleteFoodSheet() {
+  const i = _aqFd && _aqFd.i; if (i == null) return;
+  AQ_HOST.closeSheet(); _aqFd = null;
+  aqRemoveFood(i);
+  _aqAfterFoodSheet();
+}
+
+/** ✎ Your foods (from Feed): the list in a pop-up, with + Add food. */
 function aqOpenFoodsSheet(fromFeed) {
   _aqFoodsFromFeed = !!fromFeed;
   _aqOpenSheet('aquarium-foods', '🍤 Your foods');
@@ -458,9 +546,12 @@ function aqOpenFoodsSheet(fromFeed) {
 }
 function aqRenderFoodsSheet() {
   const el = document.getElementById('aq-foods-sheet-body'); if (!el) return;
-  el.innerHTML = _aqFoodsCardHtml({ inSheet: true }) + `<button class="aq-btn-primary" onclick="${_aqFoodsFromFeed && _aqOpenTankId ? 'aqOpenFeedSheet()' : 'AQ_HOST.closeSheet()'}">${_aqFoodsFromFeed && _aqOpenTankId ? '‹ Back to feeding' : 'Done'}</button>`;
+  const tank = _aqFoodsFromFeed ? aqTankById(_aqOpenTankId) : null;
+  el.innerHTML = `<button class="aq-btn-ghost aq-wide-btn aq-sup-add" onclick="aqOpenFoodSheet(null)">＋ Add food</button>`
+    + _aqFoodsCardHtml({ inSheet: true, filter: tank && AQ_STATE.tanks.length > 1 ? tank.id : null })
+    + `<button class="aq-btn-primary" onclick="${_aqFoodsFromFeed && _aqOpenTankId ? 'aqOpenFeedSheet()' : 'AQ_HOST.closeSheet()'}">${_aqFoodsFromFeed && _aqOpenTankId ? '‹ Back to feeding' : 'Done'}</button>`;
 }
-aqOnUpdate(() => { if (document.getElementById('aq-foods-sheet-body') && !document.activeElement?.matches?.('#aq-food-new')) aqRenderFoodsSheet(); });
+aqOnUpdate(() => { if (document.getElementById('aq-foods-sheet-body')) aqRenderFoodsSheet(); });
 
 // ── Animations (every time a task is logged) ────────────────────
 function aqPlayAnim(kind, tankId) {
@@ -824,8 +915,8 @@ function aqNoSceneHtml(tank) {
 }
 
 Object.assign(window, {
-  aqSaveFoods, aqSetFoodNudge, aqSetFoodTank, aqOpenFoodsSheet, aqRenderFoodsSheet,
-  AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqOpenFeedSheet, aqToggleFood, aqFeedSelected, aqSetFastDay, aqEndHolidayAsk, aqStartHolidayFromSetup, aqAddFood, aqAddFoodInput, aqRemoveFood, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
-  aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqSetFoodOpened, aqFoodAge, aqDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
+  aqSaveFoods, aqSetFoodNudge, aqOpenFoodsSheet, aqRenderFoodsSheet, aqOpenFoodSheet, aqFoodSheetPick, aqFoodSheetSet, aqFoodSheetTank, aqSaveFoodSheet, aqDeleteFoodSheet, aqSupRowHtml,
+  AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqOpenFeedSheet, aqToggleFood, aqFeedSelected, aqSetFastDay, aqEndHolidayAsk, aqStartHolidayFromSetup, aqAddFood, aqRemoveFood, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
+  aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqFoodAge, aqDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
   _aqTankTabHtml, _aqResidentsTabHtml, _aqHistoryTabHtml, _aqSetupHtml,
 });

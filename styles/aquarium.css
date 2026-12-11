@@ -1838,3 +1838,36 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-sit-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px; font-size: 13px; color: var(--muted); }
 .aq-sit-edit .aq-link-btn { padding: 4px 0; }
 .aq-sitter-check span { flex: 1; }
+
+/* ── Supplies: the same calm rows for foods and care products ── */
+.aq-sup-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.aq-sup-filter { flex-wrap: wrap; overflow: visible; margin: 0 0 10px; }
+.aq-sup-add-link { flex: none; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; padding: 6px 2px; }
+.aq-sup-group .aq-card-title { margin-bottom: 4px; }
+.aq-sup-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.aq-sup-row:last-child { border-bottom: none; padding-bottom: 2px; }
+.aq-sup-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.aq-sup-main { flex: 1; min-width: 0; }
+.aq-sup-name { font-weight: 700; font-size: 15px; color: var(--text); }
+.aq-sup-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 1px; }
+.aq-sup-tags .aq-prod-tag { font-size: 11px; margin: 0; }
+.aq-card > .aq-setting:first-child { border-top: 0; padding-top: 0; }
+.aq-sup-meta { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.aq-sup-meta.stale { color: #B26A00; font-weight: 600; }
+.aq-sup-edit { flex: none; pointer-events: none; }
+.aq-sup-add { margin-bottom: 10px; }
+.aq-foods-sheet .aq-card, #aq-foods-sheet-body .aq-card { box-shadow: none; }
+.aq-fd-sugg { margin: -2px 0 6px; }
+.aq-fd-type { grid-template-columns: repeat(3, 1fr); }
+.aq-fd-amt { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.aq-fd-amt span { flex: none; width: 42%; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-fd-amt input { flex: 1; min-width: 0; margin: 0; }
+#aq-food-sheet .aq-used-in, #aq-pr-tanks .aq-used-in { margin: 0 0 6px; }
+#aq-food-sheet .aq-used-in-lbl, #aq-pr-tanks .aq-used-in-lbl { display: none; }
+.aq-danger-btn { color: #C62828; margin-top: 8px; height: 44px; }
+.aq-food-amt { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* Holiday mode: who's feeding them? */
+.aq-holiday-who { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.aq-holiday-tip { background: rgba(255,193,7,.1); border-radius: 10px; padding: 10px 12px; }
+.aq-holiday-end { margin-top: 12px; }

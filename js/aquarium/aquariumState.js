@@ -198,6 +198,25 @@ function aqFoodTanksMap() {
   const t = AQ_STATE.tanks.find(x => x.foodTanks);
   return (t && t.foodTanks) || {};
 }
+/** Type and how much per feed for each food: { name: { type: 'dry'|'fresh'|'live', amount: { tankId: text } } } */
+function aqFoodInfoMap() {
+  const t = AQ_STATE.tanks.find(x => x.foodInfo);
+  return (t && t.foodInfo) || {};
+}
+const AQ_FOOD_TYPES = [['dry', '🥣', 'Dry'], ['fresh', '❄️', 'Fresh & frozen'], ['live', '🪱', 'Live']];
+/** A food's type: as saved, else a guess from its name (Frozen bloodworms → fresh & frozen). */
+function aqFoodType(name) {
+  const t = (aqFoodInfoMap()[name] || {}).type;
+  if (AQ_FOOD_TYPES.some(x => x[0] === t)) return t;
+  if (/\blive\b/i.test(name)) return 'live';
+  if (/frozen|fresh|blanch|cucumber|courgette|zucchini|\bpeas?\b|veg/i.test(name)) return 'fresh';
+  return 'dry';
+}
+/** How much per feed of a food in a tank, in your words ('' if not set). */
+function aqFoodAmount(name, tank) {
+  const a = (aqFoodInfoMap()[name] || {}).amount || {};
+  return (tank && a[tank.id]) || '';
+}
 /** A food or product saved with `tankIds` is only used in those tanks; none saved = every tank. */
 function aqUsedIn(tankIds, tank) { return !Array.isArray(tankIds) || !tank || tankIds.includes(tank.id); }
 /**
@@ -213,10 +232,10 @@ function aqToggleTankIn(tankIds, key, allIds) {
   return !next.length || allIds.every(id => next.includes(id)) ? null : next;
 }
 /** The "Used in" chip row (only worth showing with two or more tanks). */
-function aqTankChipsHtml(tankIds, onTap) {
+function aqTankChipsHtml(tankIds, onTap, label) {
   if (AQ_STATE.tanks.length < 2) return '';
   const all = !Array.isArray(tankIds);
-  return `<div class="aq-used-in"><span class="aq-used-in-lbl">Used in</span>
+  return `<div class="aq-used-in"><span class="aq-used-in-lbl">${label || 'Used in'}</span>
       <button class="aq-chip${all ? ' active' : ''}" aria-pressed="${all}" onclick="${onTap('all')}">All tanks</button>${AQ_STATE.tanks.map(t => { const on = all || tankIds.includes(t.id); return `
       <button class="aq-chip${on && !all ? ' active' : ''}${all ? ' dim' : ''}" aria-pressed="${on}" onclick="${onTap(t.id)}">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</button>`; }).join('')}
     </div>`;
@@ -243,6 +262,7 @@ function aqAway(tank) { return tank && tank.awayUntil && tank.awayUntil >= AQ_HO
 function aqIsFastDay(tank) {
   if (!tank) return false;
   if (tank.fastDay === AQ_HOST.todayKey()) return true;
+  if (tank.holidayFeeding === 'fast' && aqAway(tank)) return true;   // away with no one feeding them
   return tank.fastWeekday != null && tank.fastWeekday !== '' && new Date().getDay() === Number(tank.fastWeekday);
 }
 
@@ -576,7 +596,7 @@ window.aqCreateTank = aqCreateTank;
 window.aqUpdateTank = aqUpdateTank;
 window.aqDeleteTank = aqDeleteTank;
 window.aqSetLivestock = aqSetLivestock;
-Object.assign(window, { aqMarimoTaskPatch, aqEnsureMarimoTask, aqFoodTanksMap, aqUsedIn, aqToggleTankIn, aqTankChipsHtml, aqUsedInTxt });
+Object.assign(window, { aqMarimoTaskPatch, aqEnsureMarimoTask, aqFoodTanksMap, aqFoodInfoMap, aqFoodType, aqFoodAmount, AQ_FOOD_TYPES, aqUsedIn, aqToggleTankIn, aqTankChipsHtml, aqUsedInTxt });
 window.aqSetTaskField = aqSetTaskField;
 window.aqCompleteTask = aqCompleteTask;
 window.aqAddTask = aqAddTask;
