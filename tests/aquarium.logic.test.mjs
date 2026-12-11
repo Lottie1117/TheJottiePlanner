@@ -577,7 +577,7 @@ test('fish-sitter sheet: feeding from your own logged feeds, quick looks from yo
   assert.match(text, /• Once a day, as below/);
   assert.match(text, /Sat 12: Flakes\n.*Sun 13: No food \(fast day\)\n.*Mon 14: Bloodworms/);
   assert.doesNotMatch(text, /Algae wafers/);
-  assert.match(text, /How much: one pinch/);
+  assert.match(text, /Amount: one pinch/);
   assert.match(text, /Water is flowing out of the filter/);
   assert.match(text, /The thermometer reads 24–27°C/);
   assert.doesNotMatch(text, /lid/i, 'unticked check left off');
@@ -611,7 +611,7 @@ test('fish-sitter sheet: several tanks, each with its own part, notes and contac
   const text = aq.aqSitterText([a, b]);
   assert.match(text, /^🌿 Den  🐟 Cube — Fish-sitter notes/);
   assert.match(text, /━━ 🌿 Den ━━\n\n🍤 Feeding\n• Twice a day: Flakes/);
-  assert.match(text, /━━ 🐟 Cube ━━\n\n🍤 Feeding\n• Once a day: Flakes\n• How much: three pellets/);
+  assert.match(text, /━━ 🐟 Cube ━━\n\n🍤 Feeding\n• Once a day: Flakes\n• Amount: three pellets/);
   assert.match(text, /Bubbles \(Betta\)/);
   assert.equal(text.match(/Food is in the cupboard/g).length, 1, 'notes once for the whole sheet');
   assert.ok(text.indexOf('Food is in the cupboard') > text.indexOf('Cube'), 'shared notes come after every tank');

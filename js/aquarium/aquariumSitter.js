@@ -20,6 +20,9 @@
 
 const AQ_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const AQ_SIT_WINDOW_DAYS = 14;
+// The picture: each tank's colour (band, panel) and the shared part's
+const AQ_SIT_TANK_COLS = [['#0E6B83', '#DCEEF2'], ['#6A4C93', '#ECE6F4'], ['#2E7D5B', '#E1F0E7'], ['#B5651D', '#F6EADF'], ['#2D5A9A', '#E2EAF5']];
+const AQ_SIT_SHARED_COL = ['#4A5A63', '#E8ECEE'];
 const AQ_SIT_PLANS = [
   ['same', 'Usual routine', 'They feed the way you do, mixing foods the way you have been lately.', ''],
   ['alt', 'Every other day', 'They feed on alternate days.', 'Common hobby practice: a little less food while you\'re away is safer than too much, so many keepers ask sitters to feed every other day.'],
@@ -145,7 +148,7 @@ function aqSitterFeeding(tank, days, plan, feeds) {
     if (fastLine) lines.push(fastLine);
   } else lines.push(plan === 'alt' ? 'Every other day, as below' : `${per === 2 ? 'Twice a day' : 'Once a day'}, as below`);
   const anyAmt = aqSitterRotation(tank, feeds).allowed.some(x => aqFoodAmount(x, tank));
-  if (s.amount && !anyAmt) lines.push(`How much: ${s.amount}`);   // from before amounts lived on each food
+  if (s.amount && !anyAmt) lines.push(`Amount: ${s.amount}`);   // from before amounts lived on each food
   const grid = kinds.size > 1 || lines[0].endsWith('as below') ? cells : null;
   return { lines, grid, cells, edited };
 }
@@ -226,9 +229,10 @@ function aqSitterSheetSections(tanks, feedsMap) {
   tanks = (tanks || []).filter(Boolean);
   const sh = _aqSitterShared(tanks), feeds = id => (feedsMap || _aqSitFeeds)[id] || [];
   const parts = tanks.length > 1
-    ? tanks.flatMap(t => [{ head: true, title: `${aqTankIcon(t)} ${t.name || 'Tank'}`, lines: [] }, ...aqSitterTankSections(t, sh, feeds(t.id))])
+    ? tanks.flatMap((t, i) => [{ head: true, title: `${aqTankIcon(t)} ${t.name || 'Tank'}`, n: i + 1, of: tanks.length, lines: [] }, ...aqSitterTankSections(t, sh, feeds(t.id))])
     : tanks.flatMap(t => aqSitterTankSections(t, sh, feeds(t.id)));
-  return [...parts, ..._aqSitterSharedSections(tanks, sh)];
+  const shared = _aqSitterSharedSections(tanks, sh);
+  return [...parts, ...(tanks.length > 1 && shared.length ? [{ head: true, shared: true, title: '🏠 For every tank', lines: [] }] : []), ...shared];
 }
 /** One tank's whole sheet. */
 function aqSitterSections(tank) { return aqSitterSheetSections([tank]); }
@@ -508,7 +512,7 @@ function _aqSitDayEditorHtml(tank, cell, plan) {
     <div class="aq-chips">${foods.map(x => chip(f.foods.includes(x), `aqSitterDayFood(${i}, ${aqEsc(JSON.stringify(x))})`, x)).join('')}</div>
     ${!f.foods.length ? `<div class="aq-hint aq-sit-nofood">No food${d.feeds.length > 1 ? ' this time' : ' this day'}. Tap a food to add it.</div>` : f.foods.map(x => {
       const usual = aqFoodAmount(x, tank), other = Object.prototype.hasOwnProperty.call(f.amt, x);
-      const input = `<input type="text" class="aq-sitter-in aq-sit-amt-in" maxlength="80" placeholder="How much?${usual ? '' : ' (optional)'}" value="${aqEsc(other ? f.amt[x] : '')}" oninput="aqSitterDayAmtText(${i}, ${aqEsc(JSON.stringify(x))}, this.value)" aria-label="How much ${aqEsc(x)}">`;
+      const input = `<input type="text" class="aq-sitter-in aq-sit-amt-in" maxlength="80" placeholder="Amount${usual ? '' : ' (optional)'}" value="${aqEsc(other ? f.amt[x] : '')}" oninput="aqSitterDayAmtText(${i}, ${aqEsc(JSON.stringify(x))}, this.value)" aria-label="Amount of ${aqEsc(x)}">`;
       return `<div class="aq-sit-amt"><div class="aq-sit-amt-name">${aqEsc(x)}</div>
         ${usual ? `<div class="aq-seg aq-sit-amt-seg">
           <button type="button" class="${other ? '' : 'active'}" onclick="aqSitterDayAmt(${i}, ${aqEsc(JSON.stringify(x))}, false)">Usual · ${aqEsc(usual)}</button>
@@ -541,7 +545,7 @@ function aqSitterDayAmt(i, food, other) {
   const f = _aqSit.day && _aqSit.day.feeds[i]; if (!f) return;
   if (other) { if (!Object.prototype.hasOwnProperty.call(f.amt, food)) f.amt[food] = ''; } else delete f.amt[food];
   _aqSit.day.dirty = true; aqRenderSitterSheet(true);
-  if (other) setTimeout(() => { const el = [...document.querySelectorAll('.aq-sit-amt-in')].find(x => x.getAttribute('aria-label') === `How much ${food}`); if (el) el.focus(); }, 30);
+  if (other) setTimeout(() => { const el = [...document.querySelectorAll('.aq-sit-amt-in')].find(x => x.getAttribute('aria-label') === `Amount of ${food}`); if (el) el.focus(); }, 30);
 }
 function aqSitterDayAmtText(i, food, v) {
   const f = _aqSit.day && _aqSit.day.feeds[i]; if (!f) return;
@@ -673,9 +677,17 @@ async function aqSitterCanvas(tanks) {
   const font = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
   // Lay out once to measure, then draw
   const layout = ctx => {
-    const ops = []; let y = 330;
+    // Several tanks: each tank's part sits on its own coloured panel, headed by a band with its name
+    const ops = []; let y = 330, panel = null, col = AQ_SIT_TANK_COLS[0];
+    const closePanel = () => { if (!panel) return; y += 6; panel.h = y - panel.y; ops.push(panel); panel = null; y += 56; };
     secs.forEach(sec => {
-      if (sec.head) { ops.push({ k: 'head', y: y + 56, text: sec.title }); y += 96; return; }
+      if (sec.head) {
+        closePanel();
+        col = sec.shared ? AQ_SIT_SHARED_COL : AQ_SIT_TANK_COLS[(sec.n - 1) % AQ_SIT_TANK_COLS.length];
+        panel = { k: 'panel', y, col };
+        ops.push({ k: 'head', y, h: 116, text: sec.title, n: sec.n, of: sec.of, col });
+        y += 116 + 34; return;
+      }
       ops.push({ k: 'title', y: y + 46, text: `${sec.icon}  ${sec.title}` }); y += 76;
       const top = y;
       if (sec.fish) sec.fish.forEach(f => {
@@ -689,20 +701,21 @@ async function aqSitterCanvas(tanks) {
         _aqWrap(ctx, l, inner - 96).forEach((t, i) => { ops.push({ k: 'line', y: y + 46, text: t, bullet: i === 0 }); y += 50; });
         y += 8;
       });
-      // Day by day, only when the food changes: up to four days a row
+      // Day by day, only when the food changes: up to four days a row (two when they're fed twice)
       if (sec.grid && sec.grid.length) {
-        const cols = Math.min(4, sec.grid.length), gap = 14, cw = (inner - gap * (cols - 1)) / cols;
+        const cols = Math.min(sec.grid.some(c => c.text.includes('\n')) ? 2 : 4, sec.grid.length), gap = 14, cw = (inner - gap * (cols - 1)) / cols;
         y += 10;
         for (let r = 0; r < sec.grid.length; r += cols) {
           const row = sec.grid.slice(r, r + cols).map(c => { ctx.font = font(600, 28); return { c, lines: c.text.split('\n').flatMap(t => _aqWrap(ctx, t, cw - 28)) }; });
           const rh = Math.max(...row.map(x => x.lines.length)) * 36 + 72;
-          row.forEach((x, j) => ops.push({ k: 'cell', x: pad + j * (cw + gap), y, w: cw, h: rh, day: _aqSitDay(x.c.key), lines: x.lines, none: !!x.c.none }));
+          row.forEach((x, j) => ops.push({ k: 'cell', x: pad + j * (cw + gap), y, w: cw, h: rh, day: _aqSitDay(x.c.key), lines: x.lines, none: !!x.c.none, col }));
           y += rh + gap;
         }
       }
       (sec.contacts || []).forEach((t, i) => { ops.push({ k: 'contact', y: y + (i ? 46 : 62), text: `☎️  ${t}` }); y += i ? 54 : 70; });
       ops.push({ k: 'card', y: top - 10, h: y - top + 18 }); y += 44;
     });
+    closePanel();
     return { ops, H: y + 90 };
   };
   const probe = document.createElement('canvas').getContext('2d');
@@ -718,15 +731,25 @@ async function aqSitterCanvas(tanks) {
   ctx.fillText(title === h.title ? title : title.trimEnd() + '…', pad, 118);
   ctx.font = font(900, 64); ctx.fillText(h.sub.split(' · ')[0], pad, 200);
   if (h.sub.includes(' · ')) { ctx.font = font(600, 34); ctx.fillStyle = '#BFEAF5'; ctx.fillText(h.sub.split(' · ')[1], pad, 250); }
+  ops.filter(o => o.k === 'panel').forEach(o => { _aqRoundRect(ctx, pad - 48, o.y, inner + 96, o.h, 36); ctx.fillStyle = o.col[1]; ctx.fill(); });
   ops.filter(o => o.k === 'card').forEach(o => { _aqRoundRect(ctx, pad - 24, o.y, inner + 48, o.h, 28); ctx.fillStyle = '#fff'; ctx.fill(); });
   ops.forEach(o => {
     if (o.k === 'cell') {
       _aqRoundRect(ctx, o.x, o.y, o.w, o.h, 18); ctx.fillStyle = o.none ? '#F1F3F4' : '#E6F4F7'; ctx.fill();
-      ctx.fillStyle = '#0E6B83'; ctx.font = font(800, 28); ctx.fillText(o.day, o.x + 14, o.y + 40);
+      ctx.fillStyle = (o.col || AQ_SIT_TANK_COLS[0])[0]; ctx.font = font(800, 28); ctx.fillText(o.day, o.x + 14, o.y + 40);
       ctx.fillStyle = o.none ? '#8A979E' : '#2B2B33'; ctx.font = font(600, 28);
       o.lines.forEach((t, i) => ctx.fillText(t, o.x + 14, o.y + 80 + i * 36));
     } else if (o.k === 'contact') { ctx.fillStyle = '#0E6B83'; ctx.font = font(800, 38); ctx.fillText(o.text, pad - 8, o.y); }
-    else if (o.k === 'head') { ctx.fillStyle = '#0E6B83'; ctx.font = font(900, 52); ctx.fillText(o.text, pad - 8, o.y); }
+    else if (o.k === 'head') {
+      _aqRoundRect(ctx, pad - 48, o.y, inner + 96, o.h, 36); ctx.fillStyle = o.col[0]; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = font(900, 50);
+      const tag = o.n ? `Tank ${o.n} of ${o.of}` : '';
+      ctx.font = font(700, 30); const tw = tag ? ctx.measureText(tag).width + 24 : 0;
+      ctx.font = font(900, 50);
+      let t = o.text; while (ctx.measureText(t).width > inner - tw - 16 && t.length > 4) t = t.slice(0, -2);
+      ctx.fillText(t === o.text ? t : t.trimEnd() + '…', pad - 8, o.y + 74);
+      if (tag) { ctx.font = font(700, 30); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(tag, pad + inner + 8 - ctx.measureText(tag).width, o.y + 70); }
+    }
     else if (o.k === 'title') { ctx.fillStyle = '#1F3B47'; ctx.font = font(800, 40); ctx.fillText(o.text, pad - 8, o.y); }
     else if (o.k === 'line') {
       ctx.fillStyle = '#2B2B33'; ctx.font = font(500, 36);
