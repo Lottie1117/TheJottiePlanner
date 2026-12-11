@@ -111,10 +111,13 @@ function aqSetTab(tab, toolView) {
 // ── Tank list ────────────────────────────────────────────────────
 /** List / grid toggle (☰ / ▦), remembered on this device per place. */
 function aqView(key, dflt) { const v = AQ_HOST.local.get('view:' + key); return v === 'list' || v === 'grid' ? v : (dflt || 'list'); }
-function aqToggleView(key, dflt) { AQ_HOST.local.set('view:' + key, aqView(key, dflt) === 'grid' ? 'list' : 'grid'); aqRenderList(); }
+function aqToggleView(key, dflt) {
+  AQ_HOST.local.set('view:' + key, aqView(key, dflt) === 'grid' ? 'list' : 'grid');
+  if (typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen) aqRenderGuide(); else aqRenderList();
+}
 function aqViewBtnHtml(key, dflt) {
   const g = aqView(key, dflt) === 'grid', l = g ? 'Show as a list' : 'Show as tiles';
-  return `<button class="aq-icon-btn aq-view-btn" onclick="aqToggleView('${key}', '${dflt || 'list'}')" title="${l}" aria-label="${l}">${g ? '☰' : '▦'}</button>`;
+  return `<button class="aq-icon-btn aq-view-btn" onclick="aqToggleView('${key}', '${dflt || 'list'}')" title="${l}" aria-label="${l}">${aqIcon(g ? 'list' : 'grid')}</button>`;
 }
 
 function aqRenderList() {
@@ -130,10 +133,10 @@ function aqRenderList() {
   const switcher = `
     <div class="aq-room-top">
       <div class="aq-switch" role="tablist">
-        <button role="tab" aria-selected="true" class="active">🐠 My Fish Room</button>
-        <button role="tab" aria-selected="false" onclick="aqOpenGuide('fish')">📖 Guide</button>
+        <button role="tab" aria-selected="true" class="active">My Fish Room</button>
+        <button role="tab" aria-selected="false" onclick="aqOpenGuide('fish')">Guide</button>
       </div>
-      ${has ? `<button class="aq-room-cog" onclick="aqOpenRoomSettings()" title="Settings for all your tanks" aria-label="Settings for all your tanks">⚙</button>` : ''}
+      ${has ? `<button class="aq-room-cog" onclick="aqOpenRoomSettings()" title="Settings for all your tanks" aria-label="Settings for all your tanks">${aqIcon('settings')}</button>` : ''}
     </div>`;
   if (!has) {
     el.innerHTML = `${switcher}
@@ -147,12 +150,12 @@ function aqRenderList() {
   const tankList = has > 1 && aqView('tanks', 'grid') === 'list';
   const count = (t, k) => (t[k] || []).reduce((n, x) => n + (Number(x.qty) || 1), 0);
   el.innerHTML = `${switcher}
-    ${has > 1 ? `<div class="aq-room-sec aq-room-sec-row"><span>🐠 Your tanks</span>${aqViewBtnHtml('tanks', 'grid')}</div>` : ''}
+    ${has > 1 ? `<div class="aq-room-sec aq-room-sec-row"><span>Your tanks</span>${aqViewBtnHtml('tanks', 'grid')}</div>` : ''}
     ${tankList ? `<div class="aq-card aq-room-tank-list">${AQ_STATE.tanks.map(t => `
       <div class="aq-sup-row" role="button" tabindex="0" onclick="aqDashOpenTank('${t.id}')" onkeydown="if(event.key==='Enter') aqDashOpenTank('${t.id}')">
         <span class="aq-sup-icon">${aqEsc(aqTankIcon(t))}</span>
         <div class="aq-sup-main"><div class="aq-sup-name">${aqEsc(t.name || 'Tank')}</div>
-          <div class="aq-sup-meta">${[aqVolumeLitres(t) ? aqVolTxt(aqVolumeLitres(t)) : '', count(t, 'fish') ? `${count(t, 'fish')} fish` : '', count(t, 'plants') ? `${count(t, 'plants')} plant${count(t, 'plants') === 1 ? '' : 's'}` : '', t.quarantine ? '🏥 Hospital' : ''].filter(Boolean).join(' · ')}</div></div>
+          <div class="aq-sup-meta">${[aqVolumeLitres(t) ? aqVolTxt(aqVolumeLitres(t)) : '', count(t, 'fish') ? `${count(t, 'fish')} fish` : '', count(t, 'plants') ? `${count(t, 'plants')} plant${count(t, 'plants') === 1 ? '' : 's'}` : '', t.quarantine ? 'Hospital' : ''].filter(Boolean).join(' · ')}</div></div>
         <span class="aq-sup-chev" aria-hidden="true">›</span>
       </div>`).join('')}</div>` : `
     <div class="aq-room-tanks${has > 1 ? ' two' : ''}">${AQ_STATE.tanks.map(t => `
@@ -162,7 +165,7 @@ function aqRenderList() {
       </div>`).join('')}
     </div>`}
     <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>
-    <div class="aq-room-sec" id="aq-toolbox">🧰 Toolbox</div>
+    <div class="aq-room-sec" id="aq-toolbox">Toolbox</div>
     ${_aqToolTilesHtml(null)}
     ${aqSuppliesLineHtml()}
     ${aqTapLineHtml()}
@@ -176,7 +179,7 @@ function aqRenderList() {
 function aqToggleOnDashboard(tankId) {
   const t = aqTankById(tankId); if (!t) return;
   const show = t.onDashboard === false;
-  aqUpdateTank(tankId, { onDashboard: show }).then(() => AQ_HOST.toast(show ? `📌 ${t.name} is on Today` : `${t.name} hidden from Today`));
+  aqUpdateTank(tankId, { onDashboard: show }).then(() => AQ_HOST.toast(show ? `${t.name} is on Today` : `${t.name} hidden from Today`));
 }
 
 // ── Tank detail ──────────────────────────────────────────────────
@@ -308,10 +311,10 @@ function _aqWaterSummaryHtml(tank) {
       ${a && a.repeat ? '<div class="aq-ws-more">That\'s more than many keepers change in one go, so it may be worth doing it in two goes, testing in between.</div>' : ''}
       ${stuck}
       <div class="aq-ws-btns">
-        <button class="${a && a.percent ? 'aq-btn-ghost' : 'aq-btn-primary'}" onclick="aqOpenParamsSheet()">🧪 Log a test</button>
-        <button class="${a && a.percent ? 'aq-btn-primary' : 'aq-btn-ghost'}" onclick="aqOpenWaterChangeSheet(${a && a.percent ? a.percent : ''})" ${vol ? '' : 'disabled'}>💧 ${a && a.percent ? `Log ${a.percent}% change` : 'Water change'}</button>
+        <button class="${a && a.percent ? 'aq-btn-ghost' : 'aq-btn-primary'}" onclick="aqOpenParamsSheet()">Log a test</button>
+        <button class="${a && a.percent ? 'aq-btn-primary' : 'aq-btn-ghost'}" onclick="aqOpenWaterChangeSheet(${a && a.percent ? a.percent : ''})" ${vol ? '' : 'disabled'}>${a && a.percent ? `Log ${a.percent}% change` : 'Water change'}</button>
       </div>
-      ${s.setRanges ? '<button class="aq-link-btn" onclick="aqOpenIdealSheet()">🎯 Set your ideal ranges ›</button>' : ''}
+      ${s.setRanges ? '<button class="aq-link-btn" onclick="aqOpenIdealSheet()">Set your ideal ranges ›</button>' : ''}
     </div>`;
 }
 
@@ -321,13 +324,13 @@ function _aqTestingCardHtml(tank) {
   if (tank.simple && cycling) return '';
   return `
     <div class="aq-card">
-      <div class="aq-card-title">🧪 Testing</div>
+      <div class="aq-card-title">Testing</div>
       ${tank.simple ? '' : `
       <label class="aq-setting">
         <span><b>Test sooner when the water's off</b><span class="aq-setting-hint">After a reading out of range (or nitrate creeping up), the test reminder comes in 2–4 days instead of a week</span></span>
         <input type="checkbox" ${tank.adaptiveTest !== false ? 'checked' : ''} onchange="aqUpdateTank('${tank.id}', { adaptiveTest: this.checked }).then(() => _aqAdaptTestTask('${tank.id}'))">
       </label>`}
-      ${cycling ? '' : `<button class="aq-btn-ghost aq-wide-btn" onclick="aqTankMenuCycle()">🔄 Track tank cycle</button>
+      ${cycling ? '' : `<button class="aq-btn-ghost aq-wide-btn" onclick="aqTankMenuCycle()">Track tank cycle</button>
       <div class="aq-hint">For a new tank (or a restart): follow ammonia, nitrite and nitrate until it's ready for fish.</div>`}
     </div>`;
 }
@@ -344,7 +347,7 @@ function _aqWaterHtml(tank) {
     ${latest ? `
     <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">🧪 Latest test</div>
+        <div class="aq-card-title">Latest test</div>
         <span class="aq-link" onclick="aqHistoryFilter('test')">All tests ›</span>
       </div>
       <div class="aq-hint" style="margin-top:0">${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div>
@@ -358,7 +361,7 @@ function _aqWaterHtml(tank) {
     ${tank.simple ? '' : testCards}
     <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">💧 Water changes</div>
+        <div class="aq-card-title">Water changes</div>
         ${_aqLogs.waterChanges.length ? `<span class="aq-link" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
       </div>
       <div class="aq-feed-line">${last && last.at ? `Last change ${aqDaysAgo(last.at)} · ${aqEsc(last.percent)}% (${aqVolTxt(last.litres)})` : 'No water changes logged yet'}</div>
@@ -439,7 +442,7 @@ function aqSubmitTankForm() {
     const cycle = document.getElementById('aq-f-cycle').checked;
     aqCreateTank(data).then(async ref => {
       if (cycle) await aqCycleStart(ref.id, 'fishless');
-      AQ_HOST.toast(cycle ? 'Tank added 🐠 — cycle tracker on' : 'Tank added 🐠');
+      AQ_HOST.toast(cycle ? 'Tank added · cycle tracker on' : 'Tank added');
       aqOpenTank(ref.id);
     })
       .catch(() => AQ_HOST.toast('⚠️ Could not add tank'));

@@ -100,7 +100,7 @@ function aqCycleCardHtml(tank, readings) {
   return `
     <div class="aq-card aq-cyc-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">🔄 Cycling · day ${day}</div>
+        <div class="aq-card-title">Cycling · day ${day}</div>
         <div class="aq-feed-sched" role="radiogroup" aria-label="Cycling method">
           ${[['fishless', 'Fishless'], ['fish-in', 'Fish-in']].map(([m, l]) =>
             `<button role="radio" aria-checked="${method === m}" class="${method === m ? 'active' : ''}" onclick="aqCycleSetMethod('${tank.id}','${m}')">${l}</button>`).join('')}
@@ -112,7 +112,7 @@ function aqCycleCardHtml(tank, readings) {
       ${chart}
       <div class="aq-row">
         ${info.stage === 4
-          ? `<button class="aq-btn-primary" onclick="aqCycleFinish('${tank.id}')">🎉 Mark as cycled</button>`
+          ? `<button class="aq-btn-primary" onclick="aqCycleFinish('${tank.id}')">Mark as cycled</button>`
           : `<button class="aq-btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>`}
       </div>
       <div class="aq-hint">Usually takes 4–8 weeks. Test every ${AQ_CYCLE_TEST_EVERY_DAYS} days — the dashboard will nudge you.
@@ -140,7 +140,7 @@ async function aqCycleStart(tankId, method) {
   const tank = aqTankById(tankId);
   if (!method) method = ((tank && tank.fish) || []).some(f => (Number(f.qty) || 0) > 0) ? 'fish-in' : 'fishless';
   await aqUpdateTank(tankId, { cycle: { startedAt: AQ_HOST.now(), method, doneAt: null } });
-  AQ_HOST.toast('🔄 Cycle tracker started');
+  AQ_HOST.toast('Cycle tracker started');
 }
 
 function aqCycleSetMethod(tankId, method) {
@@ -151,7 +151,7 @@ async function aqCycleFinish(tankId) {
   const tank = aqTankById(tankId); if (!tank || !tank.cycle) return;
   const prev = tank.cycle;
   await aqUpdateTank(tankId, { 'cycle.doneAt': AQ_HOST.now() });
-  AQ_HOST.toast('🎉 Tank cycled!', { label: 'Undo', onClick: () => aqUpdateTank(tankId, { cycle: prev }) });
+  AQ_HOST.toast('Tank cycled!', { label: 'Undo', onClick: () => aqUpdateTank(tankId, { cycle: prev }) });
 }
 
 async function aqCycleStop(tankId) {

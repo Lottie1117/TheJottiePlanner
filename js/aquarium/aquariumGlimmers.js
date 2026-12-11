@@ -40,13 +40,13 @@ function _aqRenderGlimmerSheet() {
     <textarea id="aq-glim-text" placeholder="What happened? e.g. Bubbles built a bubble nest! 🫧" maxlength="500">${aqEsc(text)}</textarea>
     ${photo ? `
       <div class="aq-glim-preview"><img src="${aqEsc(photo)}" alt=""><button onclick="aqGlimRemovePhoto()" aria-label="Remove photo">✕</button></div>`
-    : `<label class="aq-glim-photo">📷 Add a photo <span class="aq-opt">(optional)</span>
+    : `<label class="aq-glim-photo">Add a photo <span class="aq-opt">(optional)</span>
          <input type="file" accept="image/*" onchange="aqGlimPickPhoto(this)" hidden></label>`}
     ${tags.length ? `
       <div class="aq-form-label">Who's it about? <span class="aq-opt">(optional)</span></div>
       <div class="aq-chart-pills">${tags.map(t => `<button class="aq-chart-pill${g.fish.has(t) ? ' active' : ''}" onclick="aqGlimTag(this)" data-tag="${aqEsc(t)}">${aqEsc(t)}</button>`).join('')}</div>` : ''}
     <button class="aq-btn-primary" id="aq-glim-save" onclick="aqSaveGlimmer()">${e ? 'Save changes' : 'Save glimmer'}</button>
-    ${e ? '<button class="aq-btn-ghost aq-btn-danger aq-wide-btn" onclick="aqDeleteGlimmer()">🗑 Delete glimmer</button>' : ''}`;
+    ${e ? '<button class="aq-btn-ghost aq-btn-danger aq-wide-btn" onclick="aqDeleteGlimmer()">Delete glimmer</button>' : ''}`;
 }
 
 function aqGlimTag(btn) {
@@ -75,9 +75,9 @@ function aqGlimRemovePhoto() {
 async function aqSaveGlimmer() {
   const tank = aqTankById(_aqOpenTankId), g = _aqGlim; if (!tank || !g) return;
   const text = document.getElementById('aq-glim-text').value.trim();
-  if (!text && !g.blob && !(g.entry && (g.entry.images || []).length && !g.removePhoto)) { AQ_HOST.toast('✏️ Write something or add a photo'); return; }
+  if (!text && !g.blob && !(g.entry && (g.entry.images || []).length && !g.removePhoto)) { AQ_HOST.toast('Write something or add a photo'); return; }
   const btn = document.getElementById('aq-glim-save');
-  btn.disabled = true; btn.textContent = g.blob ? '📤 Uploading…' : '💾 Saving…';
+  btn.disabled = true; btn.textContent = g.blob ? 'Uploading…' : 'Saving…';
   try {
     const old = g.entry || {};
     let images = g.removePhoto ? [] : old.images || [], paths = g.removePhoto ? [] : old.paths || [];

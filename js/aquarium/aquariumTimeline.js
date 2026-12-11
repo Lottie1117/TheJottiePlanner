@@ -90,9 +90,9 @@ function aqTimelineCardHtml(tank) {
       <span>Take one from straight on. Adding a new one every so often lets you see how it has changed over time.</span>
     </button>` : `
     <div class="aq-card aq-tl-card aq-tl-empty">
-      <div class="aq-card-title">📸 My tank timeline</div>
+      <div class="aq-card-title">My tank timeline</div>
       <div class="aq-feed-line">Take a photo of the tank from straight on every so often, and watch it grow and change over time.</div>
-      <button class="aq-btn-primary aq-wide-btn" onclick="aqOpenTimelineSheet()">📷 Add the first photo</button>
+      <button class="aq-btn-primary aq-wide-btn" onclick="aqOpenTimelineSheet()">Add the first photo</button>
     </div>`;
   const fi = _aqTlFocus ? photos.findIndex(p => p.id === _aqTlFocus) : -1;
   if (fi >= 0) { _aqTlPos = fi; _aqTlFocus = null; }
@@ -102,7 +102,7 @@ function aqTimelineCardHtml(tank) {
   return `
     <div class="aq-card aq-tl-card" id="aq-tl-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">📸 My tank timeline</div>
+        <div class="aq-card-title">My tank timeline</div>
         <span class="aq-tl-tools">
           <button class="aq-icon-btn" onclick="aqTimelineFull()" aria-label="Full screen" title="Full screen">⤢</button>
           <span class="aq-link" onclick="aqOpenTimelineSheet()">+ Photo</span>
@@ -283,7 +283,7 @@ function aqOpenTimelineSheet(id) {
   _aqTl = entry
     ? { id, entry, blob: null, url: entry.url, date: _aqTlKey(new Date(_aqTlMs(entry.at))), corners: entry.corners.map(c => ({ ...c })), step: 'corners' }
     : { id: null, entry: null, blob: null, url: null, date: _aqTlKey(new Date()), corners: null, step: 'pick' };
-  _aqOpenSheet('aquarium-timeline', entry ? '📸 Timeline photo' : '📸 Add to your timeline');
+  _aqOpenSheet('aquarium-timeline', entry ? 'Timeline photo' : 'Add to your timeline');
   _aqRenderTlSheet();
 }
 
@@ -294,11 +294,11 @@ function _aqRenderTlSheet() {
   if (t.step === 'pick') {
     el.innerHTML = `
       <div class="aq-tl-tips">
-        <div>📐 Stand straight in front of the tank, at about the middle of its height.</div>
-        <div>🖼️ Get the whole tank in, with a little space round the edges.</div>
-        <div>💡 Try to use the same spot and lighting each time, so the photos line up nicely.</div>
+        <div>Stand straight in front of the tank, at about the middle of its height.</div>
+        <div>Get the whole tank in, with a little space round the edges.</div>
+        <div>Try to use the same spot and lighting each time, so the photos line up nicely.</div>
       </div>
-      <label class="aq-btn-primary aq-wide-btn aq-tl-pick">📷 Choose or take a photo
+      <label class="aq-btn-primary aq-wide-btn aq-tl-pick">Choose or take a photo
         <input type="file" accept="image/*" onchange="aqTimelinePicked(this)" hidden>
       </label>`;
     return;
@@ -314,7 +314,7 @@ function _aqRenderTlSheet() {
     </div>
     <div class="aq-tl-legend">${AQ_TL_CORNERS.map((l, i) => `<span><b>${i + 1}</b> ${l}</span>`).join('')}</div>
     <label class="aq-tl-date"><span class="aq-form-label">Date taken</span><input type="date" id="aq-tl-date" value="${t.date}" max="${_aqTlKey(new Date())}" onchange="_aqTl.date=this.value"></label>
-    <button class="aq-btn-primary aq-wide-btn" id="aq-tl-save" onclick="aqSaveTimelinePhoto()">${t.id ? 'Save changes' : '✅ Corners look right, save'}</button>
+    <button class="aq-btn-primary aq-wide-btn" id="aq-tl-save" onclick="aqSaveTimelinePhoto()">${t.id ? 'Save changes' : 'Corners look right, save'}</button>
     ${t.id ? '<button class="aq-btn-ghost aq-btn-danger aq-wide-btn" onclick="aqDeleteTimelinePhoto()">Delete this photo</button>' : ''}`;
   _aqTlBindMark();
 }
@@ -403,7 +403,7 @@ async function aqSaveTimelinePhoto() {
   if (!aqTlCornersOk(t.corners)) { AQ_HOST.toast('Those corners cross over: put 1 top left, then clockwise round'); return; }
   if (!t.date) { AQ_HOST.toast('When was it taken?'); return; }
   const btn = document.getElementById('aq-tl-save');
-  btn.disabled = true; btn.textContent = t.blob ? '📤 Uploading…' : '💾 Saving…';
+  btn.disabled = true; btn.textContent = t.blob ? 'Uploading…' : 'Saving…';
   try {
     const img = document.getElementById('aq-tl-mark-img');
     const data = { at: AQ_HOST.fromDate(new Date(t.date + 'T12:00:00')), corners: t.corners.map(c => ({ x: +c.x.toFixed(5), y: +c.y.toFixed(5) })) };
@@ -419,11 +419,11 @@ async function aqSaveTimelinePhoto() {
     _aqTl = null;
     if (_aqTab === 'tank') aqRenderTank();
     AQ_HOST.closeSheet();
-    AQ_HOST.toast(t.id ? '📸 Photo updated' : '📸 Added to your timeline');
+    AQ_HOST.toast(t.id ? 'Photo updated' : 'Added to your timeline');
     if (_aqTab !== 'tank') aqSetTab('tank');
   } catch (e) {
     console.warn('aqSaveTimelinePhoto:', e);
-    btn.disabled = false; btn.textContent = t.id ? 'Save changes' : '✅ Corners look right, save';
+    btn.disabled = false; btn.textContent = t.id ? 'Save changes' : 'Corners look right, save';
     AQ_HOST.toast('⚠️ Could not save');
   }
 }

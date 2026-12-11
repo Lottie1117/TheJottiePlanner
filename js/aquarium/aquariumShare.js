@@ -329,7 +329,7 @@ function aqShareTank() {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   try { _aqShare.snap = _aqSnapScene(tank); } catch (e) { _aqShare.snap = null; }
   _aqShareReset();
-  _aqOpenSheet('aquarium-share', '📸 Share a picture');
+  _aqOpenSheet('aquarium-share', 'Share a picture');
   aqRenderShareSheet();
 }
 
@@ -352,8 +352,8 @@ function aqRenderShareSheet() {
   }
   el.innerHTML = `
     <button class="aq-link-btn" onclick="_aqShareReset(); aqRenderShareSheet()">‹ All pictures</button>
-    <div class="aq-share-preview${f.id === 'tank' ? ' aq-share-preview-clear' : ''}">${_aqShare.url ? `<img src="${_aqShare.url}" alt="${aqEsc(f.label)} of ${aqEsc(tank.name || 'your tank')}">` : '<div class="aq-share-making">🎨 Making your picture…</div>'}</div>
-    <button class="aq-btn-primary" onclick="aqShareSend()"${_aqShare.blob ? '' : ' disabled'}>📤 Share or save</button>`;
+    <div class="aq-share-preview${f.id === 'tank' ? ' aq-share-preview-clear' : ''}">${_aqShare.url ? `<img src="${_aqShare.url}" alt="${aqEsc(f.label)} of ${aqEsc(tank.name || 'your tank')}">` : '<div class="aq-share-making">Making your picture…</div>'}</div>
+    <button class="aq-btn-primary" onclick="aqShareSend()"${_aqShare.blob ? '' : ' disabled'}>Share or save</button>`;
 }
 
 async function aqShareMake(format) {
@@ -372,7 +372,7 @@ async function aqShareSend() {
   const tank = aqTankById(_aqOpenTankId); if (!tank || !_aqShare.blob) return;
   const name = _aqFileName(tank, 'png').replace(/\.png$/, `-${_aqShare.format}.png`);
   const how = await aqShareOrDownload(_aqShare.blob, name, tank.name || 'My tank');
-  if (how === 'downloaded') AQ_HOST.toast('📸 Picture saved to your downloads');
+  if (how === 'downloaded') AQ_HOST.toast('Picture saved to your downloads');
 }
 
 // ── Export history (CSV) ─────────────────────────────────────────
@@ -403,7 +403,7 @@ function aqRowsToCsv(rows) { return '﻿' + rows.map(r => r.map(_aqCsvCell).join
 
 async function aqExportHistory() {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
-  AQ_HOST.toast('📄 Gathering your history…');
+  AQ_HOST.toast('Gathering your history…');
   try {
     const ref = AQ_HOST.db().collection('aquariumTanks').doc(tank.id);
     const kinds = ['waterChanges', 'params', 'doses', 'activity', 'glimmers'], logs = {};
@@ -411,7 +411,7 @@ async function aqExportHistory() {
     const rows = aqHistoryRows(tank, logs);
     const blob = new Blob([aqRowsToCsv(rows)], { type: 'text/csv;charset=utf-8' });
     const how = await aqShareOrDownload(blob, _aqFileName(tank, 'csv'), `${tank.name} history`);
-    if (how === 'downloaded') AQ_HOST.toast(`📄 ${rows.length - 1} entries saved to your downloads`);
+    if (how === 'downloaded') AQ_HOST.toast(`${rows.length - 1} entries saved to your downloads`);
   } catch (e) { console.warn('aqExportHistory:', e); AQ_HOST.toast('⚠️ Could not export'); }
 }
 

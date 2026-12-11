@@ -21,14 +21,14 @@ function aqOpenTaskMenu(taskId) {
   const tank = aqTankById(_aqOpenTankId), list = aqTaskList(tank), i = list.findIndex(t => t.id === taskId);
   const task = list[i]; if (!task) return;
   document.getElementById('aq-task-menu').innerHTML = task.hidden ? `
-    <button onclick="aqTaskMenuHide(false)">👁 Show on Tank tab</button>
-    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">🗑️ Delete Task</button>` : `
+    <button onclick="aqTaskMenuHide(false)">Show on Tank tab</button>
+    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">Delete Task</button>` : `
     <button onclick="aqTaskMenuFrequency()">⏰ Set Frequency</button>
-    <button onclick="aqTaskMenuRename()">✏️ Rename Task</button>
+    <button onclick="aqTaskMenuRename()">Rename Task</button>
     ${i > 0 ? '<button onclick="aqTaskMenuMove(-1)">◀ Move earlier</button>' : ''}
     ${i < list.length - 1 ? '<button onclick="aqTaskMenuMove(1)">Move later ▶</button>' : ''}
-    <button onclick="aqTaskMenuHide(true)">🙈 Hide from Tank tab</button>
-    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">🗑️ Delete Task</button>`;
+    <button onclick="aqTaskMenuHide(true)">Hide from Tank tab</button>
+    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">Delete Task</button>`;
   document.getElementById('aq-task-menu-overlay').classList.add('open');
   document.getElementById('aq-task-menu').classList.add('open');
 }
@@ -162,7 +162,7 @@ function aqTaskMenuHide(hide) {
   aqSetTaskField(tank.id, _aqMenuTaskId, hide
     ? { hidden: true, freqDays: null, parkedFreq: task.baseFreq || task.freqDays || null, baseFreq: AQ_HOST.deleteField() }
     : { hidden: AQ_HOST.deleteField(), freqDays: task.parkedFreq || null, parkedFreq: AQ_HOST.deleteField() });
-  AQ_HOST.toast(hide ? `🙈 ${task.label} hidden — tap ✎ to bring it back` : `👁 ${task.label} is back`);
+  AQ_HOST.toast(hide ? `${task.label} hidden — tap ✎ to bring it back` : `${task.label} is back`);
 }
 
 async function aqAddTaskPrompt() {

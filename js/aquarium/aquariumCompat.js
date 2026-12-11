@@ -294,14 +294,14 @@ function aqStockingCardHtml(tank) {
   }
   return `
     <div class="aq-card aq-stocking">
-      <div class="aq-card-hdr"><div class="aq-card-title">⚖️ Stocking & compatibility</div><span class="aq-link" onclick="aqToggleStocking()">Fold away</span></div>
+      <div class="aq-card-hdr"><div class="aq-card-title">Stocking & compatibility</div><span class="aq-link" onclick="aqToggleStocking()">Fold away</span></div>
       ${st && !meterHidden ? `<div class="aq-flag-row">${meter(st)}${hideBtn('stocking')}</div>` : ''}
       ${shown.length ? shown.map(x => `<div class="aq-flag-row aq-compat aq-compat-${x.level}"><span>${icon[x.level]} ${aqEsc(x.text)}</span>${hideBtn(x.key)}</div>`).join('')
         : `<div class="aq-compat aq-compat-ok">✓ ${tucked.length ? 'Nothing else flagged' : 'No problems spotted with your fish or plants'}</div>`}
       ${nHidden ? `
       <button class="aq-link-btn aq-flag-toggle" onclick="aqToggleHiddenFlags()">${_aqShowHidden ? 'Hide' : 'Show'} ${nHidden} hidden ${_aqShowHidden ? '▴' : '▾'}</button>
       ${_aqShowHidden ? `<div class="aq-flag-hidden">
-        ${meterHidden ? `<div class="aq-flag-row aq-compat"><span>⚖️ Stocking level: ${st.label.toLowerCase()} (about ${st.pct}%)</span><button class="aq-flag-unhide" onclick="aqUnhideFlag('stocking')">Unhide</button></div>` : ''}
+        ${meterHidden ? `<div class="aq-flag-row aq-compat"><span>Stocking level: ${st.label.toLowerCase()} (about ${st.pct}%)</span><button class="aq-flag-unhide" onclick="aqUnhideFlag('stocking')">Unhide</button></div>` : ''}
         ${tucked.map(x => `<div class="aq-flag-row aq-compat"><span>${icon[x.level]} ${aqEsc(x.text)}</span><button class="aq-flag-unhide" onclick="aqUnhideFlag('${encodeURIComponent(x.key)}')">Unhide</button></div>`).join('')}
       </div>` : ''}` : ''}
       <div class="aq-sp-note">A rough guide from adult sizes and typical behaviour — every fish and tank is different. Hide anything that doesn't apply to yours.</div>

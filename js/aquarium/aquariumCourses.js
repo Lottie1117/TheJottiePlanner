@@ -4,7 +4,7 @@
  * A course of a product (usually medication): how many doses, how many days apart,
  * and the steps before and after — all typed in from the label or your vet, never
  * suggested by the app. While it runs:
- *   • a reminder task ("💊 <name> course") on the Tank tab, linked to the product,
+ *   • a reminder task ("<name> course") on the Tank tab, linked to the product,
  *     so logging a dose ticks it off;
  *   • a card on the Tank tab with progress, the next dose and your checklists.
  * Progress is counted from the doses logged since the course started.
@@ -71,7 +71,7 @@ function _aqCourseWhereHtml() {
     <div class="aq-form-label">Where are you treating?</div>
     <div class="aq-course-where" role="radiogroup">
       ${opt(here, `${aqEsc(aqTankIcon(here))} This tank · ${aqEsc(here.name || 'Tank')}`)}
-      ${hospitals.map(t => opt(t, `🏥 ${aqEsc(t.name || 'Hospital tank')}`)).join('')}
+      ${hospitals.map(t => opt(t, `${aqEsc(t.name || 'Hospital tank')}`)).join('')}
     </div>
     ${hospitals.length ? '' : `<button class="aq-link-btn aq-course-hospital" onclick="aqCourseNewHospital()">＋ Set up a hospital tank</button>`}`;
 }
@@ -91,7 +91,7 @@ function aqCourseNewHospital() {
 function aqOpenCourseSheet(productId) {
   const p = aqProductById(productId); if (!p) return;
   _aqCourseEdit = productId;
-  _aqOpenSheet('aquarium-course', `💊 ${p.name} course`);
+  _aqOpenSheet('aquarium-course', `${p.name} course`);
   const tank = aqTankById(_aqOpenTankId), c = aqCourseFor(tank, productId) || {};
   _aqCourseTank = tank ? tank.id : null;
   const lines = list => (list || []).map(x => x.text).join('\n');
@@ -112,7 +112,7 @@ function aqOpenCourseSheet(productId) {
     <textarea id="aq-course-after" rows="3" placeholder="As the label says, e.g. a water change">${aqEsc(lines(c.after))}</textarea>
     <div class="aq-form-label">Notes <span class="aq-course-opt">optional</span></div>
     <input type="text" id="aq-course-note" value="${aqEsc(c.note || '')}" placeholder="What it's for, who advised it…">
-    <button class="aq-btn-primary aq-wide-btn" onclick="aqSaveCourse()">${c.startedAt ? 'Save changes' : '💊 Start the course'}</button>
+    <button class="aq-btn-primary aq-wide-btn" onclick="aqSaveCourse()">${c.startedAt ? 'Save changes' : 'Start the course'}</button>
     ${c.startedAt ? '<button class="aq-btn-ghost aq-btn-danger aq-wide-btn" onclick="aqStopCourse()">Stop this course</button>' : ''}`;
   aqRenderCourseAmounts();
 }
@@ -172,8 +172,8 @@ async function aqSaveCourse() {
     await aqUpdateTank(tank.id, patch);
     if (!old) aqLogActivity(tank.id, { kind: 'course', icon: '💊', label: `Started a course of ${p.name}`, note: `${doses} dose${doses === 1 ? '' : 's'}${doses > 1 ? `, every ${course.every === 1 ? 'day' : course.every + ' days'}` : ''}` }).catch(() => {});
     AQ_HOST.closeSheet();
-    if (elsewhere) AQ_HOST.toast(`💊 Course started in ${tank.name || 'your hospital tank'}`, { label: 'Open', onClick: () => { aqOpenTank(tank.id); aqSetTab('tools', 'courses'); } });
-    else AQ_HOST.toast(old ? '💊 Course updated' : `💊 Course started · first dose ${course.before.length ? 'after your checklist' : 'today'}`);
+    if (elsewhere) AQ_HOST.toast(`Course started in ${tank.name || 'your hospital tank'}`, { label: 'Open', onClick: () => { aqOpenTank(tank.id); aqSetTab('tools', 'courses'); } });
+    else AQ_HOST.toast(old ? 'Course updated' : `Course started · first dose ${course.before.length ? 'after your checklist' : 'today'}`);
   } catch (e) { AQ_HOST.toast('⚠️ Could not save'); }
 }
 
@@ -200,7 +200,7 @@ function aqCourseAfterDose(tankId, productId, doseRefId) {
   const total = Number(c.doses) || 1;
   if (n >= total) {
     aqUpdateTank(tankId, { [`tasks.${aqCourseTaskId(productId)}`]: AQ_HOST.deleteField() });
-    AQ_HOST.toast(`💊 That was the last dose of ${c.after && c.after.length ? 'the course: see your checklist' : 'the course'}`);
+    AQ_HOST.toast(`That was the last dose of ${c.after && c.after.length ? 'the course: see your checklist' : 'the course'}`);
   }
 }
 
@@ -209,7 +209,7 @@ async function aqFinishCourse(productId) {
   const name = p ? p.name : 'treatment', pr = aqCourseProgress(c, _aqLogs.doses);
   await aqUpdateTank(tank.id, { [`courses.${productId}`]: AQ_HOST.deleteField(), [`tasks.${aqCourseTaskId(productId)}`]: AQ_HOST.deleteField() });
   aqLogActivity(tank.id, { kind: 'course', icon: '✅', label: `Finished a course of ${name}`, note: `${pr.given} dose${pr.given === 1 ? '' : 's'}` }).catch(() => {});
-  AQ_HOST.toast(`✅ ${name} course finished`);
+  AQ_HOST.toast(`${name} course finished`);
 }
 
 // ── Tank tab card ────────────────────────────────────────────────
@@ -223,7 +223,7 @@ function aqCourseCardsHtml(tank) {
     return `
       <div class="aq-card aq-course">
         <div class="aq-card-hdr">
-          <div class="aq-card-title">💊 ${aqEsc(name)} course</div>
+          <div class="aq-card-title">${aqEsc(name)} course</div>
           <span class="aq-link" onclick="aqOpenCourseSheet('${c.productId}')">Edit</span>
         </div>
         <div class="aq-course-dots" aria-label="${pr.given} of ${pr.total} doses">${Array.from({ length: pr.total }, (_, i) => `<i class="${i < pr.given ? 'on' : ''}"></i>`).join('')}</div>
@@ -231,8 +231,8 @@ function aqCourseCardsHtml(tank) {
         ${p && (c.amounts || []).length ? `<div class="aq-course-amt-list">${Array.from({ length: pr.total }, (_, i) => `<span class="${i < pr.given ? 'given' : i === pr.given ? 'next' : ''}">${i + 1}: ${aqEsc(_aqNumTxt(aqCourseAmount(c, p, i)))} ${aqEsc(_aqUnit(p.unit).many)}</span>`).join('')}<span class="aq-course-opt">per ${aqEsc(_aqNumTxt(aqVolNum(p.perLitres)))} ${aqEsc(aqVolUnit())}</span></div>` : ''}
         ${before.length && !pr.given ? `<div class="aq-form-label">Before you start</div>${check('before', before)}` : ''}
         ${pr.done && after.length ? `<div class="aq-form-label">Now it's finished</div>${check('after', after)}` : ''}
-        ${pr.done ? `<button class="aq-btn-primary aq-wide-btn" onclick="aqFinishCourse('${c.productId}')">✅ Finish course</button>`
-          : `<button class="aq-btn-primary aq-wide-btn" onclick="aqOpenDoseSheet('${c.productId}')">🧴 Dose now</button>`}
+        ${pr.done ? `<button class="aq-btn-primary aq-wide-btn" onclick="aqFinishCourse('${c.productId}')">Finish course</button>`
+          : `<button class="aq-btn-primary aq-wide-btn" onclick="aqOpenDoseSheet('${c.productId}')">Dose now</button>`}
       </div>`;
   }).join('');
 }

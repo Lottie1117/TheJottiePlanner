@@ -345,7 +345,7 @@ function aqGiftNoteHtml(tank) {
   if (!n) return '';
   return `
     <div class="aq-nudge aq-note-gift" onclick="aqOpenGift('${tank.id}')" role="button">
-      <span class="aq-nudge-icon">🎁</span><span class="aq-nudge-text"><b>${n === 1 ? 'A little gift for you' : `${n} little gifts for you`}</b><span class="aq-nudge-sub">For looking after ${aqEsc(tank.name)} — tap to open</span></span><span class="aq-health-go">›</span>
+      <span class="aq-nudge-icon">${aqIcon('gift')}</span><span class="aq-nudge-text"><b>${n === 1 ? 'A little gift for you' : `${n} little gifts for you`}</b><span class="aq-nudge-sub">For looking after ${aqEsc(tank.name)} — tap to open</span></span><span class="aq-health-go">›</span>
     </div>`;
 }
 

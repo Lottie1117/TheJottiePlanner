@@ -79,16 +79,17 @@ function _aqRenderGuideShell() {
   el.innerHTML = `
     <div class="aq-detail-header">
       <button class="aq-back-btn" onclick="aqCloseGuide()" aria-label="Back">‹ ${aqEsc(back ? back.name : 'Fish Room')}</button>
-      <div class="aq-detail-title">📖 Guide</div>
+      <div class="aq-detail-title">Guide</div>
     </div>
     <div class="aq-dividers" role="tablist">
-      ${[['fish', '🐟 Fish', AQ_SPECIES.length], ['plants', '🌿 Plants', AQ_PLANTS.length]].map(([k, l, n]) => `
+      ${[['fish', 'Fish', AQ_SPECIES.length], ['plants', 'Plants', AQ_PLANTS.length]].map(([k, l, n]) => `
         <button role="tab" aria-selected="${_aqGuideKind === k}" class="aq-divider${_aqGuideKind === k ? ' active' : ''}" onclick="aqGuideTab('${k}')">${l} <span>${n}</span></button>`).join('')}
     </div>
     <div class="aq-guide-page">
       ${tank ? `<div class="aq-guide-tip">Tap a ${what} to learn more and add it to <b>${aqEsc(tank.name)}</b>. Not listed? Type its name to add it anyway.</div>` : ''}
       <div class="aq-guide-bar">
         <input type="text" id="aq-guide-q" placeholder="${_aqGuideKind === 'fish' ? 'Search fish, shrimp, snails…' : 'Search plants…'}" oninput="aqRenderGuide()" autocomplete="off">
+        <span id="aq-guide-viewbtn"></span>
       </div>
       <div class="aq-chart-pills aq-guide-chips" id="aq-guide-chips"></div>
       <div id="aq-guide-list" class="aq-guide-list"></div>
@@ -120,9 +121,14 @@ function _aqAddAnywayHtml(kind, tank, q, raw, names) {
       </div>`;
 }
 
+/** List or tiles, remembered for each guide on this device (☰ / ▦ next to the search). */
+function _aqGuideGridNow() { return aqView('guide-' + _aqGuideKind) === 'grid'; }
+
 function aqRenderGuide() {
   const el = document.getElementById('aq-guide-list');
   if (!el || !_aqGuideOpen) return;
+  const vb = document.getElementById('aq-guide-viewbtn');
+  if (vb) vb.innerHTML = aqViewBtnHtml('guide-' + _aqGuideKind);
   const raw = (document.getElementById('aq-guide-q').value || '').trim(), q = raw.toLowerCase();
   const chips = document.getElementById('aq-guide-chips');
   const tank = _aqCtxTank();
@@ -135,7 +141,14 @@ function aqRenderGuide() {
   chips.innerHTML = [['all', 'All'], ...AQ_FISH_GROUPS].map(([id, l]) =>
     `<button type="button" class="aq-chart-pill${!q && _aqGuideGroup === id ? ' active' : ''}" onclick="aqGuideGroup('${id}')">${l}</button>`).join('');
   chips.classList.add('aq-guide-groups');
-  el.innerHTML = (list.length ? list.map(sp => `
+  const grid = _aqGuideGridNow();
+  const tileHtml = sp => `
+      <button type="button" class="aq-guide-tile" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
+        <span class="aq-guide-tile-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}${inTank[sp[0]] ? `<span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</span>
+        <span class="aq-guide-tile-name">${aqEsc(sp[0])}</span>
+        ${_aqTempPill(sp[5])}
+      </button>`;
+  el.innerHTML = (list.length ? (grid ? `<div class="aq-guide-grid">${list.map(tileHtml).join('')}</div>` : list.map(sp => `
       <div class="aq-guide-row" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
         <div class="aq-guide-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}</div>
         <div class="aq-guide-main">
@@ -143,7 +156,7 @@ function aqRenderGuide() {
           ${aqFishInfo(sp) ? `<div class="aq-guide-meta">${aqSizeTxt(aqFishInfo(sp).size)} · ${aqFishInfo(sp).group > 1 ? `groups of ${aqFishInfo(sp).group}+` : 'alone or pairs'} · ${aqMinTankTxt(aqFishInfo(sp).tank)}+</div>` : ''}
         </div>
         ${_aqTempPill(sp[5])}
-      </div>`).join('')
+      </div>`).join(''))
     : (tank && q ? '' : '<div class="aq-empty-line" style="padding:14px 2px">No matches</div>'))
     + _aqAddAnywayHtml('fish', tank, q, raw, AQ_SPECIES.flatMap(sp => [sp[0], ...sp[1]]));
 }
@@ -198,7 +211,7 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
   chips.classList.remove('aq-guide-groups');
   chips.innerHTML = `
     <div class="aq-pl-bar">
-      <button type="button" class="aq-pl-filter-btn${_aqPlantFiltersOpen ? ' open' : ''}${active.length ? ' on' : ''}" onclick="aqPlantFiltersOpen()" aria-expanded="${_aqPlantFiltersOpen}">⚙︎ Filters${active.length ? ` <b>${active.length}</b>` : ''}</button>
+      <button type="button" class="aq-pl-filter-btn${_aqPlantFiltersOpen ? ' open' : ''}${active.length ? ' on' : ''}" onclick="aqPlantFiltersOpen()" aria-expanded="${_aqPlantFiltersOpen}">${aqIcon('settings')} Filters${active.length ? ` <b>${active.length}</b>` : ''}</button>
       <div class="aq-pl-groupby" role="radiogroup" aria-label="Group by">
         <span>Group</span>
         ${AQ_PLANT_GROUP_BY.map(([id, l]) => `<button type="button" role="radio" aria-checked="${by === id}" class="aq-chart-pill${by === id ? ' active' : ''}" onclick="aqSetPlantGroupBy('${id}')">${l}</button>`).join('')}
@@ -216,9 +229,16 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
     </div>`
     : active.length ? `<div class="aq-pl-active">${active.map(([g, v, l]) => `<button type="button" class="aq-chart-pill active" onclick="aqTogglePlantFilter('${g}', '${v}')" aria-label="Remove ${aqEsc(l)}">${aqEsc(l)} ✕</button>`).join('')}<span class="aq-link" onclick="aqClearPlantFilters()">Clear</span></div>` : ''}`;
   if (_aqPlantFiltersOpen) { el.innerHTML = ''; return; }
-  const row = p => `
+  const grid = _aqGuideGridNow();
+  const tileHtml = p => `
+      <button type="button" class="aq-guide-tile" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
+        <span class="aq-guide-tile-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : aqIcon('leaf')}${have[p[0]] ? `<span class="aq-count-badge">${have[p[0]]}</span>` : ''}</span>
+        <span class="aq-guide-tile-name">${aqEsc(p[0])}</span>
+        ${_aqLevelPill(p[2].level)}
+      </button>`;
+  const row = p => grid ? tileHtml(p) : `
       <div class="aq-guide-row" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
-        <div class="aq-guide-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : '🌿'}</div>
+        <div class="aq-guide-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : aqIcon('leaf')}</div>
         <div class="aq-guide-main">
           <div class="aq-guide-name">${aqEsc(p[0])}${have[p[0]] ? ` <span class="aq-count-badge">${have[p[0]]}</span>` : ''}</div>
           <div class="aq-guide-meta">${aqPlantColours(p[2]).map(c => `<i class="aq-pl-dot aq-pl-${c}" title="${AQ_PLANT_COLOUR[c]}"></i>`).join('')}${aqPlantZones(p[2]).map(z => AQ_PLANT_ZONE[z]).join(', ')} · ${AQ_PLANT_GROWTH[p[2].growth]} growth · ${AQ_PLANT_LIGHT[p[2].light]}</div>
@@ -227,7 +247,7 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
       </div>`;
   const groups = by === 'az' || q ? [[null, list]] : aqPlantGroupBy(list, by);
   el.innerHTML = `${list.length ? `<div class="aq-pl-count">${list.length} of ${AQ_PLANTS.length} plants</div>` : ''}`
-    + (list.length ? groups.map(([label, items]) => `${label ? `<div class="aq-pl-group">${aqEsc(label)} <span>${items.length}</span></div>` : ''}${items.map(row).join('')}`).join('')
+    + (list.length ? groups.map(([label, items]) => `${label ? `<div class="aq-pl-group">${aqEsc(label)} <span>${items.length}</span></div>` : ''}${grid ? `<div class="aq-guide-grid">${items.map(row).join('')}</div>` : items.map(row).join('')}`).join('')
       : (tank && q ? '' : `<div class="aq-empty-line" style="padding:14px 2px">No plants match${active.length ? ' — <span class="aq-link" onclick="aqClearPlantFilters()">clear filters</span>' : ''}</div>`))
     + _aqAddAnywayHtml('plants', tank, q, raw, AQ_PLANTS.flatMap(p => [p[0], ...p[1]]));
 }
@@ -267,10 +287,10 @@ function aqShowPlant(i, opts) {
         ${row('Temp', `${aqTempRangeTxt(info.temp)}${mark(info.temp, tempIdeal)}`)}
         ${row('pH', `${info.ph[0]}–${info.ph[1]}${mark(info.ph, phIdeal)}`)}
       </div>
-      <div class="aq-sp-tip">💡 ${aqEsc(info.tip)}</div>
+      <div class="aq-sp-tip">${aqEsc(info.tip)}</div>
       ${(() => { const c = tank ? aqPlantIssues(tank, p) : []; return c.length ? `<div class="aq-sp-clash"><div class="aq-sp-clash-t">In ${aqEsc(tank.name)}</div>${c.map(x => `<div>⚠️ ${aqEsc(x.text)}</div>`).join('')}</div>` : ''; })()}
       <div class="aq-sp-note">A general guide — plants vary from tank to tank.</div>
-      ${have ? `<div class="aq-sp-have">🌿 ${have} in ${aqEsc(tank.name)}</div>` : ''}
+      ${have ? `<div class="aq-sp-have">${have} in ${aqEsc(tank.name)}</div>` : ''}
       <div class="aq-sp-actions">
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
         ${fromTank || !tank ? '' : `<button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAddPlant(${i})">Add to ${aqEsc(tank.name)}</button>`}
@@ -293,7 +313,7 @@ async function aqGuideAddPlant(i) {
   if (j >= 0) list[j] = { ...list[j], qty: (Number(list[j].qty) || 1) + qty };
   else list.push({ name: p[0], qty });
   await aqSetLivestock(tank.id, 'plants', list);
-  AQ_HOST.toast(`🌿 ${qty} ${p[0]} added to ${tank.name}`);
+  AQ_HOST.toast(`${qty} ${p[0]} added to ${tank.name}`);
   aqRenderGuide();
 }
 

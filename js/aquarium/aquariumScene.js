@@ -180,7 +180,7 @@ function _aqLookVars(tank) {
 
 /** Tank look pop-up (✎ on the living tank): water colour and substrate, with a little live preview. */
 function aqOpenLookSheet() {
-  _aqOpenSheet('aquarium-look', '🎨 Tank look');
+  _aqOpenSheet('aquarium-look', 'Tank look');
   aqRenderLookSheet();
 }
 function aqRenderLookSheet() {
@@ -202,7 +202,7 @@ function aqLookCardHtml(tank, opts) {
       </label>`;
   return `
     <div class="${inSheet ? 'aq-look-sheet' : 'aq-card'}">
-      ${inSheet ? '' : '<div class="aq-card-title">🎨 Tank look</div>'}
+      ${inSheet ? '' : '<div class="aq-card-title">Tank look</div>'}
       ${scape ? '' : `<div class="aq-look-preview">${aqSceneHtml(tank, { compact: true })}</div>`}
       <div class="aq-form-label">Water</div>
       <div class="aq-swatches aq-swatches-4">${sw(AQ_SCENE_WATERS, 'water', look.water, o => `linear-gradient(180deg, ${o.light.join(', ')})`, look.waterColor)}</div>
@@ -213,9 +213,9 @@ function aqLookCardHtml(tank, opts) {
         <button class="aq-swatch${(look.poster || 'none') === o.id ? ' active' : ''}" onclick="aqSetLook('${tank.id}','poster','${o.id}')" aria-label="${o.label} background" title="${o.label}">
           <span class="aq-swatch-poster" style="${_aqLookVars(tank)}">${aqPosterSvg(o.id)}</span><em>${o.label}</em></button>`).join('')}
       </div>`}
-      ${scape ? '' : `<button class="aq-btn-ghost aq-wide-btn" onclick="AQ_HOST.closeSheet(); aqOpenAquascape()">🪴 Open Aquascape</button>`}
+      ${scape ? '' : `<button class="aq-btn-ghost aq-wide-btn" onclick="AQ_HOST.closeSheet(); aqOpenAquascape()">Open Aquascape</button>`}
       ${inSheet && !scape ? aqHardscapePickerHtml(tank) : ''}
-      ${inSheet && !scape && (aqScenePlants(tank).length || aqSceneHardscape(tank).length) ? '<button class="aq-btn-ghost aq-wide-btn aq-move-plants" onclick="AQ_HOST.closeSheet(); aqArrangePlants(true)">✋ Arrange tank</button>' : ''}
+      ${inSheet && !scape && (aqScenePlants(tank).length || aqSceneHardscape(tank).length) ? '<button class="aq-btn-ghost aq-wide-btn aq-move-plants" onclick="AQ_HOST.closeSheet(); aqArrangePlants(true)">Arrange tank</button>' : ''}
       ${inSheet && !scape ? '<button class="aq-btn-primary" onclick="AQ_HOST.closeSheet()">Done</button>' : ''}
     </div>`;
 }
@@ -532,7 +532,7 @@ function aqSceneHtml(tank, opts) {
       <svg class="aq-scene-sand aq-scene-sand-back" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 6 C 12 2, 22 9, 35 5 S 58 1, 70 6 S 90 9, 100 4 L100 20 L0 20 Z" class="aq-sand-back"/>
       </svg>
-      ${plants.map(p => `<div class="aq-plant aq-plant-${p.where}${p.kind === 'equipment' ? ' aq-plant-gear' : ''}${p.flip ? ' aq-hs-flip' : ''}${arranging && _aqPlantSel === `${p.kind}:${p.entry}:${p.copy}` ? ' aq-plant-sel' : ''}" style="${p.style}" aria-label="${aqEsc(p.name)}"${arranging ? ` data-kind="${p.kind}" data-entry="${p.entry}" data-copy="${p.copy}" data-where="${p.where}" data-z="${p.z}" onpointerdown="aqPlantDragStart(event, this)"` : ''}><img src="${p.art}" alt="" draggable="false">${arranging ? `<span class="aq-plant-resize" aria-label="Resize">${p.where === 'floating' ? '⤡' : '⤢'}</span>` : ''}${arranging && p.kind !== 'equipment' ? `<span class="aq-hs-rotate" aria-label="Rotate">↻</span><span class="aq-hs-tools${parseFloat(p.style.slice(5)) < 22 ? ' aq-hs-tools-l' : parseFloat(p.style.slice(5)) > 78 ? ' aq-hs-tools-r' : ''}"><button class="aq-hs-btn" onclick="aqLayerHardscape(${p.entry}, 1, '${p.kind}', ${p.copy})" aria-label="Bring ${aqEsc(p.name)} to the front">⬆ Front</button><button class="aq-hs-btn" onclick="aqLayerHardscape(${p.entry}, -1, '${p.kind}', ${p.copy})" aria-label="Send ${aqEsc(p.name)} back">⬇ Back</button><button class="aq-hs-btn aq-hs-flipbtn" onclick="aqFlipHardscape(${p.entry}, '${p.kind}', ${p.copy})" aria-label="Flip ${aqEsc(p.name)}">⇋ Flip</button>${p.kind === 'hardscape' ? `<button class="aq-hs-btn aq-hs-remove" onclick="aqRemoveHardscape(${p.entry})" aria-label="Remove ${aqEsc(p.name)}">✕ Remove</button>` : ''}</span>` : ''}${arranging && p.kind === 'equipment' ? `<span class="aq-hs-tools${parseFloat(p.style.slice(5)) < 22 ? ' aq-hs-tools-l' : parseFloat(p.style.slice(5)) > 78 ? ' aq-hs-tools-r' : ''}"><button class="aq-hs-btn aq-hs-remove" onclick="aqGearSet(${p.entry}, { show: false })" aria-label="Hide ${aqEsc(p.name)}">✕ Hide</button></span>` : ''}</div>`).join('')}
+      ${plants.map(p => `<div class="aq-plant aq-plant-${p.where}${p.kind === 'equipment' ? ' aq-plant-gear' : ''}${p.flip ? ' aq-hs-flip' : ''}${arranging && _aqPlantSel === `${p.kind}:${p.entry}:${p.copy}` ? ' aq-plant-sel' : ''}" style="${p.style}" aria-label="${aqEsc(p.name)}"${arranging ? ` data-kind="${p.kind}" data-entry="${p.entry}" data-copy="${p.copy}" data-where="${p.where}" data-z="${p.z}" onpointerdown="aqPlantDragStart(event, this)"` : ''}><img src="${p.art}" alt="" draggable="false">${arranging ? `<span class="aq-plant-resize" aria-label="Resize">${p.where === 'floating' ? '⤡' : '⤢'}</span>` : ''}${arranging && p.kind !== 'equipment' ? `<span class="aq-hs-rotate" aria-label="Rotate">↻</span><span class="aq-hs-tools${parseFloat(p.style.slice(5)) < 22 ? ' aq-hs-tools-l' : parseFloat(p.style.slice(5)) > 78 ? ' aq-hs-tools-r' : ''}"><button class="aq-hs-btn" onclick="aqLayerHardscape(${p.entry}, 1, '${p.kind}', ${p.copy})" aria-label="Bring ${aqEsc(p.name)} to the front">⬆ Front</button><button class="aq-hs-btn" onclick="aqLayerHardscape(${p.entry}, -1, '${p.kind}', ${p.copy})" aria-label="Send ${aqEsc(p.name)} back">⬇ Back</button><button class="aq-hs-btn aq-hs-flipbtn" onclick="aqFlipHardscape(${p.entry}, '${p.kind}', ${p.copy})" aria-label="Flip ${aqEsc(p.name)}">⇋ Flip</button>${p.kind === 'hardscape' ? `<button class="aq-hs-btn aq-hs-remove" onclick="aqRemoveHardscape(${p.entry})" aria-label="Remove ${aqEsc(p.name)}">Remove</button>` : ''}</span>` : ''}${arranging && p.kind === 'equipment' ? `<span class="aq-hs-tools${parseFloat(p.style.slice(5)) < 22 ? ' aq-hs-tools-l' : parseFloat(p.style.slice(5)) > 78 ? ' aq-hs-tools-r' : ''}"><button class="aq-hs-btn aq-hs-remove" onclick="aqGearSet(${p.entry}, { show: false })" aria-label="Hide ${aqEsc(p.name)}">Hide</button></span>` : ''}</div>`).join('')}
       ${swimmers}
       <svg class="aq-scene-sand" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 10 C 15 7, 28 13, 42 10 S 66 6, 80 11 S 95 12, 100 9 L100 20 L0 20 Z" class="aq-sand-front"/>
@@ -545,7 +545,7 @@ function aqSceneHtml(tank, opts) {
     </div>
     ${arranging && !scape ? `<div class="aq-arrange-bar"><span>Drag to move · tap one, then pull a corner to resize or turn it</span><button onclick="aqPlantsReset()">Reset</button><button class="aq-arrange-done" onclick="aqArrangePlants(false)">Done</button></div>` : ''}
     ${!compact && !scape && fish.length && hidden ? `<div class="aq-scene-note">${hidden === 1 ? '1 species without a picture yet isn\'t' : `${hidden} species without pictures yet aren't`} shown</div>` : ''}
-    ${!compact && !scape && !arranging ? `<button class="aq-scape-open" onclick="aqOpenAquascape()">🪴 Aquascape</button>` : ''}`;
+    ${!compact && !scape && !arranging ? `<button class="aq-scape-open" onclick="aqOpenAquascape()">Aquascape</button>` : ''}`;
 }
 
 /** Tap a swimmer: a bubble with its name (or its species if it has no name). */

@@ -196,7 +196,7 @@ async function aqOpenWrapped(tankId) {
   const tank = aqTankById(tankId || _aqOpenTankId); if (!tank) return;
   const year = aqWrappedYear();
   AQ_HOST.local.set(`wrapped:${tank.id}:${year}`, 'seen');
-  AQ_HOST.toast('🎁 Wrapping your year…');
+  AQ_HOST.toast('Wrapping your year…');
   try {
     const snap = typeof _aqSnapScene === 'function' ? _aqSnapScene(tank) : null;   // the tank as it is now, for the year card
     const stats = aqWrappedStats(tank, await aqYearLogs(tank), year);
@@ -214,8 +214,8 @@ function _aqWrappedShow(tank, canvas, year) {
   el.innerHTML = `
     <div class="aq-wrapped-box">
       <div class="aq-feed-sched aq-wrapped-tabs" role="tablist">
-        <button data-v="stats" class="active" onclick="aqWrappedSwitch('stats')">🎁 The numbers</button>
-        <button data-v="card" onclick="aqWrappedSwitch('card')">🖼️ Year card</button>
+        <button data-v="stats" class="active" onclick="aqWrappedSwitch('stats')">The numbers</button>
+        <button data-v="card" onclick="aqWrappedSwitch('card')">Year card</button>
       </div>
       <img src="${canvas.toDataURL('image/png')}" alt="${aqEsc(tank.name || 'Tank')}: ${year} in review">
       <div class="aq-wrapped-actions">
@@ -236,7 +236,7 @@ async function aqShareWrapped() {
   const blob = await new Promise(res => w.canvas.toBlob(res, 'image/png'));
   const name = `${String(w.tank.name || 'tank').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tank'}-${w.year}-${w.view === 'card' ? 'year-card' : 'wrapped'}.png`;
   const how = await aqShareOrDownload(blob, name, `${w.tank.name} · ${w.year} Tank Wrapped`);
-  if (how === 'downloaded') AQ_HOST.toast('🎁 Picture saved to your downloads');
+  if (how === 'downloaded') AQ_HOST.toast('Picture saved to your downloads');
 }
 
 /** The Tank tab banner, in December and January until opened or dismissed. */
@@ -245,7 +245,7 @@ function aqWrappedBannerHtml(tank) {
   if (!aqWrappedSeason() || AQ_HOST.local.get(`wrapped:${tank.id}:${year}`)) return '';
   return `
     <div class="aq-nudge aq-wrapped-banner" onclick="aqOpenWrapped('${tank.id}')" role="button">
-      <span class="aq-nudge-icon">🎁</span><span class="aq-nudge-text"><b>Your ${year} Tank Wrapped is ready</b></span>
+      <span class="aq-nudge-icon">${aqIcon('gift')}</span><span class="aq-nudge-text"><b>Your ${year} Tank Wrapped is ready</b></span>
       <span class="aq-nudge-btn">See it</span>
       <button class="aq-wrapped-x" onclick="event.stopPropagation(); aqDismissWrapped('${tank.id}')" aria-label="Not now">✕</button>
     </div>`;
@@ -254,7 +254,7 @@ function aqWrappedBannerHtml(tank) {
 function aqDismissWrapped(tankId) {
   AQ_HOST.local.set(`wrapped:${tankId}:${aqWrappedYear()}`, 'dismissed');
   if (typeof aqRenderTank === 'function') aqRenderTank();
-  AQ_HOST.toast('🎁 It\'s in History whenever you want it');
+  AQ_HOST.toast('It\'s in History whenever you want it');
 }
 
 Object.assign(window, { aqYearLogs, aqYearCardCanvas, aqWrappedSwitch, aqWrappedYear, aqWrappedStats, aqWrappedTiles, aqWrappedCanvas, aqOpenWrapped, aqShareWrapped, aqWrappedBannerHtml, aqDismissWrapped,
