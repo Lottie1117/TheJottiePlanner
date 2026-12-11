@@ -217,6 +217,38 @@ function aqFoodAmount(name, tank) {
   const a = (aqFoodInfoMap()[name] || {}).amount || {};
   return (tank && a[tank.id]) || '';
 }
+// ── Use-by dates: quiet until the last month ────────────────────
+// Only from what's on your tub: its best-before date and "use within X months of opening".
+// With neither, nothing is ever shown.
+const AQ_USE_WITHIN = [0, 1, 3, 6, 12];   // months; 0 = not printed
+function _aqDayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function aqAddMonthsKey(key, months) {
+  const d = new Date(key + 'T12:00:00'), day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + months);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return _aqDayKey(d);
+}
+/** { by, soon (within a month), past, fromOpened } or null when there's nothing to go on. */
+function aqUseBy({ opened, bestBefore, useWithin }, today) {
+  const dates = [];
+  if (bestBefore) dates.push([bestBefore, false]);
+  if (opened && Number(useWithin) > 0) dates.push([aqAddMonthsKey(opened, Number(useWithin)), true]);
+  if (!dates.length) return null;
+  const [by, fromOpened] = dates.sort((a, b) => a[0] < b[0] ? -1 : 1)[0];
+  today = today || _aqDayKey(new Date());
+  return { by, fromOpened, past: today > by, soon: today <= by && today >= aqAddMonthsKey(by, -1) };
+}
+function aqFoodUseBy(name, today) {
+  const i = aqFoodInfoMap()[name] || {};
+  return aqUseBy({ opened: aqFoodOpenedMap()[name], bestBefore: i.bestBefore, useWithin: i.useWithin }, today);
+}
+function aqProductUseBy(p, today) { return p ? aqUseBy({ opened: p.openedOn, bestBefore: p.bestBefore, useWithin: p.useWithin }, today) : null; }
+/** Foods and products to top up: within a month of their date, or past it. */
+function aqToTopUp(today) {
+  const due = u => u && (u.soon || u.past);
+  return [...aqFoods().filter(f => due(aqFoodUseBy(f, today))), ...AQ_STATE.products.filter(p => due(aqProductUseBy(p, today))).map(p => p.name)];
+}
+
 /** A food or product saved with `tankIds` is only used in those tanks; none saved = every tank. */
 function aqUsedIn(tankIds, tank) { return !Array.isArray(tankIds) || !tank || tankIds.includes(tank.id); }
 /**
@@ -629,4 +661,4 @@ window.aqDeleteLogEntry = aqDeleteLogEntry;
 window.aqUpdateLogEntry = aqUpdateLogEntry;
 window.aqLogActivity = aqLogActivity;
 Object.assign(window, { aqAway, aqIsFastDay, aqStartHoliday, aqEndHoliday });
-Object.assign(window, { aqFoods, aqFoodOpenedMap, aqFoodNudgeOn });
+Object.assign(window, { aqFoods, aqFoodOpenedMap, aqFoodNudgeOn, AQ_USE_WITHIN, aqAddMonthsKey, aqUseBy, aqFoodUseBy, aqProductUseBy, aqToTopUp });

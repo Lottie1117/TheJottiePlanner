@@ -174,6 +174,7 @@ function aqOpenProductSheet(editId, presetType) {
   document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
   const op = document.getElementById('aq-pr-opened');
   op.value = p ? (p.openedOn || '') : _aqKey(new Date()); op.max = _aqKey(new Date());
+  document.getElementById('aq-pr-bb').value = p ? (p.bestBefore || '') : '';
   document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
   _aqPr.tanks = p && Array.isArray(p.tankIds) ? [...p.tankIds]
     : !p && AQ_STATE.tanks.length > 1 && typeof _aqSupFilter !== 'undefined' && _aqSupFilter && !_aqOpenTankId ? [_aqSupFilter] : null;
@@ -233,6 +234,7 @@ function aqSubmitProduct() {
     perLitres: aqVolToL(document.getElementById('aq-pr-litres').value),
     note: document.getElementById('aq-pr-note').value.trim(),
     openedOn: document.getElementById('aq-pr-opened').value || null,
+    bestBefore: document.getElementById('aq-pr-bb').value || null,
     tankIds: _aqPr.tanks ? [..._aqPr.tanks] : null,
   };
   const condFor = data.type === 'conditioner' ? _aqPr.cond.filter(id => aqUsedIn(data.tankIds, { id })) : [];

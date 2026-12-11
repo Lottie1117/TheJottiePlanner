@@ -665,6 +665,24 @@ test('supplies: food types and how much per feed reach the sitter sheet', () => 
   assert.equal(aq.aqIsFastDay(tank60({ awayUntil: '2999-01-01', holidayFeeding: 'sitter' })), false);
 });
 
+test('supplies: use-by dates stay quiet until the last month', () => {
+  const { aq } = load();
+  const today = '2026-12-11';
+  assert.equal(aq.aqUseBy({ opened: '2026-01-01' }, today), null, 'an opened date alone never nags');
+  assert.equal(aq.aqAddMonthsKey('2026-08-31', 6), '2027-02-28', 'month ends are kept in range');
+  const far = aq.aqUseBy({ opened: '2026-10-01', useWithin: 6 }, today);
+  assert.equal(far.by, '2027-04-01'); assert.equal(far.soon, false); assert.equal(far.past, false);
+  const soon = aq.aqUseBy({ opened: '2026-06-20', useWithin: 6 }, today);
+  assert.equal(soon.by, '2026-12-20'); assert.equal(soon.soon, true);
+  const both = aq.aqUseBy({ opened: '2026-06-20', useWithin: 6, bestBefore: '2026-12-01' }, today);
+  assert.equal(both.by, '2026-12-01', 'the earlier date wins'); assert.equal(both.past, true); assert.equal(both.fromOpened, false);
+  assert.equal(aq.aqUseBy({ bestBefore: '2027-01-11' }, today).soon, true, 'a month before counts');
+  assert.equal(aq.aqUseBy({ bestBefore: '2027-01-12' }, today).soon, false);
+  aq.AQ_STATE.tanks = [tank60({ foods: ['Flakes', 'Pellets'], foodOpened: { Flakes: '2026-06-20', Pellets: '2026-06-20' }, foodInfo: { Flakes: { useWithin: 6 } } })];
+  aq.AQ_STATE.products = [{ id: 'p', name: 'Prime', bestBefore: '2026-12-30' }, { id: 'q', name: 'Ferts' }];
+  assert.deepEqual([...aq.aqToTopUp(today)], ['Flakes', 'Prime']);
+});
+
 // ── Fin cards ─────────────────────────────────────────────────────
 test('care days add up once a day and never reset', async () => {
   const { aq, patches } = load();
