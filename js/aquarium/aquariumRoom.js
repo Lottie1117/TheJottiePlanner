@@ -328,7 +328,7 @@ function _aqHolidayFeedingHtml() {
   const who = aqHolidayFeeding();
   const note = who === 'sitter' ? `
       <div class="aq-hint">Make them a simple one-page guide: what to feed each day, a quick look at the tank and when to call you.</div>
-      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Make their fish-sitter sheet</button>`
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 ${(aqSitterSaved() || {}).current ? 'Open' : 'Make'} their fish-sitter sheet</button>`
     : who === 'fast' ? `
       <div class="aq-hint">While you're away, feeding counts as a fast day in every tank, so nothing shows as missed.</div>`
     : who === 'feeder' ? `

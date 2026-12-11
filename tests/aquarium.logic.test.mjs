@@ -707,6 +707,20 @@ test('sitter sheet: change one day, and a simple pill box', () => {
   assert.equal(box.grid, null);
 });
 
+test('sitter sheet: kept until its last day, then offered again', () => {
+  const { aq } = load();
+  const sit = (to, made) => ({ made, from: '2026-12-01', to });
+  const a = tank60({ id: 'a', sitter: sit('2026-12-16', '2026-12-10') }), b = tank60({ id: 'b', sitter: sit('2026-12-16', '2026-12-10') });
+  const c = tank60({ id: 'c', sitter: sit('2026-11-02', '2026-10-28') }), d = tank60({ id: 'd', sitter: { from: '2026-12-01', to: '2026-12-30' } });
+  aq.AQ_STATE.tanks = [a, b, c, d];
+  const now = aq.aqSitterSaved(null, '2026-12-11');
+  assert.deepEqual([...now.ids], ['a', 'b'], 'the latest sheet, with every tank on it');
+  assert.equal(now.current, true);
+  assert.equal(aq.aqSitterSaved(null, '2026-12-17').current, false, 'after the last day: offered as last time');
+  assert.deepEqual([...aq.aqSitterSaved(['c'], '2026-12-11').ids], ['c'], 'from inside a tank: that tank\'s sheet');
+  assert.equal(aq.aqSitterSaved(['d'], '2026-12-11'), null, 'never previewed: not saved');
+});
+
 test('friendly "ago": days, then weeks, then months', () => {
   const { aq } = load();
   const ago = d => ({ toDate: () => { const x = new Date(); x.setDate(x.getDate() - d); return x; } });

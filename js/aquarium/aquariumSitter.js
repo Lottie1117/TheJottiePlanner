@@ -15,7 +15,7 @@
  *   tank.sitter = { amount, dayEdits: { [plan]: { [day]: { feeds: [{ label, foods, amt: { food: text } }] } | { text } } } (sheet only), checksOff: [ids], checksExtra, light: { mode: 'timer'|'manual', on, off },
  *                   jobs: [taskIds], fish: bool,
  *                   // the same on every tank on the sheet:
- *                   from, to, plan, callOff: [ids], callExtra, notes, contactName, contactPhone, contact2Name, contact2Phone }
+ *                   made (the day you first previewed it: the sheet is kept until `to`), from, to, plan, callOff: [ids], callExtra, notes, contactName, contactPhone, contact2Name, contact2Phone }
  */
 
 const AQ_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -183,7 +183,7 @@ const AQ_SIT_CALL = [
 ];
 function _aqSitterShared(tanks) {
   const has = k => (tanks.map(_aqSitter).find(x => x[k] != null && x[k] !== '') || {})[k];
-  return { from: has('from') || '', to: has('to') || '', plan: has('plan') || 'same', callOff: has('callOff') || [], callExtra: has('callExtra') || '',
+  return { made: has('made') || '', from: has('from') || '', to: has('to') || '', plan: has('plan') || 'same', callOff: has('callOff') || [], callExtra: has('callExtra') || '',
     notes: has('notes') || '', contactName: has('contactName') || '', contactPhone: has('contactPhone') || '',
     contact2Name: has('contact2Name') || '', contact2Phone: has('contact2Phone') || '' };
 }
@@ -257,8 +257,25 @@ function aqSitterText(tanks, feedsMap) {
     .join('\n').trim() + '\n\nThank you for looking after them! 🫧';
 }
 
+// ── Your saved sheet ─────────────────────────────────────────────
+/**
+ * The sheet you made last (or the one `ids` are on): { ids, from, to, current }. Kept in the app
+ * until its last day (current), then offered as "Same as last time" when you make the next one.
+ */
+function aqSitterSaved(ids, today) {
+  today = today || AQ_HOST.todayKey();
+  const made = AQ_STATE.tanks.filter(t => _aqSitter(t).made && _aqSitter(t).to);
+  if (!made.length) return null;
+  const pick = (ids || []).length ? made.filter(t => ids.includes(t.id)) : made;
+  if (!pick.length) return null;
+  const to = pick.map(t => _aqSitter(t).to).sort().pop();
+  const tanks = made.filter(t => _aqSitter(t).to === to);
+  const sh = _aqSitterShared(tanks);
+  return { ids: tanks.map(t => t.id), from: sh.from, to, current: to >= today };
+}
+
 // ── The steps ────────────────────────────────────────────────────
-const _aqSit = { ids: [], step: 0, extras: false, preview: null, day: null };
+const _aqSit = { ids: [], step: 0, extras: false, preview: null, day: null, again: null };   // again: 'same' | 'fresh' while asking how to start
 let _aqSitFeeds = {};   // tankId → recent feed entries
 
 function _aqSitSteps() { return [...(AQ_STATE.tanks.length > 1 ? ['tanks'] : []), 'dates', 'plan', 'feed', 'checks', 'call', 'preview']; }
@@ -270,12 +287,40 @@ function aqOpenSitterSheet(ids) {
   const all = AQ_STATE.tanks.map(t => t.id);
   _aqSit.ids = (ids || []).filter(id => all.includes(id));
   if (all.length === 1) _aqSit.ids = all;
-  const steps = _aqSitSteps();
-  _aqSit.step = _aqSit.ids.length ? steps.indexOf('dates') : 0;
-  _aqSit.extras = false; _aqSit.preview = null; _aqSit.day = null;
+  _aqSit.extras = false; _aqSit.preview = null; _aqSit.day = null; _aqSit.again = null;
+  const saved = aqSitterSaved(_aqSit.ids);
+  const steps = () => _aqSitSteps();
+  if (saved && saved.current) {
+    // Still in use: straight to it, ready to share or change
+    _aqSit.ids = saved.ids; _aqSit.step = steps().indexOf('preview');
+  } else if (saved) {
+    // Made one before: same as last time, or start from scratch?
+    _aqSit.ids = saved.ids; _aqSit.again = 'same'; _aqSit.step = 0;
+  } else if (_aqSit.ids.length) _aqSit.step = steps().indexOf('dates');
+  else {
+    // From the Fish Room: the tanks you were last making a sheet for are already picked
+    _aqSit.ids = AQ_STATE.tanks.filter(t => Object.keys(_aqSitter(t)).length).map(t => t.id);
+    _aqSit.step = 0;
+  }
   _aqOpenSheet('aquarium-sitter', '📋 Fish-sitter sheet');
   _aqSitLoadFeeds();
-  _aqSitPrefillDates();
+  if (!_aqSit.again) _aqSitPrefillDates();
+  aqRenderSitterSheet(true);
+}
+
+/** "Start a new sheet" from the saved one. */
+function aqSitterStartAgain() { _aqSit.again = 'same'; _aqSit.preview = null; aqRenderSitterSheet(true); }
+function aqSitterAgainPick(v) { _aqSit.again = v; aqRenderSitterSheet(true); }
+/** Same as last time: keep everything but the dates (and the day-by-day changes made for them). From scratch: clear it all. */
+async function aqSitterAgainGo() {
+  const how = _aqSit.again, tanks = _aqSitterTanks();
+  const patch = how === 'fresh' ? { sitter: AQ_HOST.deleteField() }
+    : { 'sitter.plan': _aqSitterShared(tanks).plan, 'sitter.made': AQ_HOST.deleteField(), 'sitter.from': AQ_HOST.deleteField(), 'sitter.to': AQ_HOST.deleteField(), 'sitter.dayEdits': AQ_HOST.deleteField() };
+  try { await _aqSitTrack(Promise.all(tanks.map(t => aqUpdateTank(t.id, patch)))); }
+  catch (e) { AQ_HOST.toast('⚠️ Could not save'); return; }
+  _aqSit.again = null; _aqSit.preview = null;
+  if (how === 'fresh' && AQ_STATE.tanks.length > 1) { _aqSit.ids = []; _aqSit.step = 0; }
+  else { _aqSit.step = _aqSitSteps().indexOf('dates'); _aqSitPrefillDates(); }
   aqRenderSitterSheet(true);
 }
 
@@ -314,9 +359,19 @@ function aqSitterGo(delta) {
     if (!aqSitterDays(sh.from, sh.to).length) { AQ_HOST.toast('Pick the first and last day they\'re looking after them'); return; }
   }
   _aqSit.step = Math.max(0, Math.min(steps.length - 1, _aqSit.step + delta));
-  if (steps[_aqSit.step] === 'preview') _aqSit.preview = null;
+  if (steps[_aqSit.step] === 'preview') { _aqSit.preview = null; _aqSitMarkMade(); }
   aqRenderSitterSheet(true);
   const sheet = document.getElementById('aq-sitter-sheet'); if (sheet) sheet.scrollIntoView({ block: 'start' });
+}
+/** Reaching the preview saves the sheet in the app until its last day. */
+function _aqSitMarkMade() { if (!_aqSitterShared(_aqSitterTanks()).made) aqSitterSetShared({ made: AQ_HOST.todayKey() }); }
+/** Changing a saved sheet: straight back to it from any step. */
+function aqSitterBackToSheet() {
+  _aqSitterFlush(); if (_aqSit.day) aqSitterDaySave();
+  const sh = _aqSitterShared(_aqSitterTanks());
+  if (!aqSitterDays(sh.from, sh.to).length) { AQ_HOST.toast('Pick the first and last day they\'re looking after them'); return; }
+  _aqSit.step = _aqSitSteps().indexOf('preview'); _aqSit.preview = null;
+  aqRenderSitterSheet(true);
 }
 function aqSitterJump(step) { _aqSitterFlush(); if (_aqSit.day) aqSitterDaySave(); const i = _aqSitSteps().indexOf(step); if (i >= 0) { _aqSit.step = i; aqRenderSitterSheet(true); } }
 function aqSitterToggleExtras() { _aqSit.extras = !_aqSit.extras; aqRenderSitterSheet(true); }
@@ -353,6 +408,22 @@ function aqRenderSitterSheet(force) {
       <div class="aq-sit-add"><input type="text" id="${id}" class="aq-sitter-in" placeholder="${aqEsc(ph)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="aqSitterAddLine('${tankId}', '${key}', '${id}')">
         <button type="button" class="aq-btn-ghost" onclick="aqSitterAddLine('${tankId}', '${key}', '${id}')">＋ Add</button></div>`; };
   let body = '';
+
+  if (_aqSit.again) {
+    const last = aqSitterSaved(_aqSit.ids), when = last && last.from ? `${_aqSitLong(last.from)} – ${_aqSitLong(last.to)}` : '';
+    const opt = (id, title, desc) => `
+        <button type="button" class="aq-sit-opt aq-sit-radio${_aqSit.again === id ? ' on' : ''}" role="radio" aria-checked="${_aqSit.again === id}" onclick="aqSitterAgainPick('${id}')">
+          <span class="aq-sit-mark" aria-hidden="true"></span><span class="aq-sit-opt-txt"><b>${title}</b><small>${desc}</small></span></button>`;
+    el.innerHTML = `
+      <div class="aq-sit-title">New fish-sitter sheet</div>
+      <div class="aq-hint" style="margin-top:0">${when ? `Your last sheet was for ${aqEsc(when)}${many ? ` (${aqEsc(tanks.map(t => t.name || 'Tank').join(', '))})` : ''}.` : 'You\'ve made a sheet before.'}</div>
+      <div class="aq-sit-opts" role="radiogroup" aria-label="How to start">
+        ${opt('same', 'Same as last time', 'Keeps the tanks, how they feed, the daily checks, call me if, contacts and notes. You just pick the new dates.')}
+        ${opt('fresh', 'Start from scratch', 'A blank sheet. Everything from last time is cleared.')}
+      </div>
+      <div class="aq-sit-nav"><button class="aq-btn-primary" onclick="aqSitterAgainGo()">Next</button></div>`;
+    return;
+  }
 
   if (step === 'tanks') {
     body = `
@@ -438,12 +509,14 @@ function aqRenderSitterSheet(force) {
       <textarea class="aq-sitter-in" rows="3" placeholder="Where the food is, where the spare key is…" onchange="aqSitterSetShared({ notes: this.value })">${aqEsc(sh.notes)}</textarea>`;
   } else if (step === 'preview') {
     body = `
+      <div class="aq-sit-saved">✅ Saved in the app until ${aqEsc(sh.to ? _aqSitLong(sh.to) : 'the last day')}. Open 📋 Sitter sheet any time to share it again or make changes.</div>
       <div class="aq-sit-preview" id="aq-sit-preview">${_aqSit.preview ? `<img src="${_aqSit.preview}" alt="Your fish-sitter sheet">` : '<div class="aq-loading">Making your sheet…</div>'}</div>
       <div class="aq-sitter-btns">
         <button class="aq-btn-primary" onclick="aqShareSitterPicture()">🖼 Share as picture</button>
         <button class="aq-btn-ghost" onclick="aqShareSitterText()">💬 Share as text</button>
       </div>
-      <div class="aq-sit-edit"><span>Make changes:</span>${steps.filter(x => x !== 'preview').map(x => `<button class="aq-link-btn" onclick="aqSitterJump('${x}')">${AQ_SIT_STEP_TITLE[x].replace('…', '')}</button>`).join('')}</div>`;
+      <div class="aq-sit-edit"><span>Make changes:</span>${steps.filter(x => x !== 'preview').map(x => `<button class="aq-link-btn" onclick="aqSitterJump('${x}')">${AQ_SIT_STEP_TITLE[x].replace('…', '')}</button>`).join('')}</div>
+      <button class="aq-link-btn aq-sit-new" onclick="aqSitterStartAgain()">＋ Start a new sheet</button>`;
     if (!_aqSit.preview) _aqSitMakePreview();
   }
 
@@ -455,8 +528,9 @@ function aqRenderSitterSheet(force) {
     ${step === 'preview' ? `<button class="aq-link-btn aq-sit-back" onclick="aqSitterGo(-1)">‹ Back</button>` : `
     <div class="aq-sit-nav">
       ${i > 0 ? '<button class="aq-btn-ghost" onclick="aqSitterGo(-1)">‹ Back</button>' : ''}
-      <button class="aq-btn-primary" onclick="aqSitterGo(1)"${step === 'tanks' && !_aqSit.ids.length ? ' disabled' : ''}>${steps[i + 1] === 'preview' ? 'Preview' : 'Next'}</button>
-    </div>`}`;
+      <button class="aq-btn-primary" onclick="aqSitterGo(1)"${step === 'tanks' && !_aqSit.ids.length ? ' disabled' : ''}>${steps[i + 1] === 'preview' ? (sh.made ? 'Done' : 'Preview') : 'Next'}</button>
+    </div>
+    ${sh.made && steps[i + 1] !== 'preview' && _aqSit.ids.length ? '<button class="aq-link-btn aq-sit-back" onclick="aqSitterBackToSheet()">✓ Done, back to the sheet</button>' : ''}`}`;
 }
 
 const _aqSitTime = v => /^\d\d:\d\d$/.test(v || '') ? v : '';
@@ -787,4 +861,4 @@ Object.assign(window, { aqSitterSections, aqSitterTankSections, aqSitterSheetSec
   aqSitterPickTank, aqSitterSet, aqSitterSetShared, aqSitterToggle, aqShareSitterText, aqShareSitterPicture, aqSitterCanvas,
   aqSitterDays, aqSitterRotation, aqSitterFeedPlan, aqSitterFeeding, aqSitterFeedWhat, aqSitterDayRows, aqSitterPlan, aqSitterDayOpen, aqSitterDayFood, aqSitterDayAmt,
   aqSitterDayAmtText, aqSitterDayWrite, aqSitterDayText, aqSitterDayCancel, aqSitterDaySave, aqSitterDayReset, aqSitterDayResetAll, aqSitterAddLine, aqSitterRemoveLine, aqSitterChecks, aqSitterChecksFor, aqSitterGo, aqSitterJump,
-  aqSitterToggleExtras, aqSitterLight, aqSitterCallToggle });
+  aqSitterToggleExtras, aqSitterLight, aqSitterCallToggle, aqSitterSaved, aqSitterBackToSheet, aqSitterStartAgain, aqSitterAgainPick, aqSitterAgainGo });
