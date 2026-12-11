@@ -1951,3 +1951,52 @@ html.dark .aq-sheet .aq-sheet-close { background: rgba(255,255,255,.12); color: 
 .aq-sit-edit-btns .aq-btn-primary { flex: 1; margin: 0; }
 .aq-sit-edit-btns .aq-btn-ghost { flex: none !important; height: 44px; }
 .aq-dose-details { margin-top: 6px; font-size: 14px; }
+
+/* ── Sitter sheet: tap-to-pick rows, how they feed, day by day ── */
+.aq-sit-opts { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.aq-sit-opt { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 14px;
+  border: 1.5px solid var(--border); background: var(--card, transparent); color: var(--text); font: inherit; font-size: 15px; line-height: 1.35; cursor: pointer; box-sizing: border-box; }
+.aq-sit-opt.on { border-color: var(--sg-aqua-t, var(--aq-blue)); background: var(--sg-glass, rgba(14,107,131,.06)); }
+.aq-sit-mark { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px; border: 2px solid var(--border); box-sizing: border-box; display: grid; place-items: center; }
+.aq-sit-opt.on .aq-sit-mark { border-color: var(--sg-aqua-t, var(--aq-blue)); background: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-sit-opt.on .aq-sit-mark::after { content: '✓'; color: #fff; font-size: 13px; font-weight: 900; line-height: 1; }
+.aq-sit-radio .aq-sit-mark { border-radius: 50%; }
+.aq-sit-radio.on .aq-sit-mark { background: none; }
+.aq-sit-radio.on .aq-sit-mark::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-sit-opt-txt { flex: 1; min-width: 0; }
+.aq-sit-opt-txt b { display: block; font-size: 16px; font-weight: 800; margin-bottom: 3px; }
+.aq-sit-opt-txt small { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.aq-sit-tip { display: block; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(14,107,131,.07); font-size: 13.5px; line-height: 1.4; color: var(--text); }
+.aq-sit-own { align-items: center; }
+.aq-sit-x { flex: none; width: 32px; height: 32px; margin: -6px -6px -6px 0; border: none; background: none; color: var(--muted); font-size: 15px; cursor: pointer; border-radius: 50%; }
+.aq-sit-add { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; }
+.aq-sit-add .aq-sitter-in { margin: 0; flex: 1; }
+.aq-sit-add .aq-btn-ghost { flex: none !important; height: 44px; white-space: nowrap; }
+.aq-sit-light { margin: -2px 0 4px 34px; }
+.aq-sit-planline { font-size: 13.5px; color: var(--muted); margin: -2px 0 8px; }
+.aq-sit-planline .aq-link-btn { padding: 0; font-size: 13.5px; }
+.aq-sit-days { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
+.aq-sit-day { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--sg-glass-b, var(--border));
+  background: var(--sg-glass, rgba(14,107,131,.06)); color: var(--text); font: inherit; cursor: pointer; box-sizing: border-box; }
+.aq-sit-day.none { background: rgba(0,0,0,.03); }
+.aq-sit-day-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.aq-sit-day-head b { font-size: 14px; color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-sit-day-go { margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; }
+.aq-sit-changed { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(14,107,131,.12); color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-sit-day-row { display: flex; gap: 10px; font-size: 14px; line-height: 1.4; padding: 3px 0; }
+.aq-sit-day-row + .aq-sit-day-row { border-top: 1px solid var(--border); margin-top: 3px; padding-top: 6px; }
+.aq-sit-day-row.none { color: var(--muted); }
+.aq-sit-when { flex: none; width: 86px; font-weight: 700; color: var(--muted); font-size: 13px; }
+.aq-sit-resetall { font-size: 13px; padding: 0; margin: -2px 0 8px; }
+.aq-sit-dayedit { padding: 12px; border-radius: 14px; border: 1.5px solid var(--sg-aqua-t, var(--aq-blue)); background: var(--card, transparent); }
+.aq-sit-dayedit .aq-chips { margin: 4px 0 8px; }
+.aq-sit-dayedit .aq-hint { margin: 6px 0; }
+.aq-sit-when-head { font-size: 13px; font-weight: 800; color: var(--text); margin: 10px 0 2px; padding-top: 8px; border-top: 1px solid var(--border); }
+.aq-sit-when-head:first-of-type { border-top: none; padding-top: 0; margin-top: 4px; }
+.aq-sit-nofood { color: var(--muted); }
+.aq-sit-amt { margin: 4px 0 10px; }
+.aq-sit-amt-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.aq-sit-amt-seg { margin-bottom: 6px; }
+.aq-sit-amt-seg button { font-size: 12.5px; white-space: normal; line-height: 1.25; }
+.aq-sit-amt-in, .aq-sit-day-text { margin-bottom: 4px; }
+.aq-sit-day-text { width: 100%; min-height: 80px; resize: none; overflow: hidden; font-size: 14px; line-height: 1.45; }

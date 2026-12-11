@@ -2,7 +2,7 @@
  * Aquarium — Fish-sitter sheet
  * ─────────────────────────────
  * A simple one-page guide for whoever looks after the tanks while you're away,
- * made step by step: which tanks → how long → feeding → daily checks → call me if → preview.
+ * made step by step: which tanks → how long → how they feed → feeding → daily checks → call me if → preview.
  * Assumes the sitter isn't a fishkeeper: feeding and a few glances, nothing more
  * unless you add jobs as an optional extra.
  *
@@ -12,7 +12,7 @@
  *   Daily checks come from each tank's equipment (filter flowing, air pump bubbling,
  *   thermometer in range, lights). Shared as text or a picture after a preview.
  *
- *   tank.sitter = { amount, feedEdit: { plan, text } (your own wording, sheet only), checksOff: [ids], checksExtra, light: { mode: 'timer'|'manual', on, off },
+ *   tank.sitter = { amount, dayEdits: { [plan]: { [day]: { feeds: [{ label, foods, amt: { food: text } }] } | { text } } } (sheet only), checksOff: [ids], checksExtra, light: { mode: 'timer'|'manual', on, off },
  *                   jobs: [taskIds], fish: bool,
  *                   // the same on every tank on the sheet:
  *                   from, to, plan, callOff: [ids], callExtra, notes, contactName, contactPhone, contact2Name, contact2Phone }
@@ -21,9 +21,9 @@
 const AQ_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const AQ_SIT_WINDOW_DAYS = 14;
 const AQ_SIT_PLANS = [
-  ['same', 'Usual routine', 'Feeds as you usually do, mixing foods the way you have been.'],
-  ['alt', 'Every other day', 'Common hobby practice: a little less food while you\'re away is safer than too much, so many keepers ask sitters to feed every other day.'],
-  ['box', 'Pre-portioned', 'Tip: before you go, fill a pill box with each day\'s dry food for each tank. The sitter just tips in that day\'s compartment: no measuring, no overfeeding.'],
+  ['same', 'Usual routine', 'They feed the way you do, mixing foods the way you have been lately.', ''],
+  ['alt', 'Every other day', 'They feed on alternate days.', 'Common hobby practice: a little less food while you\'re away is safer than too much, so many keepers ask sitters to feed every other day.'],
+  ['box', 'Pre-portioned', 'You fill a pill box before you go. They open that day\'s compartment (AM or PM if your box has them) and tip it into the tank.', 'Tip: no measuring means no overfeeding. Only dry food goes in a pill box, so frozen and live food are left out.'],
 ];
 
 function _aqSitter(tank) { return (tank && tank.sitter) || {}; }
@@ -60,21 +60,67 @@ function aqSitterRotation(tank, feeds) {
 
 function _aqSitFast(tank) { return tank.fastWeekday != null && tank.fastWeekday !== '' ? Number(tank.fastWeekday) : null; }
 
-/** What goes in each day: [{ key, text, none?, box? }]. For 'box', `box` is what you put in that day's compartment. */
+/**
+ * What goes in each day: [{ key, feeds: [{ label, foods, amt }], text, none?, fast?, box?, own?, edited? }].
+ * `feeds` is each feed that day (Morning and Evening when they're fed twice); `foods: null` means
+ * "their usual food" (no foods in Supplies yet). Your own changes to a day (tank.sitter.dayEdits[plan][day])
+ * replace what's recommended: other foods or amounts, or your own words (`own`). For 'box', `box` is
+ * what you put in that day's compartment.
+ */
 function aqSitterFeedPlan(tank, days, plan, feeds) {
   const { rotation } = aqSitterRotation(tank, feeds);
   // Only dry food can sit in a pill box
   const rot = plan === 'box' ? rotation.map(r => r.filter(f => aqFoodType(f) === 'dry')).filter(r => r.length) : rotation;
   const per = aqFeedTarget(tank), fast = _aqSitFast(tank);
+  const edits = ((_aqSitter(tank).dayEdits || {})[plan]) || {};
   let n = 0, fedDays = 0;
-  const withAmt = f => plan === 'box' || !aqFoodAmount(f, tank) ? f : `${f} (${aqFoodAmount(f, tank)})`;
-  const next = () => rot.length ? rot[n++ % rot.length].map(withAmt).join(' + ') : 'Their usual food';
+  const next = () => rot.length ? [...rot[n++ % rot.length]] : null;
   return days.map(key => {
-    if (fast === _aqSitDate(key).getDay()) return { key, text: 'No food (fast day)', none: true };
-    if (plan === 'alt') return fedDays++ % 2 === 0 ? { key, text: next() } : { key, text: 'No food today', none: true };
-    if (plan === 'box') return { key, text: 'That day\'s box', box: next() };
-    if (per === 2) { const a = next(), b = next(); return { key, text: a === b ? `Morning and evening: ${a}` : `Morning: ${a}\nEvening: ${b}` }; }
-    return { key, text: next() };
+    let cell;
+    if (fast === _aqSitDate(key).getDay()) cell = { key, feeds: [], none: true, fast: true };
+    else if (plan === 'alt') cell = fedDays++ % 2 === 0 ? { key, feeds: [{ label: null, foods: next() }] } : { key, feeds: [], none: true };
+    else if (plan !== 'alt' && per === 2) cell = { key, feeds: [{ label: 'Morning', foods: next() }, { label: 'Evening', foods: next() }] };
+    else cell = { key, feeds: [{ label: null, foods: next() }] };
+    const ed = edits[key];
+    if (ed && ed.text && String(ed.text).trim()) cell = { key, feeds: [], own: String(ed.text).trim(), edited: true };
+    else if (ed && Array.isArray(ed.feeds)) {
+      const fs = ed.feeds.map(f => ({ label: f.label || null, foods: [...(f.foods || [])], amt: { ...(f.amt || {}) } }));
+      cell = { key, feeds: fs, none: fs.every(f => !f.foods.length), edited: true };
+    }
+    return _aqSitCellText(tank, cell, plan);
+  });
+}
+
+/** One feed in words: "Flakes (a pinch) + Bloodworms". Your own amount for that day wins over Supplies. */
+function aqSitterFeedWhat(tank, feed, withAmounts) {
+  if (!feed.foods) return 'Their usual food';
+  return feed.foods.map(f => {
+    const a = !withAmounts ? '' : feed.amt && Object.prototype.hasOwnProperty.call(feed.amt, f) ? String(feed.amt[f] || '').trim() : aqFoodAmount(f, tank);
+    return a ? `${f} (${a})` : f;
+  }).join(' + ');
+}
+
+function _aqSitCellText(tank, cell, plan) {
+  if (cell.own) return { ...cell, text: cell.own };
+  if (cell.fast) return { ...cell, text: 'No food (fast day)' };
+  if (cell.none) return plan === 'box' ? { ...cell, text: 'That day\'s box', box: '' } : { ...cell, text: 'No food today' };
+  if (plan === 'box') return { ...cell, text: 'That day\'s box', box: [...new Set(cell.feeds.flatMap(f => f.foods || []))].join(' + ') };
+  const parts = cell.feeds.map(f => aqSitterFeedWhat(tank, f, true) || 'No food');
+  if (cell.feeds.length === 2) {
+    const [a, b] = parts, [la, lb] = cell.feeds.map(f => f.label || '');
+    return { ...cell, text: a === b && la === 'Morning' && lb === 'Evening' ? `Morning and evening: ${a}` : `${la || 'First'}: ${a}\n${lb || 'Second'}: ${b}` };
+  }
+  return { ...cell, text: parts.join('\n') };
+}
+
+/** A day as rows for the feeding step: [{ label, text, none }], each feed on its own row. */
+function aqSitterDayRows(tank, cell, plan) {
+  if (cell.own) return [{ label: null, text: cell.own }];
+  if (cell.none) return [{ label: null, text: cell.text, none: true }];
+  const two = cell.feeds.length > 1;
+  return cell.feeds.map(f => {
+    const t = aqSitterFeedWhat(tank, f, true);
+    return { label: two ? f.label : null, text: t || 'No food', none: !t };
   });
 }
 
@@ -82,29 +128,26 @@ function aqSitterFeedPlan(tank, days, plan, feeds) {
 function aqSitterFeeding(tank, days, plan, feeds) {
   const s = _aqSitter(tank), per = aqFeedTarget(tank), fast = _aqSitFast(tank);
   const cells = aqSitterFeedPlan(tank, days, plan, feeds);
-  const fastLine = fast != null && cells.some(c => c.none && c.text.includes('fast')) ? `No food on ${AQ_DAYS[fast]}s (fast day)` : null;
-  // Your own wording for this plan wins (it only changes the sheet, never Supplies)
-  const ed = s.feedEdit;
-  if (ed && ed.plan === plan && String(ed.text || '').trim()) {
-    return { lines: String(ed.text).split('\n').map(l => l.trim()).filter(Boolean), grid: null, cells, edited: true };
-  }
+  const edited = cells.some(c => c.edited) || undefined;
+  const fastLine = fast != null && cells.some(c => c.fast) ? `No food on ${AQ_DAYS[fast]}s (fast day)` : null;
   const lines = [];
   if (plan === 'box') {
     lines.push(per === 2 ? 'Morning and evening: open the compartment for that day (AM or PM if your pill box has them) and tip it into the tank'
       : 'Once a day: open the compartment for that day and tip it into the tank');
     if (fastLine) lines.push(fastLine);
-    return { lines, grid: null, cells };
+    return { lines, grid: null, cells, edited };
   }
   const fed = cells.filter(c => !c.none);
   const kinds = new Set(fed.map(c => c.text));
-  if (kinds.size <= 1) {
+  if (kinds.size <= 1 && !cells.some(c => c.none && !c.fast && c.edited)) {
     const what = fed[0] ? fed[0].text.replace(/^Morning and evening: /, '') : aqSitterRotation(tank, feeds).rotation.map(r => r.join(' + ')).join(', ');
     lines.push(plan === 'alt' ? `Every other day: ${what}` : `${per === 2 ? 'Twice a day' : 'Once a day'}: ${what}`);
     if (fastLine) lines.push(fastLine);
   } else lines.push(plan === 'alt' ? 'Every other day, as below' : `${per === 2 ? 'Twice a day' : 'Once a day'}, as below`);
   const anyAmt = aqSitterRotation(tank, feeds).allowed.some(x => aqFoodAmount(x, tank));
   if (s.amount && !anyAmt) lines.push(`How much: ${s.amount}`);   // from before amounts lived on each food
-  return { lines, grid: kinds.size > 1 ? cells : null, cells };
+  const grid = kinds.size > 1 || lines[0].endsWith('as below') ? cells : null;
+  return { lines, grid, cells, edited };
 }
 
 // ── Daily checks (from the tank's equipment) ─────────────────────
@@ -211,11 +254,11 @@ function aqSitterText(tanks, feedsMap) {
 }
 
 // ── The steps ────────────────────────────────────────────────────
-const _aqSit = { ids: [], step: 0, extras: false, preview: null, editFeed: null };
+const _aqSit = { ids: [], step: 0, extras: false, preview: null, day: null };
 let _aqSitFeeds = {};   // tankId → recent feed entries
 
-function _aqSitSteps() { return [...(AQ_STATE.tanks.length > 1 ? ['tanks'] : []), 'dates', 'feed', 'checks', 'call', 'preview']; }
-const AQ_SIT_STEP_TITLE = { tanks: 'Which tanks?', dates: 'How long?', feed: 'Feeding', checks: 'A quick look each day', call: 'Call me if…', preview: 'Preview' };
+function _aqSitSteps() { return [...(AQ_STATE.tanks.length > 1 ? ['tanks'] : []), 'dates', 'plan', 'feed', 'checks', 'call', 'preview']; }
+const AQ_SIT_STEP_TITLE = { tanks: 'Which tanks?', dates: 'How long?', plan: 'How should they feed?', feed: 'Feeding', checks: 'A quick look each day', call: 'Call me if…', preview: 'Preview' };
 const _aqSitterTanks = () => AQ_STATE.tanks.filter(t => _aqSit.ids.includes(t.id));
 
 /** ids: start with these tanks (from inside a tank). From the Fish Room nothing is picked yet. */
@@ -225,7 +268,7 @@ function aqOpenSitterSheet(ids) {
   if (all.length === 1) _aqSit.ids = all;
   const steps = _aqSitSteps();
   _aqSit.step = _aqSit.ids.length ? steps.indexOf('dates') : 0;
-  _aqSit.extras = false; _aqSit.preview = null; _aqSit.editFeed = null;
+  _aqSit.extras = false; _aqSit.preview = null; _aqSit.day = null;
   _aqOpenSheet('aquarium-sitter', '📋 Fish-sitter sheet');
   _aqSitLoadFeeds();
   _aqSitPrefillDates();
@@ -258,7 +301,7 @@ function aqSitterPickTank(id) {
 
 function aqSitterGo(delta) {
   _aqSitterFlush();
-  if (_aqSit.editFeed) aqSitterFeedSave(_aqSit.editFeed);   // keep a feeding edit when moving on
+  if (_aqSit.day) aqSitterDaySave();   // keep a day you were changing when moving on
   const steps = _aqSitSteps(), cur = steps[_aqSit.step];
   if (delta > 0 && cur === 'tanks' && !_aqSit.ids.length) { AQ_HOST.toast('Pick the tanks they\'re looking after'); return; }
   if (delta > 0 && cur === 'tanks') { _aqSitLoadFeeds(); _aqSitPrefillDates(); }
@@ -271,7 +314,7 @@ function aqSitterGo(delta) {
   aqRenderSitterSheet(true);
   const sheet = document.getElementById('aq-sitter-sheet'); if (sheet) sheet.scrollIntoView({ block: 'start' });
 }
-function aqSitterJump(step) { _aqSitterFlush(); if (_aqSit.editFeed) aqSitterFeedSave(_aqSit.editFeed); const i = _aqSitSteps().indexOf(step); if (i >= 0) { _aqSit.step = i; aqRenderSitterSheet(true); } }
+function aqSitterJump(step) { _aqSitterFlush(); if (_aqSit.day) aqSitterDaySave(); const i = _aqSitSteps().indexOf(step); if (i >= 0) { _aqSit.step = i; aqRenderSitterSheet(true); } }
 function aqSitterToggleExtras() { _aqSit.extras = !_aqSit.extras; aqRenderSitterSheet(true); }
 
 // A save (e.g. leaving a text box) can redraw the sheet between pressing and releasing a
@@ -296,7 +339,15 @@ function aqRenderSitterSheet(force) {
   const chip = (on, call, label) => `<button class="aq-chip${on ? ' active' : ''}" aria-pressed="${!!on}" onclick="${call}">${aqEsc(label)}</button>`;
   const q = v => JSON.stringify(v).replace(/"/g, '&quot;');
   const tankHead = t => many ? `<div class="aq-sitter-tank">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</div>` : '';
-  const check = (on, call, label) => `<label class="aq-sitter-check"><input type="checkbox"${on ? ' checked' : ''} onchange="${call}"> <span>${aqEsc(label)}</span></label>`;
+  // Every choice is a row you tap: a round radio for one-of, a tick box for any-of
+  const tick = (on, call, label, sub) => `<button type="button" class="aq-sit-opt${on ? ' on' : ''}" role="checkbox" aria-checked="${!!on}" onclick="${call}">
+      <span class="aq-sit-mark" aria-hidden="true"></span><span class="aq-sit-opt-txt">${aqEsc(label)}${sub ? `<small>${aqEsc(sub)}</small>` : ''}</span></button>`;
+  const ownRows = (text, tankId, key) => String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map((l, i) => `
+      <div class="aq-sit-opt on aq-sit-own"><span class="aq-sit-mark" aria-hidden="true"></span><span class="aq-sit-opt-txt">${aqEsc(l)}</span>
+        <button type="button" class="aq-sit-x" onclick="aqSitterRemoveLine('${tankId}', '${key}', ${i})" aria-label="Remove ${aqEsc(l)}">✕</button></div>`).join('');
+  const addRow = (tankId, key, ph) => { const id = `aq-sit-add-${key}-${tankId || 'all'}`; return `
+      <div class="aq-sit-add"><input type="text" id="${id}" class="aq-sitter-in" placeholder="${aqEsc(ph)}" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="aqSitterAddLine('${tankId}', '${key}', '${id}')">
+        <button type="button" class="aq-btn-ghost" onclick="aqSitterAddLine('${tankId}', '${key}', '${id}')">＋ Add</button></div>`; };
   let body = '';
 
   if (step === 'tanks') {
@@ -312,46 +363,48 @@ function aqRenderSitterSheet(force) {
       </div>
       <div class="aq-feed-line">${days.length ? `That's <b>${days.length} day${days.length === 1 ? '' : 's'}</b>, ${aqEsc(_aqSitLong(days[0]))} to ${aqEsc(_aqSitLong(days[days.length - 1]))}.` : 'The days someone is popping in to look after them.'}</div>
       ${away && sh.to !== away ? `<button class="aq-link-btn" onclick="aqSitterSetShared({ from: AQ_HOST.todayKey(), to: '${away}' })">Use your holiday dates (until ${aqEsc(_aqDayTxt(away))})</button>` : ''}`;
-  } else if (step === 'feed') {
-    const days = aqSitterDays(sh.from, sh.to), plan = AQ_SIT_PLANS.find(p => p[0] === sh.plan) || AQ_SIT_PLANS[0];
+  } else if (step === 'plan') {
     body = `
-      <div class="aq-seg aq-sit-plan">${AQ_SIT_PLANS.map(([id, l]) => `<button class="${plan[0] === id ? 'active' : ''}" onclick="aqSitterSetShared({ plan: '${id}' })">${l}</button>`).join('')}</div>
-      <div class="aq-hint aq-sit-plan-hint">${aqEsc(plan[2])}</div>
-      <div class="aq-sit-found">${tanks.some(t => aqSitterRotation(t, _aqSitFeeds[t.id] || []).fromLogs)
-        ? `✨ Recommended foods and amounts, from your feed logs over the last ${AQ_SIT_WINDOW_DAYS} days. Tap ✏️ to change what the sheet says.`
-        : '✨ No feeds logged lately, so this takes turns with your foods. Tap ✏️ to change what the sheet says.'}</div>
+      <div class="aq-hint" style="margin-top:0">Pick how they'll feed. You'll see each day on the next step.</div>
+      <div class="aq-sit-opts" role="radiogroup" aria-label="How should they feed?">${AQ_SIT_PLANS.map(([id, l, d, tip]) => `
+        <button type="button" class="aq-sit-opt aq-sit-radio${sh.plan === id ? ' on' : ''}" role="radio" aria-checked="${sh.plan === id}" onclick="aqSitterPlan('${id}')">
+          <span class="aq-sit-mark" aria-hidden="true"></span>
+          <span class="aq-sit-opt-txt"><b>${aqEsc(l)}</b><small>${aqEsc(d)}</small>${tip ? `<span class="aq-sit-tip">💡 ${aqEsc(tip)}</span>` : ''}</span>
+        </button>`).join('')}</div>`;
+  } else if (step === 'feed') {
+    const days = aqSitterDays(sh.from, sh.to), plan = (AQ_SIT_PLANS.find(p => p[0] === sh.plan) || AQ_SIT_PLANS[0])[0];
+    const fromLogs = tanks.some(t => aqSitterRotation(t, _aqSitFeeds[t.id] || []).fromLogs);
+    body = `
+      <div class="aq-sit-found">✨ ${fromLogs ? 'We\'ve recommended foods for each day from your recent feeding logs.' : 'No feeds logged lately, so each day takes turns with your foods.'} Tap a day to change it if you need to.</div>
+      <div class="aq-sit-planline">${aqEsc((AQ_SIT_PLANS.find(p => p[0] === plan) || [])[1] || '')} · <button class="aq-link-btn" onclick="aqSitterJump('plan')">Change</button></div>
+      ${plan === 'box' ? '<div class="aq-hint">What to put in each day\'s compartment. The sheet just tells them to tip it in.</div>' : ''}
       ${tanks.map(t => {
-        const feeds = _aqSitFeeds[t.id] || [], rot = aqSitterRotation(t, feeds), f = aqSitterFeeding(t, days, plan[0], feeds);
-        if (_aqSit.editFeed === t.id) return `${tankHead(t)}
-        <textarea class="aq-sitter-in aq-sit-feed-edit" id="aq-sit-feed-edit" rows="${Math.min(8, Math.max(3, _aqSitFeedTxt(f).split('\n').length + 1))}" aria-label="What the sheet says about feeding" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${aqEsc(_aqSitFeedTxt(f))}</textarea>
-        <div class="aq-hint">This only changes the sitter sheet. How much per feed in 🧺 Supplies stays as it is.</div>
-        <div class="aq-sit-edit-btns">
-          <button class="aq-btn-primary" onclick="aqSitterFeedSave('${t.id}')">Done</button>
-          <button class="aq-btn-ghost" onclick="aqSitterFeedEdit(null)">Cancel</button>
-        </div>`;
+        const cells = aqSitterFeedPlan(t, days, plan, _aqSitFeeds[t.id] || []);
         return `${tankHead(t)}
-        <div class="aq-sit-says">
-          <button class="aq-icon-btn aq-sit-edit" onclick="aqSitterFeedEdit('${t.id}')" title="Change what the sheet says" aria-label="Change what the sheet says for ${aqEsc(t.name || 'this tank')}">✏️</button>
-          ${f.lines.map(l => `<div>${aqEsc(l)}</div>`).join('')}${f.grid ? `<div class="aq-sit-grid">${f.grid.map(c => `<div class="${c.none ? 'none' : ''}"><b>${aqEsc(_aqSitDay(c.key))}</b>${aqEsc(c.text)}</div>`).join('')}</div>` : ''}
-        </div>
-        ${f.edited ? `<div class="aq-sit-edited">Your own wording · <button class="aq-link-btn" onclick="aqSitterFeedReset('${t.id}')">↺ Use the recommendation</button></div>`
-          : !aqFoods(t).length ? '<div class="aq-hint">Add your foods in 🧺 Supplies and they show here.</div>'
-          : plan[0] !== 'box' && rot.allowed.some(x => !aqFoodAmount(x, t)) ? '<div class="aq-hint">Add how much per feed to each food in 🧺 Supplies and it shows here.</div>' : ''}`;
+        ${!aqFoods(t).length ? '<div class="aq-hint">Add your foods in 🧺 Supplies and they show here.</div>' : ''}
+        <div class="aq-sit-days">${cells.map(c => _aqSit.day && _aqSit.day.tankId === t.id && _aqSit.day.key === c.key ? _aqSitDayEditorHtml(t, c, plan) : `
+          <button type="button" class="aq-sit-day${c.none ? ' none' : ''}" onclick="aqSitterDayOpen('${t.id}', '${c.key}')" aria-label="Change ${aqEsc(_aqSitLong(c.key))}">
+            <span class="aq-sit-day-head"><b>${aqEsc(_aqSitDay(c.key))}</b>${c.edited ? '<span class="aq-sit-changed">Changed</span>' : ''}<span class="aq-sit-day-go" aria-hidden="true">›</span></span>
+            ${aqSitterDayRows(t, c, plan).map(r => `<span class="aq-sit-day-row${r.none ? ' none' : ''}">${r.label ? `<span class="aq-sit-when">${r.label === 'Morning' ? '☀️' : r.label === 'Evening' ? '🌙' : ''} ${aqEsc(r.label)}</span>` : ''}<span>${aqEsc(r.text)}</span></span>`).join('')}
+          </button>`).join('')}</div>
+        ${cells.some(c => c.edited) ? `<button class="aq-link-btn aq-sit-resetall" onclick="aqSitterDayResetAll('${t.id}')">↺ Use the recommendation for every day</button>` : ''}`;
       }).join('')}`;
   } else if (step === 'checks') {
     body = `
-      <div class="aq-hint" style="margin-top:0">A glance when they feed. Made from each tank's equipment. Untick anything that doesn't apply.</div>
+      <div class="aq-hint" style="margin-top:0">A glance when they feed, made from each tank's equipment. Tap to leave anything off.</div>
       ${tanks.map(t => {
         const s = _aqSitter(t), off = s.checksOff || [], light = s.light || {};
         return `${tankHead(t)}
-        ${aqSitterChecksFor(t).map(c => `${check(!off.includes(c.id), `aqSitterToggle('${t.id}', 'checksOff', '${c.id}')`, c.text(t))}
+        <div class="aq-sit-opts">${aqSitterChecksFor(t).map(c => `${tick(!off.includes(c.id), `aqSitterToggle('${t.id}', 'checksOff', '${c.id}')`, c.text(t))}
           ${c.id === 'light' && !off.includes('light') ? `
           <div class="aq-sit-light">
             <div class="aq-seg">${[['timer', 'On a timer'], ['manual', 'They switch them']].map(([m, l]) => `<button class="${(light.mode || 'timer') === m ? 'active' : ''}" onclick="aqSitterSet('${t.id}', 'light', ${q({ ...light, mode: m })})">${l}</button>`).join('')}</div>
             ${light.mode === 'manual' ? `<div class="aq-row"><label><span class="aq-form-label">On at</span><input type="time" class="aq-sitter-in" value="${aqEsc(_aqSitTime(light.on) || '09:00')}" onchange="aqSitterLight('${t.id}', 'on', this.value)"></label>
               <label><span class="aq-form-label">Off at</span><input type="time" class="aq-sitter-in" value="${aqEsc(_aqSitTime(light.off) || '21:00')}" onchange="aqSitterLight('${t.id}', 'off', this.value)"></label></div>` : ''}
           </div>` : ''}`).join('')}
-        <textarea class="aq-sitter-in" rows="2" placeholder="Anything else to glance at? One per line" onchange="aqSitterSet('${t.id}', 'checksExtra', this.value)">${aqEsc(s.checksExtra || '')}</textarea>`;
+          ${ownRows(s.checksExtra, t.id, 'checksExtra')}
+        </div>
+        ${addRow(t.id, 'checksExtra', 'Anything else to glance at?')}`;
       }).join('')}
       <button class="aq-sit-extras-btn" onclick="aqSitterToggleExtras()" aria-expanded="${_aqSit.extras}">
         <span>➕ Optional extras</span><span>${_aqSit.extras ? 'Hide ▴' : 'Jobs, who lives here ▾'}</span>
@@ -359,14 +412,15 @@ function aqRenderSitterSheet(force) {
       ${_aqSit.extras ? tanks.map(t => {
         const s = _aqSitter(t), tasks = aqTaskList(t).filter(x => !x.hidden);
         return `${tankHead(t)}
-        ${check(!!s.fish, `aqSitterSet('${t.id}', 'fish', this.checked)`, `🐟 List who lives here${(t.fish || []).length ? '' : ' (none added yet)'}`)}
-        ${tasks.length ? `<div class="aq-form-label">✅ Jobs for them to do</div><div class="aq-chips">${tasks.map(x => chip((s.jobs || []).includes(x.id), `aqSitterToggle('${t.id}', 'jobs', '${x.id}')`, `${x.icon || ''} ${x.label}`)).join('')}</div>` : ''}`;
+        <div class="aq-sit-opts">${tick(!!s.fish, `aqSitterSet('${t.id}', 'fish', ${!s.fish}).then(() => aqRenderSitterSheet(true))`, '🐟 List who lives here', (t.fish || []).length ? '' : 'None added yet')}</div>
+        ${tasks.length ? `<div class="aq-form-label">✅ Jobs for them to do</div><div class="aq-sit-opts">${tasks.map(x => tick((s.jobs || []).includes(x.id), `aqSitterToggle('${t.id}', 'jobs', '${x.id}')`, `${x.icon || ''} ${x.label}`.trim())).join('')}</div>` : ''}`;
       }).join('') : ''}`;
   } else if (step === 'call') {
     body = `
-      <div class="aq-hint" style="margin-top:0">When they should get in touch. Untick any you don't need.</div>
-      ${_aqSitCallFor(tanks).map(([id, l]) => check(!sh.callOff.includes(id), `aqSitterCallToggle('${id}')`, l)).join('')}
-      <textarea class="aq-sitter-in" rows="2" placeholder="Anything else? One per line" onchange="aqSitterSetShared({ callExtra: this.value })">${aqEsc(sh.callExtra)}</textarea>
+      <div class="aq-hint" style="margin-top:0">When they should get in touch. Tap to leave any off.</div>
+      <div class="aq-sit-opts">${_aqSitCallFor(tanks).map(([id, l]) => tick(!sh.callOff.includes(id), `aqSitterCallToggle('${id}')`, l)).join('')}
+        ${ownRows(sh.callExtra, '', 'callExtra')}</div>
+      ${addRow('', 'callExtra', 'Anything else?')}
       <div class="aq-form-label">📞 Who to call</div>
       <div class="aq-row aq-sitter-contact">
         <input type="text" class="aq-sitter-in" placeholder="Name" value="${aqEsc(sh.contactName)}" onchange="aqSitterSetShared({ contactName: this.value })" aria-label="Contact name">
@@ -424,26 +478,137 @@ async function _aqSitMakePreview() {
   } catch (e) { console.warn('sitter preview:', e); }
 }
 
-/** Feeding as plain text, to start your own wording from. */
-function _aqSitFeedTxt(f) {
-  return [...f.lines, ...(f.grid || []).map(c => `${_aqSitDay(c.key)}: ${c.text.replace(/\n/g, ' · ')}`)].join('\n');
+// ── Changing one day ─────────────────────────────────────────────
+// A draft while you change a day: _aqSit.day = { tankId, key, feeds: [{ label, foods, amt }], text (null = pick foods), dirty }
+const _aqSitPlanNow = () => _aqSitterShared(_aqSitterTanks()).plan;
+const _aqSitDaysNow = () => { const sh = _aqSitterShared(_aqSitterTanks()); return aqSitterDays(sh.from, sh.to); };
+const _aqSitCellOf = (tank, key, sitter) => aqSitterFeedPlan(sitter ? { ...tank, sitter } : tank, _aqSitDaysNow(), _aqSitPlanNow(), _aqSitFeeds[tank.id] || []).find(c => c.key === key);
+
+function aqSitterPlan(id) {
+  if (_aqSitterShared(_aqSitterTanks()).plan === id) return;
+  aqSitterSetShared({ plan: id }).then(() => aqRenderSitterSheet(true));
 }
-/** ✏️ Change what the sheet says about feeding (for this plan only; Supplies is untouched). */
-function aqSitterFeedEdit(tankId) {
-  _aqSit.editFeed = tankId;
+
+function aqSitterDayOpen(tankId, key) {
+  if (_aqSit.day) aqSitterDaySave();
+  const tank = aqTankById(tankId), c = tank && _aqSitCellOf(tank, key); if (!c) return;
+  const twice = _aqSitPlanNow() !== 'alt' && aqFeedTarget(tank) === 2;
+  let feeds = (c.feeds || []).map(f => ({ label: f.label || null, foods: [...(f.foods || [])], amt: { ...(f.amt || {}) } }));
+  if (!feeds.length) feeds = twice ? [{ label: 'Morning', foods: [], amt: {} }, { label: 'Evening', foods: [], amt: {} }] : [{ label: null, foods: [], amt: {} }];
+  _aqSit.day = { tankId, key, feeds, text: c.own != null ? c.own : null, edited: !!c.edited, dirty: false };
   aqRenderSitterSheet(true);
-  if (tankId) setTimeout(() => { const el = document.getElementById('aq-sit-feed-edit'); if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; el.focus(); } }, 60);
 }
-function aqSitterFeedSave(tankId) {
-  const el = document.getElementById('aq-sit-feed-edit'), tank = aqTankById(tankId); if (!el || !tank) return;
-  const plan = _aqSitterShared(_aqSitterTanks()).plan, text = el.value.trim();
-  const auto = _aqSitFeedTxt(aqSitterFeeding({ ...tank, sitter: { ..._aqSitter(tank), feedEdit: null } }, aqSitterDays(_aqSitterShared(_aqSitterTanks()).from, _aqSitterShared(_aqSitterTanks()).to), plan, _aqSitFeeds[tankId] || []));
-  _aqSit.editFeed = null;
-  // Unchanged (or emptied) goes back to the recommendation
-  aqSitterSet(tankId, 'feedEdit', text && text !== auto ? { plan, text } : null).then(() => aqRenderSitterSheet(true));
+
+function _aqSitDayEditorHtml(tank, cell, plan) {
+  const d = _aqSit.day, box = plan === 'box';
+  const foods = aqFoods(tank).filter(f => !box || aqFoodType(f) === 'dry' || d.feeds.some(x => x.foods.includes(f)));
+  const chip = (on, call, label) => `<button type="button" class="aq-chip${on ? ' active' : ''}" aria-pressed="${!!on}" onclick="${call}">${aqEsc(label)}</button>`;
+  const feedHtml = (f, i) => `
+    ${d.feeds.length > 1 ? `<div class="aq-sit-when-head">${f.label === 'Morning' ? '☀️' : f.label === 'Evening' ? '🌙' : ''} ${aqEsc(f.label || '')}</div>` : ''}
+    <div class="aq-chips">${foods.map(x => chip(f.foods.includes(x), `aqSitterDayFood(${i}, ${aqEsc(JSON.stringify(x))})`, x)).join('')}</div>
+    ${!f.foods.length ? `<div class="aq-hint aq-sit-nofood">No food${d.feeds.length > 1 ? ' this time' : ' this day'}. Tap a food to add it.</div>` : f.foods.map(x => {
+      const usual = aqFoodAmount(x, tank), other = Object.prototype.hasOwnProperty.call(f.amt, x);
+      const input = `<input type="text" class="aq-sitter-in aq-sit-amt-in" maxlength="80" placeholder="How much?${usual ? '' : ' (optional)'}" value="${aqEsc(other ? f.amt[x] : '')}" oninput="aqSitterDayAmtText(${i}, ${aqEsc(JSON.stringify(x))}, this.value)" aria-label="How much ${aqEsc(x)}">`;
+      return `<div class="aq-sit-amt"><div class="aq-sit-amt-name">${aqEsc(x)}</div>
+        ${usual ? `<div class="aq-seg aq-sit-amt-seg">
+          <button type="button" class="${other ? '' : 'active'}" onclick="aqSitterDayAmt(${i}, ${aqEsc(JSON.stringify(x))}, false)">Usual · ${aqEsc(usual)}</button>
+          <button type="button" class="${other ? 'active' : ''}" onclick="aqSitterDayAmt(${i}, ${aqEsc(JSON.stringify(x))}, true)">Other amount</button></div>
+          ${other ? input : ''}` : input}</div>`;
+    }).join('')}`;
+  return `<div class="aq-sit-dayedit" id="aq-sit-dayedit">
+    <div class="aq-sit-day-head"><b>${aqEsc(_aqSitLong(cell.key))}</b>${cell.fast ? '<span class="aq-sit-changed">Fast day</span>' : ''}</div>
+    ${d.text != null ? `
+      <textarea class="aq-sitter-in aq-sit-day-text" id="aq-sit-day-text" rows="3" maxlength="300" placeholder="What should they do this day?" oninput="aqSitterDayText(this.value);this.style.height='auto';this.style.height=this.scrollHeight+'px'">${aqEsc(d.text)}</textarea>
+      <button type="button" class="aq-link-btn" onclick="aqSitterDayWrite(false)">Pick foods instead</button>`
+    : `${d.feeds.map(feedHtml).join('')}
+      ${box ? '<div class="aq-hint">Only dry food goes in a pill box.</div>' : ''}
+      <button type="button" class="aq-link-btn" onclick="aqSitterDayWrite(true)">✍️ Write it myself instead</button>`}
+    <div class="aq-hint">This only changes the sitter sheet. Amounts in 🧺 Supplies stay as they are.</div>
+    <div class="aq-sit-edit-btns">
+      <button type="button" class="aq-btn-primary" onclick="aqSitterDaySave()">Done</button>
+      <button type="button" class="aq-btn-ghost" onclick="aqSitterDayCancel()">Cancel</button>
+    </div>
+    ${d.edited ? `<button type="button" class="aq-link-btn" onclick="aqSitterDayReset()">↺ Use the recommendation</button>` : ''}
+  </div>`;
 }
-function aqSitterFeedReset(tankId) {
-  aqSitterSet(tankId, 'feedEdit', null).then(() => aqRenderSitterSheet(true));
+
+function aqSitterDayFood(i, food) {
+  const f = _aqSit.day && _aqSit.day.feeds[i]; if (!f) return;
+  f.foods = f.foods.includes(food) ? f.foods.filter(x => x !== food) : [...f.foods, food];
+  _aqSit.day.dirty = true; aqRenderSitterSheet(true);
+}
+function aqSitterDayAmt(i, food, other) {
+  const f = _aqSit.day && _aqSit.day.feeds[i]; if (!f) return;
+  if (other) { if (!Object.prototype.hasOwnProperty.call(f.amt, food)) f.amt[food] = ''; } else delete f.amt[food];
+  _aqSit.day.dirty = true; aqRenderSitterSheet(true);
+  if (other) setTimeout(() => { const el = [...document.querySelectorAll('.aq-sit-amt-in')].find(x => x.getAttribute('aria-label') === `How much ${food}`); if (el) el.focus(); }, 30);
+}
+function aqSitterDayAmtText(i, food, v) {
+  const f = _aqSit.day && _aqSit.day.feeds[i]; if (!f) return;
+  f.amt[food] = v; _aqSit.day.dirty = true;
+}
+function aqSitterDayWrite(on) {
+  const d = _aqSit.day; if (!d) return;
+  const tank = aqTankById(d.tankId);
+  if (on && d.text == null) {
+    const c = _aqSitCellText(tank, { key: d.key, feeds: d.feeds, none: d.feeds.every(f => !f.foods.length) }, _aqSitPlanNow());
+    d.text = _aqSitPlanNow() === 'box' ? c.box || '' : c.text;
+  } else if (!on) d.text = null;
+  d.dirty = true; aqRenderSitterSheet(true);
+  if (on) setTimeout(() => { const el = document.getElementById('aq-sit-day-text'); if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; el.focus(); } }, 30);
+}
+function aqSitterDayText(v) { if (_aqSit.day) { _aqSit.day.text = v; _aqSit.day.dirty = true; } }
+function aqSitterDayCancel() { _aqSit.day = null; aqRenderSitterSheet(true); }
+
+function _aqSitSaveDay(tank, key, edit) {
+  const plan = _aqSitPlanNow(), s = _aqSitter(tank);
+  const all = { ...((s.dayEdits || {})[plan] || {}) };
+  delete all[key];
+  if (edit) {
+    // The same as what's recommended: nothing to keep
+    const rec = _aqSitCellOf(tank, key, { ...s, dayEdits: {} });
+    const mine = _aqSitCellOf(tank, key, { ...s, dayEdits: { [plan]: { [key]: edit } } });
+    const sig = c => c && JSON.stringify(aqSitterDayRows(tank, c, plan));
+    if (sig(rec) !== sig(mine)) all[key] = edit;
+  }
+  return aqSitterSet(tank.id, 'dayEdits', { ...(s.dayEdits || {}), [plan]: all });
+}
+function aqSitterDaySave() {
+  const d = _aqSit.day; _aqSit.day = null;
+  const tank = d && aqTankById(d.tankId);
+  if (!tank || !d.dirty) { aqRenderSitterSheet(true); return Promise.resolve(); }
+  const edit = d.text != null
+    ? (String(d.text).trim() ? { text: String(d.text).trim() } : null)
+    : { feeds: d.feeds.map(f => ({ label: f.label || null, foods: f.foods,
+        amt: Object.fromEntries(Object.entries(f.amt).filter(([k]) => f.foods.includes(k)).map(([k, v]) => [k, String(v).trim()])) })) };
+  return _aqSitSaveDay(tank, d.key, edit).then(() => aqRenderSitterSheet(true));
+}
+function aqSitterDayReset() {
+  const d = _aqSit.day; _aqSit.day = null;
+  const tank = d && aqTankById(d.tankId); if (!tank) return;
+  _aqSitSaveDay(tank, d.key, null).then(() => aqRenderSitterSheet(true));
+}
+function aqSitterDayResetAll(tankId) {
+  const tank = aqTankById(tankId); if (!tank) return;
+  _aqSit.day = null;
+  const s = _aqSitter(tank);
+  aqSitterSet(tankId, 'dayEdits', { ...(s.dayEdits || {}), [_aqSitPlanNow()]: {} }).then(() => aqRenderSitterSheet(true));
+}
+
+/** "＋ Add" your own line to a list (daily checks, call me if). */
+function aqSitterAddLine(tankId, key, inputId) {
+  const el = document.getElementById(inputId), v = el ? el.value.trim() : '';
+  if (!v) return;
+  el.value = '';
+  const cur = tankId ? _aqSitter(aqTankById(tankId))[key] : _aqSitterShared(_aqSitterTanks())[key];
+  const next = [...String(cur || '').split('\n').map(l => l.trim()).filter(Boolean), v].join('\n');
+  (tankId ? aqSitterSet(tankId, key, next) : aqSitterSetShared({ [key]: next })).then(() => aqRenderSitterSheet(true));
+}
+function aqSitterRemoveLine(tankId, key, i) {
+  const cur = tankId ? _aqSitter(aqTankById(tankId))[key] : _aqSitterShared(_aqSitterTanks())[key];
+  const lines = String(cur || '').split('\n').map(l => l.trim()).filter(Boolean);
+  lines.splice(i, 1);
+  (tankId ? aqSitterSet(tankId, key, lines.join('\n')) : aqSitterSetShared({ [key]: lines.join('\n') })).then(() => aqRenderSitterSheet(true));
 }
 
 function aqSitterSet(tankId, key, value) {
@@ -597,5 +762,6 @@ aqOnUpdate(() => aqRenderSitterSheet());
 
 Object.assign(window, { aqSitterSections, aqSitterTankSections, aqSitterSheetSections, aqSitterText, aqOpenSitterSheet, aqRenderSitterSheet,
   aqSitterPickTank, aqSitterSet, aqSitterSetShared, aqSitterToggle, aqShareSitterText, aqShareSitterPicture, aqSitterCanvas,
-  aqSitterDays, aqSitterRotation, aqSitterFeedPlan, aqSitterFeeding, aqSitterFeedEdit, aqSitterFeedSave, aqSitterFeedReset, aqSitterChecks, aqSitterChecksFor, aqSitterGo, aqSitterJump,
+  aqSitterDays, aqSitterRotation, aqSitterFeedPlan, aqSitterFeeding, aqSitterFeedWhat, aqSitterDayRows, aqSitterPlan, aqSitterDayOpen, aqSitterDayFood, aqSitterDayAmt,
+  aqSitterDayAmtText, aqSitterDayWrite, aqSitterDayText, aqSitterDayCancel, aqSitterDaySave, aqSitterDayReset, aqSitterDayResetAll, aqSitterAddLine, aqSitterRemoveLine, aqSitterChecks, aqSitterChecksFor, aqSitterGo, aqSitterJump,
   aqSitterToggleExtras, aqSitterLight, aqSitterCallToggle });

@@ -683,16 +683,25 @@ test('supplies: use-by dates stay quiet until the last month', () => {
   assert.deepEqual([...aq.aqToTopUp(today)], ['Flakes', 'Prime']);
 });
 
-test('sitter sheet: your own feeding wording, and a simple pill box', () => {
+test('sitter sheet: change one day, and a simple pill box', () => {
   const { aq } = load();
   aq.aqTankIcon = t => t.icon || '🐠';
   const days = aq.aqSitterDays('2026-12-14', '2026-12-16');
-  const t = tank60({ foods: ['Flakes'], sitter: { feedEdit: { plan: 'same', text: 'A pinch of flakes\n  \nNothing on Sunday ' } } });
+  const info = { Flakes: { amount: { t: 'a pinch' } } };
+  const t = tank60({ id: 't', feedPerDay: 2, foods: ['Flakes', 'Bloodworms'], foodInfo: info, sitter: { dayEdits: { same: {
+    '2026-12-15': { feeds: [{ label: 'Morning', foods: ['Flakes'], amt: { Flakes: 'two pinches' } }, { label: 'Evening', foods: [], amt: {} }] },
+    '2026-12-16': { text: 'Just one bloodworm cube' } } } } });
   aq.AQ_STATE.tanks = [t];
-  const mine = aq.aqSitterFeeding(t, days, 'same', []);
-  assert.deepEqual([...mine.lines], ['A pinch of flakes', 'Nothing on Sunday']);
-  assert.equal(mine.edited, true);
-  assert.equal(aq.aqSitterFeeding(t, days, 'alt', []).edited, undefined, 'only for the plan it was written for');
+  const cells = aq.aqSitterFeedPlan(t, days, 'same', []);
+  assert.equal(cells[0].text, 'Morning: Flakes (a pinch)\nEvening: Bloodworms', 'recommended: usual amount from Supplies');
+  assert.equal(cells[1].text, 'Morning: Flakes (two pinches)\nEvening: No food', 'your own amount wins for that day');
+  assert.equal(cells[2].text, 'Just one bloodworm cube');
+  assert.ok(cells[1].edited && cells[2].edited && !cells[0].edited);
+  const rows = aq.aqSitterDayRows(t, cells[0], 'same');
+  assert.deepEqual([...rows.map(r => r.label)], ['Morning', 'Evening'], 'each feed on its own row');
+  const f = aq.aqSitterFeeding(t, days, 'same', []);
+  assert.equal(f.edited, true); assert.equal(f.lines[0], 'Twice a day, as below'); assert.equal(f.grid.length, 3);
+  assert.equal(aq.aqSitterFeeding(t, days, 'alt', []).edited, undefined, 'changes are kept for the routine they were made in');
   const box = aq.aqSitterFeeding(tank60({ foods: ['Flakes'] }), days, 'box', []);
   assert.equal(box.lines[0], 'Once a day: open the compartment for that day and tip it into the tank');
   assert.equal(box.grid, null);
