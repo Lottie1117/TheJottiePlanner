@@ -698,6 +698,18 @@ test('sitter sheet: your own feeding wording, and a simple pill box', () => {
   assert.equal(box.grid, null);
 });
 
+test('friendly "ago": days, then weeks, then months', () => {
+  const { aq } = load();
+  const ago = d => ({ toDate: () => { const x = new Date(); x.setDate(x.getDate() - d); return x; } });
+  assert.equal(aq.aqAgo(ago(0)), 'today');
+  assert.equal(aq.aqAgo(ago(1)), 'yesterday');
+  assert.equal(aq.aqAgo(ago(5)), '5 days ago');
+  assert.equal(aq.aqAgo(ago(15)), '2 weeks ago');
+  assert.equal(aq.aqAgo(ago(32)), '5 weeks ago');
+  assert.equal(aq.aqAgo(ago(70)), '2 months ago');
+  assert.equal(aq.aqAgo(ago(31 * 3)), '3 months ago');
+});
+
 // ── Fin cards ─────────────────────────────────────────────────────
 test('care days add up once a day and never reset', async () => {
   const { aq, patches } = load();

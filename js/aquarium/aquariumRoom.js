@@ -124,7 +124,7 @@ function _aqInfoLoadLast(kind, tanks, match) {
       want.last = {};
       lists.forEach(([id, hits]) => {
         hits.sort((a, b) => b.at.toMillis() - a.at.toMillis());
-        const n = hits.filter(e => e.at.toMillis() >= monthAgo).length, when = hits.length ? aqDaysAgo(hits[0].at) : '';
+        const n = hits.filter(e => e.at.toMillis() >= monthAgo).length, when = hits.length ? aqAgo(hits[0].at) : '';
         want.last[id] = !hits.length ? 'Not yet' : when.charAt(0).toUpperCase() + when.slice(1) + (n > 1 ? ` · ${n} times in 30 days` : '');
       });
       aqRenderSupInfo();
@@ -139,6 +139,7 @@ const _aqInfoTankHtml = (t, rows, action) => `
     </div>`;
 /** Open the tank, then its dose calculator for this product (the same calculator as on the Tank page). */
 function aqSupLogDose(productId, tankId) {
+  if (_aqOpenTankId === tankId) { aqOpenDoseSheet(productId); return; }
   AQ_HOST.closeSheet();
   _aqRoomView = null;
   aqOpenTank(tankId);

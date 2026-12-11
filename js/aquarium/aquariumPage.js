@@ -97,7 +97,7 @@ function _aqListenLogs(id) {
     aqListenLog(id, kind, rows => {
       _aqLogs[kind] = rows;
       if (kind === 'timeline' && typeof aqTlSyncCover === 'function') aqTlSyncCover(id);
-      if (_aqTab === 'water' || _aqTab === 'history' || (_aqTab === 'tank' && (kind === 'activity' || kind === 'timeline')) || aqIsCycling(aqTankById(id))) aqRenderTank();
+      if (_aqTab === 'water' || _aqTab === 'history' || (_aqTab === 'tools' && kind === 'doses') || (_aqTab === 'tank' && (kind === 'activity' || kind === 'timeline')) || aqIsCycling(aqTankById(id))) aqRenderTank();
     }));
 }
 
