@@ -600,8 +600,7 @@ html.dark .aq-scene-empty { color: #CFE7EF; }
 .aq-icon-pick button.active { border-color: var(--aq-blue); background: var(--aq-blue-light); box-shadow: 0 0 0 2px var(--aq-blue-light); }
 
 /* Aquarium list: the dashboard cards, squarish tanks half width */
-.aq-list-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-.aq-list-card.full { grid-column: span 2; }
+.aq-list-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px; }   /* every tank card the same full width */
 .aq-list-card > .aq-dcard { height: 100%; }
 .aq-add-tank { width: 100%; height: 46px; }
 .aq-pin { border: 1px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer; flex-shrink: 0; }
@@ -985,6 +984,8 @@ html.dark .aq-milestone { background: linear-gradient(135deg, #3d3320, #3d2433);
 .aq-food-opened.stale { color: #b5651d; font-weight: 600; }
 html.dark .aq-food-opened.stale { color: #f0a868; }
 .aq-food-row .aq-since-input { max-width: 132px; font-size: 13px; padding: 6px 8px; }
+.aq-food-date { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.aq-food-date > span { font-size: 11px; font-weight: 600; color: var(--muted); padding-left: 2px; }
 
 /* ── Wishlist and quarantine ───────────────────────────────────── */
 .aq-wish-btn { display: block; width: 100%; margin-top: 10px; padding: 10px 12px; min-height: 42px; font-size: 14px; }
@@ -1722,3 +1723,15 @@ html.aq-demo #notif-bell-btn { visibility: hidden; pointer-events: none; }
 }
 html.dark .aq-demo-bar { color: #d6f0ec; background: rgba(28, 60, 60, 0.88); border-color: rgba(120, 190, 180, 0.3); }
 html.aq-scape-on .aq-demo-bar { display: none; }
+
+/* Small round icon buttons: a bigger invisible tap area around the visible circle (kept clear of their neighbours) */
+.aq-scene-edit::after, .aq-icon-btn::after { content: ''; position: absolute; inset: -4px; }
+.aq-icon-btn { position: relative; }
+
+/* Setup: "Water it holds" */
+.aq-water-vol { cursor: default; }
+.aq-water-vol-in { display: flex; align-items: center; gap: 6px; flex: none; }
+.aq-water-vol-in input { width: 84px; margin: 0; padding: 8px 10px; text-align: right; font: inherit; font-size: 15px; color: var(--text);
+  background: var(--bg); border: 1.5px solid var(--border); border-radius: 11px; outline: none; -moz-appearance: textfield; }
+.aq-water-vol-in input:focus { border-color: var(--primary); }
+.aq-water-vol-in em { font-style: normal; font-weight: 600; color: var(--muted); font-size: 13px; }

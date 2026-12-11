@@ -2562,3 +2562,10 @@ img.luna-hero-img, img.luna-tile-img, img.dash-luna-face { object-fit: cover; }
 .j-pill { border: 1.5px solid var(--border); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .j-pill.active { background: #2E86C1; border-color: #2E86C1; color: white; }
 html.dark .j-pill.active { background: #6FB6E8; border-color: #6FB6E8; }
+
+/* Pinch-to-zoom is allowed, so on touch screens keep typing text at 16px or more:
+   iPhones zoom the whole page in when you tap a smaller text box. */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select { font-size: 16px !important; }
+  .aq-food-row .aq-since-input { max-width: 150px; }
+}

@@ -94,10 +94,17 @@ function aqParamVal(p, v) { return p.id === 'temp' && v != null && v !== '' && !
 function aqParamFromInput(p, v) { return p.id === 'temp' ? aqTempToC(v) : Number(v); }
 
 /** Rectangular tank volume in litres from cm dimensions (1 L = 1000 cm³). */
-function aqVolumeLitres(t) {
-  const l = Number(t.lengthCm), w = Number(t.widthCm), h = Number(t.heightCm);
+/** Size of the tank from its outside measurements (used for guide minimum sizes and stocking). */
+function aqTankSizeLitres(t) {
+  const l = Number(t && t.lengthCm), w = Number(t && t.widthCm), h = Number(t && t.heightCm);
   if (!l || !w || !h) return 0;
   return Math.round((l * w * h) / 100) / 10; // 1 decimal place
+}
+/** Water the tank actually holds: what the user entered (tank.waterLitres), else the size estimate.
+ *  Water changes, doses and the volume shown on the tank use this. */
+function aqVolumeLitres(t) {
+  const real = Number(t && t.waterLitres);
+  return real > 0 ? Math.round(real * 10) / 10 : aqTankSizeLitres(t);
 }
 
 function aqDefaultTasksMap() {
@@ -116,6 +123,7 @@ window.aqIdeal = aqIdeal;
 window.aqParamStatus = aqParamStatus;
 window.AQ_TEST_EVERY_DAYS = AQ_TEST_EVERY_DAYS;
 window.aqVolumeLitres = aqVolumeLitres;
+window.aqTankSizeLitres = aqTankSizeLitres;
 window.aqDefaultTasksMap = aqDefaultTasksMap;
 
 Object.assign(window, { aqUS, aqFahr, aqVolUnit, aqVolWord, aqVolNum, aqVolTxt, aqVolToL, aqMinTankTxt, aqLenUnit, aqLenNum, aqLenToCm, aqSizeTxt, aqTempUnit, aqTempNum, aqTempToC, aqTempRangeTxt, aqParamUnit, aqParamVal, aqParamFromInput });

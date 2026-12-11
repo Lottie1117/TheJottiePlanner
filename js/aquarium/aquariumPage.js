@@ -116,7 +116,7 @@ function aqRenderList() {
         <button role="tab" aria-selected="true" class="active">🐠 My Fish Room</button>
         <button role="tab" aria-selected="false" onclick="aqOpenGuide('fish')">📖 Guide</button>
       </div>
-      ${AQ_STATE.tanks.length ? '<button class="aq-room-cog" onclick="aqOpenRoomSettings()" aria-label="Settings for all your tanks">⚙</button>' : ''}
+      ${AQ_STATE.tanks.length ? '<button class="aq-room-cog" onclick="aqOpenRoomSettings()" title="Settings for all your tanks" aria-label="Settings for all your tanks">⚙</button>' : ''}
     </div>`;
   if (!AQ_STATE.tanks.length) {
     el.innerHTML = `${switcher}
@@ -128,7 +128,7 @@ function aqRenderList() {
   const old = {};
   el.querySelectorAll('.aq-list-card').forEach(c => { const sc = c.querySelector('.aq-scene'); if (sc) old[c.dataset.tank] = sc; });
   el.innerHTML = `${switcher}<div class="aq-list-grid">${AQ_STATE.tanks.map(t => `
-      <div class="aq-list-card${aqDashDefaultSize('aq-tank-' + t.id) === 'full' ? ' full' : ''}" data-tank="${t.id}">${_aqDashCard(t, { inList: true })}</div>`).join('')}
+      <div class="aq-list-card full" data-tank="${t.id}">${_aqDashCard(t, { inList: true })}</div>`).join('')}
     </div>
     <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
   el.querySelectorAll('.aq-list-card').forEach(c => {
@@ -240,9 +240,9 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
       <div class="aq-card-hdr">
         <div class="aq-card-title">${title}</div>
         <div class="aq-card-actions">
-          <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
-          ${list.length && !editing ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('${kind}')" aria-label="${_aqResView(kind) === 'grid' ? 'Show as a list' : 'Show as tiles'}">${_aqResView(kind) === 'grid' ? '☰' : '▦'}</button>` : ''}
-          ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
+          <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" title="Add ${kind === 'fish' ? 'fish' : 'a plant'}" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
+          ${list.length && !editing ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('${kind}')" title="${_aqResView(kind) === 'grid' ? 'Show as a list' : 'Show as tiles'}" aria-label="${_aqResView(kind) === 'grid' ? 'Show as a list' : 'Show as tiles'}">${_aqResView(kind) === 'grid' ? '☰' : '▦'}</button>` : ''}
+          ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" title="${editing ? 'Done editing' : 'Edit'}" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
         </div>
       </div>
       ${!rows ? `<div class="aq-empty-line">${emptyText}</div>`
