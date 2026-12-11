@@ -7,8 +7,8 @@
  *   • The title stays at the top and the main button (Save, Done…) stays at the bottom.
  *   • The keyboard: the drawer sits on top of it and fits the space that's left,
  *     and the box you tap scrolls into view inside the drawer. The page behind stays still.
- *   • Closing: a dimmed, softly blurred background, a "⌄ Close" pill above the drawer
- *     (the word shows the first few times), tap outside, or drag the drawer down.
+ *   • Closing: a grey ✕ in the top-right corner, tap the dimmed, softly blurred
+ *     background, or drag the drawer down.
  *
  * Nothing here changes Jottie's own drawers: it only switches on when the drawer
  * holds aquarium content (an element whose id starts with "aq-").
@@ -16,7 +16,6 @@
 (function () {
   if (typeof document === 'undefined') return;
   const TEXT_BOX = 'input[type="text"], input[type="number"], input[type="date"], input[type="search"], input[type="email"], input[type="tel"], input[type="time"], input:not([type]), textarea';
-  const HINT_KEY = 'sheetCloseHints';
   let sheet, body, overlay, pill, on = false, tall = false;
 
   const isAquarium = () => !!(body && body.querySelector('[id^="aq-"], [class^="aq-"], [class*=" aq-"]'));
@@ -49,19 +48,12 @@
     markCta();
   }
 
-  function showPill() {
-    let n = 0; try { n = Number(AQ_HOST.local.get(HINT_KEY)) || 0; } catch (e) { /* ignore */ }
-    pill.classList.toggle('aq-sheet-close-mini', n >= 5);
-    try { AQ_HOST.local.set(HINT_KEY, String(n + 1)); } catch (e) { /* ignore */ }
-  }
-
   function start() {
     on = true; tall = false; clearTimeout(stopTimer);
     sheet.classList.add('aq-sheet');
     overlay.classList.add('aq-sheet-overlay');
     document.body.classList.add('aq-sheet-open');
     body.scrollTop = 0;
-    showPill();
     size(); fitToKeyboard();
   }
   let stopTimer = null;
@@ -110,7 +102,7 @@
     pill.type = 'button';
     pill.className = 'aq-sheet-close';
     pill.setAttribute('aria-label', 'Close');
-    pill.innerHTML = '<span aria-hidden="true">⌄</span><b>Close</b>';
+    pill.innerHTML = '<span aria-hidden="true">✕</span>';
     pill.addEventListener('click', () => closeBottomSheet());
     sheet.appendChild(pill);
 

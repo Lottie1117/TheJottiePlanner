@@ -1819,6 +1819,7 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-sit-plan-hint { margin: 0 0 10px; }
 .aq-sit-found { font-size: 13px; color: var(--muted); margin: 6px 0 8px; }
 .aq-sit-says { margin: 2px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--sg-glass, rgba(14,107,131,.06)); border: 1px solid var(--sg-glass-b, var(--border)); font-size: 14px; }
+.aq-sit-says { position: relative; padding-right: 46px; }
 .aq-sit-says > span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 4px; }
 .aq-sit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 8px; }
 .aq-sit-grid > div { white-space: pre-line; padding: 6px 8px; border-radius: 10px; background: rgba(14,107,131,.08); font-size: 12.5px; line-height: 1.3; }
@@ -1918,10 +1919,10 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .bottom-sheet.aq-sheet {
   bottom: var(--aq-sheet-bottom, 0px); padding: 10px 16px 0; overflow: visible;
   display: flex; flex-direction: column; border-radius: 22px 22px 0 0;
-  max-height: calc(var(--aq-sheet-room, 100dvh) - 58px);
+  max-height: calc(var(--aq-sheet-room, 100dvh) - 44px);
   box-shadow: 0 -8px 32px rgba(10, 40, 50, .18);
 }
-.bottom-sheet.aq-sheet.aq-tall { height: calc(var(--aq-sheet-room, 100dvh) - 58px); }
+.bottom-sheet.aq-sheet.aq-tall { height: calc(var(--aq-sheet-room, 100dvh) - 44px); }
 .aq-sheet .drawer-handle { flex: none; width: 44px; height: 5px; margin: 0 auto 10px; }
 .aq-sheet .bs-title { flex: none; margin-bottom: 10px; user-select: none; }
 .aq-sheet #bs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
@@ -1931,13 +1932,21 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .bs-overlay.aq-sheet-overlay { background: rgba(12, 38, 48, .45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 body.aq-sheet-open .bottom-nav-new { transform: translateY(110%); transition: transform .25s ease; }
 body.aq-sheet-open { overflow: hidden; }
-/* ⌄ Close: sits in the dimmed area just above the drawer */
+/* ✕ in the top-right corner */
 .aq-sheet-close { display: none; }
-.aq-sheet .aq-sheet-close { display: inline-flex; align-items: center; gap: 6px; position: absolute; top: -46px; left: 50%; transform: translateX(-50%);
-  height: 34px; padding: 0 16px 0 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,.55); cursor: pointer;
-  background: rgba(255,255,255,.88); color: #24525A; font: inherit; font-size: 14px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
-.aq-sheet .aq-sheet-close span { font-size: 18px; line-height: 1; margin-top: -6px; }
-.aq-sheet .aq-sheet-close.aq-sheet-close-mini { padding: 0 12px; }
-.aq-sheet .aq-sheet-close.aq-sheet-close-mini b { display: none; }
+.aq-sheet .aq-sheet-close { display: flex; align-items: center; justify-content: center; position: absolute; top: 12px; right: 12px; z-index: 3;
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(120, 128, 132, .16); color: #6B7478; font: inherit; font-size: 15px; font-weight: 700; line-height: 1; }
+.aq-sheet .aq-sheet-close:active { background: rgba(120, 128, 132, .28); }
+.aq-sheet .bs-title { padding: 0 40px; }
 .bottom-sheet:not(.open) .aq-sheet-close { opacity: 0; pointer-events: none; }
-html.dark .aq-sheet .aq-sheet-close { background: rgba(30,48,54,.92); color: #CFE7EA; border-color: rgba(255,255,255,.15); }
+html.dark .aq-sheet .aq-sheet-close { background: rgba(255,255,255,.12); color: #B8C4C8; }
+
+/* Sitter sheet: feeding preview with ✏️ to change the wording */
+.aq-sit-says .aq-sit-edit { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; font-size: 15px; }
+.aq-sit-edited { font-size: 12.5px; color: var(--muted); margin: -6px 0 12px; }
+.aq-sit-edited .aq-link-btn { font-size: 12.5px; padding: 0; }
+.aq-sit-feed-edit { width: 100%; min-height: 96px; height: auto; font-size: 14px; line-height: 1.45; margin: 2px 0 4px; resize: none; overflow: hidden; }
+.aq-sit-edit-btns { display: flex; gap: 8px; margin: 6px 0 14px; }
+.aq-sit-edit-btns .aq-btn-primary { flex: 1; margin: 0; }
+.aq-sit-edit-btns .aq-btn-ghost { flex: none !important; height: 44px; }

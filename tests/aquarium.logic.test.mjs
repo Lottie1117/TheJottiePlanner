@@ -683,6 +683,21 @@ test('supplies: use-by dates stay quiet until the last month', () => {
   assert.deepEqual([...aq.aqToTopUp(today)], ['Flakes', 'Prime']);
 });
 
+test('sitter sheet: your own feeding wording, and a simple pill box', () => {
+  const { aq } = load();
+  aq.aqTankIcon = t => t.icon || '🐠';
+  const days = aq.aqSitterDays('2026-12-14', '2026-12-16');
+  const t = tank60({ foods: ['Flakes'], sitter: { feedEdit: { plan: 'same', text: 'A pinch of flakes\n  \nNothing on Sunday ' } } });
+  aq.AQ_STATE.tanks = [t];
+  const mine = aq.aqSitterFeeding(t, days, 'same', []);
+  assert.deepEqual([...mine.lines], ['A pinch of flakes', 'Nothing on Sunday']);
+  assert.equal(mine.edited, true);
+  assert.equal(aq.aqSitterFeeding(t, days, 'alt', []).edited, undefined, 'only for the plan it was written for');
+  const box = aq.aqSitterFeeding(tank60({ foods: ['Flakes'] }), days, 'box', []);
+  assert.equal(box.lines[0], 'Once a day: open the compartment for that day and tip it into the tank');
+  assert.equal(box.grid, null);
+});
+
 // ── Fin cards ─────────────────────────────────────────────────────
 test('care days add up once a day and never reset', async () => {
   const { aq, patches } = load();

@@ -12,7 +12,7 @@
  *   Daily checks come from each tank's equipment (filter flowing, air pump bubbling,
  *   thermometer in range, lights). Shared as text or a picture after a preview.
  *
- *   tank.sitter = { amount, foods: [names] | null (all), checksOff: [ids], checksExtra, light: { mode: 'timer'|'manual', on, off },
+ *   tank.sitter = { amount, feedEdit: { plan, text } (your own wording, sheet only), checksOff: [ids], checksExtra, light: { mode: 'timer'|'manual', on, off },
  *                   jobs: [taskIds], fish: bool,
  *                   // the same on every tank on the sheet:
  *                   from, to, plan, callOff: [ids], callExtra, notes, contactName, contactPhone, contact2Name, contact2Phone }
@@ -21,9 +21,9 @@
 const AQ_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const AQ_SIT_WINDOW_DAYS = 14;
 const AQ_SIT_PLANS = [
-  ['same', 'Same as you', 'Feeds as you usually do, mixing foods the way you have been.'],
+  ['same', 'Usual routine', 'Feeds as you usually do, mixing foods the way you have been.'],
   ['alt', 'Every other day', 'Common hobby practice: a little less food while you\'re away is safer than too much, so many keepers ask sitters to feed every other day.'],
-  ['box', 'Pre-portioned', 'Tip: fill a weekly pill box with each day\'s dry food for every tank. The sitter just tips in that day\'s compartment, so there\'s no measuring and no overfeeding. Frozen and fresh food can\'t go in, so they\'re left off.'],
+  ['box', 'Pre-portioned', 'Tip: before you go, fill a pill box with each day\'s dry food for each tank. The sitter just tips in that day\'s compartment: no measuring, no overfeeding.'],
 ];
 
 function _aqSitter(tank) { return (tank && tank.sitter) || {}; }
@@ -47,7 +47,7 @@ function aqSitterDays(from, to) {
  * order you first used them. Nothing logged: each of the tank's foods on its own, in turn.
  */
 function aqSitterRotation(tank, feeds) {
-  const s = _aqSitter(tank), allowed = aqFoods(tank).filter(f => !s.foods || s.foods.includes(f));
+  const allowed = aqFoods(tank);
   const since = Date.now() - AQ_SIT_WINDOW_DAYS * 86400000;
   const sets = [];
   (feeds || []).filter(e => e.kind === 'feed' && _aqSitMs(e.at) >= since).sort((a, b) => _aqSitMs(a.at) - _aqSitMs(b.at)).forEach(e => {
@@ -83,9 +83,15 @@ function aqSitterFeeding(tank, days, plan, feeds) {
   const s = _aqSitter(tank), per = aqFeedTarget(tank), fast = _aqSitFast(tank);
   const cells = aqSitterFeedPlan(tank, days, plan, feeds);
   const fastLine = fast != null && cells.some(c => c.none && c.text.includes('fast')) ? `No food on ${AQ_DAYS[fast]}s (fast day)` : null;
+  // Your own wording for this plan wins (it only changes the sheet, never Supplies)
+  const ed = s.feedEdit;
+  if (ed && ed.plan === plan && String(ed.text || '').trim()) {
+    return { lines: String(ed.text).split('\n').map(l => l.trim()).filter(Boolean), grid: null, cells, edited: true };
+  }
   const lines = [];
   if (plan === 'box') {
-    lines.push(`Tip in that day's compartment from the pill box, ${per === 2 ? 'half in the morning and the rest in the evening' : 'once a day'}`);
+    lines.push(per === 2 ? 'Morning and evening: open the compartment for that day (AM or PM if your pill box has them) and tip it into the tank'
+      : 'Once a day: open the compartment for that day and tip it into the tank');
     if (fastLine) lines.push(fastLine);
     return { lines, grid: null, cells };
   }
@@ -205,7 +211,7 @@ function aqSitterText(tanks, feedsMap) {
 }
 
 // ── The steps ────────────────────────────────────────────────────
-const _aqSit = { ids: [], step: 0, extras: false, preview: null };
+const _aqSit = { ids: [], step: 0, extras: false, preview: null, editFeed: null };
 let _aqSitFeeds = {};   // tankId → recent feed entries
 
 function _aqSitSteps() { return [...(AQ_STATE.tanks.length > 1 ? ['tanks'] : []), 'dates', 'feed', 'checks', 'call', 'preview']; }
@@ -219,7 +225,7 @@ function aqOpenSitterSheet(ids) {
   if (all.length === 1) _aqSit.ids = all;
   const steps = _aqSitSteps();
   _aqSit.step = _aqSit.ids.length ? steps.indexOf('dates') : 0;
-  _aqSit.extras = false; _aqSit.preview = null;
+  _aqSit.extras = false; _aqSit.preview = null; _aqSit.editFeed = null;
   _aqOpenSheet('aquarium-sitter', '📋 Fish-sitter sheet');
   _aqSitLoadFeeds();
   _aqSitPrefillDates();
@@ -252,6 +258,7 @@ function aqSitterPickTank(id) {
 
 function aqSitterGo(delta) {
   _aqSitterFlush();
+  if (_aqSit.editFeed) aqSitterFeedSave(_aqSit.editFeed);   // keep a feeding edit when moving on
   const steps = _aqSitSteps(), cur = steps[_aqSit.step];
   if (delta > 0 && cur === 'tanks' && !_aqSit.ids.length) { AQ_HOST.toast('Pick the tanks they\'re looking after'); return; }
   if (delta > 0 && cur === 'tanks') { _aqSitLoadFeeds(); _aqSitPrefillDates(); }
@@ -264,7 +271,7 @@ function aqSitterGo(delta) {
   aqRenderSitterSheet(true);
   const sheet = document.getElementById('aq-sitter-sheet'); if (sheet) sheet.scrollIntoView({ block: 'start' });
 }
-function aqSitterJump(step) { _aqSitterFlush(); const i = _aqSitSteps().indexOf(step); if (i >= 0) { _aqSit.step = i; aqRenderSitterSheet(true); } }
+function aqSitterJump(step) { _aqSitterFlush(); if (_aqSit.editFeed) aqSitterFeedSave(_aqSit.editFeed); const i = _aqSitSteps().indexOf(step); if (i >= 0) { _aqSit.step = i; aqRenderSitterSheet(true); } }
 function aqSitterToggleExtras() { _aqSit.extras = !_aqSit.extras; aqRenderSitterSheet(true); }
 
 // A save (e.g. leaving a text box) can redraw the sheet between pressing and releasing a
@@ -310,16 +317,26 @@ function aqRenderSitterSheet(force) {
     body = `
       <div class="aq-seg aq-sit-plan">${AQ_SIT_PLANS.map(([id, l]) => `<button class="${plan[0] === id ? 'active' : ''}" onclick="aqSitterSetShared({ plan: '${id}' })">${l}</button>`).join('')}</div>
       <div class="aq-hint aq-sit-plan-hint">${aqEsc(plan[2])}</div>
+      <div class="aq-sit-found">${tanks.some(t => aqSitterRotation(t, _aqSitFeeds[t.id] || []).fromLogs)
+        ? `✨ Recommended foods and amounts, from your feed logs over the last ${AQ_SIT_WINDOW_DAYS} days. Tap ✏️ to change what the sheet says.`
+        : '✨ No feeds logged lately, so this takes turns with your foods. Tap ✏️ to change what the sheet says.'}</div>
       ${tanks.map(t => {
-        const s = _aqSitter(t), feeds = _aqSitFeeds[t.id] || [], rot = aqSitterRotation(t, feeds), f = aqSitterFeeding(t, days, plan[0], feeds);
-        const foods = aqFoods(t);
+        const feeds = _aqSitFeeds[t.id] || [], rot = aqSitterRotation(t, feeds), f = aqSitterFeeding(t, days, plan[0], feeds);
+        if (_aqSit.editFeed === t.id) return `${tankHead(t)}
+        <textarea class="aq-sitter-in aq-sit-feed-edit" id="aq-sit-feed-edit" rows="${Math.min(8, Math.max(3, _aqSitFeedTxt(f).split('\n').length + 1))}" aria-label="What the sheet says about feeding" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${aqEsc(_aqSitFeedTxt(f))}</textarea>
+        <div class="aq-hint">This only changes the sitter sheet. How much per feed in 🧺 Supplies stays as it is.</div>
+        <div class="aq-sit-edit-btns">
+          <button class="aq-btn-primary" onclick="aqSitterFeedSave('${t.id}')">Done</button>
+          <button class="aq-btn-ghost" onclick="aqSitterFeedEdit(null)">Cancel</button>
+        </div>`;
         return `${tankHead(t)}
-        <div class="aq-sit-found">${rot.fromLogs ? `From your feeds in the last ${AQ_SIT_WINDOW_DAYS} days${rot.rotation.length > 1 ? ', mixed up the way you do' : ''}.` : 'No feeds logged lately, so this uses your foods in turn.'}</div>
-        ${foods.length ? `<div class="aq-chips">${foods.map(x => chip(!s.foods || s.foods.includes(x), `aqSitterToggle('${t.id}', 'foods', ${q(x)})`, x)).join('')}</div>` : '<div class="aq-hint">Add your foods in 🧺 Supplies to list them here.</div>'}
-        ${plan[0] === 'box' ? `
-        <div class="aq-sit-box"><b>📦 What goes in each compartment</b>${f.cells.filter(c => c.box).slice(0, 7).map(c => `<div><span>${aqEsc(_aqSitDay(c.key))}</span>${aqEsc(c.box)}</div>`).join('')}${f.cells.filter(c => c.box).length > 7 ? '<div class="aq-hint">…then the same again each week</div>' : ''}</div>`
-        : rot.allowed.some(x => !aqFoodAmount(x, t)) ? `<div class="aq-hint">Add how much per feed to each food in 🧺 Supplies and it shows here.</div>` : ''}
-        <div class="aq-sit-says"><span>The sheet will say</span>${f.lines.map(l => `<div>${aqEsc(l)}</div>`).join('')}${f.grid ? `<div class="aq-sit-grid">${f.grid.map(c => `<div class="${c.none ? 'none' : ''}"><b>${aqEsc(_aqSitDay(c.key))}</b>${aqEsc(c.text)}</div>`).join('')}</div>` : ''}</div>`;
+        <div class="aq-sit-says">
+          <button class="aq-icon-btn aq-sit-edit" onclick="aqSitterFeedEdit('${t.id}')" title="Change what the sheet says" aria-label="Change what the sheet says for ${aqEsc(t.name || 'this tank')}">✏️</button>
+          ${f.lines.map(l => `<div>${aqEsc(l)}</div>`).join('')}${f.grid ? `<div class="aq-sit-grid">${f.grid.map(c => `<div class="${c.none ? 'none' : ''}"><b>${aqEsc(_aqSitDay(c.key))}</b>${aqEsc(c.text)}</div>`).join('')}</div>` : ''}
+        </div>
+        ${f.edited ? `<div class="aq-sit-edited">Your own wording · <button class="aq-link-btn" onclick="aqSitterFeedReset('${t.id}')">↺ Use the recommendation</button></div>`
+          : !aqFoods(t).length ? '<div class="aq-hint">Add your foods in 🧺 Supplies and they show here.</div>'
+          : plan[0] !== 'box' && rot.allowed.some(x => !aqFoodAmount(x, t)) ? '<div class="aq-hint">Add how much per feed to each food in 🧺 Supplies and it shows here.</div>' : ''}`;
       }).join('')}`;
   } else if (step === 'checks') {
     body = `
@@ -405,6 +422,28 @@ async function _aqSitMakePreview() {
     const box = document.getElementById('aq-sit-preview');
     if (box) box.innerHTML = `<img src="${_aqSit.preview}" alt="Your fish-sitter sheet">`;
   } catch (e) { console.warn('sitter preview:', e); }
+}
+
+/** Feeding as plain text, to start your own wording from. */
+function _aqSitFeedTxt(f) {
+  return [...f.lines, ...(f.grid || []).map(c => `${_aqSitDay(c.key)}: ${c.text.replace(/\n/g, ' · ')}`)].join('\n');
+}
+/** ✏️ Change what the sheet says about feeding (for this plan only; Supplies is untouched). */
+function aqSitterFeedEdit(tankId) {
+  _aqSit.editFeed = tankId;
+  aqRenderSitterSheet(true);
+  if (tankId) setTimeout(() => { const el = document.getElementById('aq-sit-feed-edit'); if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; el.focus(); } }, 60);
+}
+function aqSitterFeedSave(tankId) {
+  const el = document.getElementById('aq-sit-feed-edit'), tank = aqTankById(tankId); if (!el || !tank) return;
+  const plan = _aqSitterShared(_aqSitterTanks()).plan, text = el.value.trim();
+  const auto = _aqSitFeedTxt(aqSitterFeeding({ ...tank, sitter: { ..._aqSitter(tank), feedEdit: null } }, aqSitterDays(_aqSitterShared(_aqSitterTanks()).from, _aqSitterShared(_aqSitterTanks()).to), plan, _aqSitFeeds[tankId] || []));
+  _aqSit.editFeed = null;
+  // Unchanged (or emptied) goes back to the recommendation
+  aqSitterSet(tankId, 'feedEdit', text && text !== auto ? { plan, text } : null).then(() => aqRenderSitterSheet(true));
+}
+function aqSitterFeedReset(tankId) {
+  aqSitterSet(tankId, 'feedEdit', null).then(() => aqRenderSitterSheet(true));
 }
 
 function aqSitterSet(tankId, key, value) {
@@ -558,5 +597,5 @@ aqOnUpdate(() => aqRenderSitterSheet());
 
 Object.assign(window, { aqSitterSections, aqSitterTankSections, aqSitterSheetSections, aqSitterText, aqOpenSitterSheet, aqRenderSitterSheet,
   aqSitterPickTank, aqSitterSet, aqSitterSetShared, aqSitterToggle, aqShareSitterText, aqShareSitterPicture, aqSitterCanvas,
-  aqSitterDays, aqSitterRotation, aqSitterFeedPlan, aqSitterFeeding, aqSitterChecks, aqSitterChecksFor, aqSitterGo, aqSitterJump,
+  aqSitterDays, aqSitterRotation, aqSitterFeedPlan, aqSitterFeeding, aqSitterFeedEdit, aqSitterFeedSave, aqSitterFeedReset, aqSitterChecks, aqSitterChecksFor, aqSitterGo, aqSitterJump,
   aqSitterToggleExtras, aqSitterLight, aqSitterCallToggle });
