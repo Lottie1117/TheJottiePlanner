@@ -67,6 +67,7 @@ function aqToolsHtml(tank) {
 function _aqToolTilesHtml(tank) {
   const run = typeof aqSettleRun === 'function' && aqSettleRun();
   const away = AQ_STATE.tanks.map(aqAway).find(Boolean);
+  const sheet = typeof aqSitterSaved === 'function' && aqSitterSaved(tank ? [tank.id] : null);
   const courses = tank ? aqCourses(tank).length : AQ_STATE.tanks.reduce((n, t) => n + aqCourses(t).length, 0);
   const go = (inTank, tool) => tank ? inTank : `aqToolPick('${tool}')`;
   const room = !tank;
@@ -81,7 +82,7 @@ function _aqToolTilesHtml(tank) {
       ${AQ_HOST.has('dosing') ? tile(go("aqToolOpen('courses')", 'courses'), '💊', 'Medication courses', 'Medication', 'Track a treatment', courses ? `${courses} running` : '') : ''}
       ${tile(go('aqOpenWaterChangeSheet()', 'wc'), '💧', 'Water change', 'Water change', 'How much to take out', '')}
       ${tile('aqOpenHolidaySheet()', '🏖', 'Holiday mode', 'Holiday', 'Pause reminders while away', away ? `Until ${_aqDayTxt(away)}` : '')}
-      ${tile(tank ? `aqOpenSitterSheet(['${tank.id}'])` : 'aqOpenSitterSheet()', '📋', 'Fish-sitter sheet', 'Sitter sheet', 'For when you\'re away', '')}
+      ${tile(tank ? `aqOpenSitterSheet(['${tank.id}'])` : 'aqOpenSitterSheet()', '📋', 'Fish-sitter sheet', 'Sitter sheet', 'For when you\'re away', sheet && sheet.current ? (room ? 'Saved' : `Saved · until ${_aqDayTxt(sheet.to)}`) : '')}
     </div>`;
 }
 

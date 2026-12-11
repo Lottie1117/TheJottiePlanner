@@ -2000,3 +2000,6 @@ html.dark .aq-sheet .aq-sheet-close { background: rgba(255,255,255,.12); color: 
 .aq-sit-amt-seg button { font-size: 12.5px; white-space: normal; line-height: 1.25; }
 .aq-sit-amt-in, .aq-sit-day-text { margin-bottom: 4px; }
 .aq-sit-day-text { width: 100%; min-height: 80px; resize: none; overflow: hidden; font-size: 14px; line-height: 1.45; }
+.aq-sit-saved { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(46,125,91,.09); font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.aq-sit-new { display: block; margin-top: 10px; font-size: 13.5px; padding: 4px 0; }
+.aq-sit-nav + .aq-sit-back { display: block; margin: 10px auto 0; }
