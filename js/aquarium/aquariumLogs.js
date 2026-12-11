@@ -164,7 +164,7 @@ function _aqWcCondRender(litres) {
   const list = _aqWcConditioners();
   if (!list.length) {
     el.innerHTML = `<button class="aq-setting aq-wc-cond-add" onclick="aqOpenProductSheet(null, 'conditioner')">
-      <span><b>💧 Water conditioner</b><span class="aq-setting-hint">Add yours, with the dose from its label, and the app will say how much to add for each water change</span></span><span class="aq-health-go">›</span></button>`;
+      <span><b>Water conditioner</b><span class="aq-setting-hint">Add yours, with the dose from its label, and the app will say how much to add for each water change</span></span><span class="aq-health-go">›</span></button>`;
     return;
   }
   const p = aqProductById(_aqWc.condId) || list[0];
@@ -172,7 +172,7 @@ function _aqWcCondRender(litres) {
   el.innerHTML = `
     <div class="aq-wc-cond${_aqWc.dose ? '' : ' aq-wc-cond-off'}">
       <div class="aq-wc-cond-top">
-        <span class="aq-wc-cond-icon">💧</span>
+        <span class="aq-wc-cond-icon">${aqIcon('drop')}</span>
         <div class="aq-wc-cond-body">
           ${litres > 0 ? `<div class="aq-wc-cond-amt">Add ${aqEsc(aqFmtDose(aqDoseFor(p, litres), p.unit))} of ${aqEsc(p.name)}</div>
           <div class="aq-wc-cond-for">for ${aqVolTxt(litres)} of new water · label: ${aqEsc(aqFmtLabel(p))}</div>` : `<div class="aq-wc-cond-for">Pick how much you changed to see how much ${aqEsc(p.name)} to add</div>`}
@@ -201,14 +201,14 @@ function aqSubmitWaterChange() {
   aqAddWaterChange(tankId, { at, percent, litres, notes })
     .then(async () => {
       aqPlayAnim('waterChange', tankId);
-      if (!cond) { AQ_HOST.toast('Water change logged 💧'); return; }
+      if (!cond) { AQ_HOST.toast('Water change logged'); return; }
       // The conditioner dose goes in the log too (and ticks off a dose reminder for it)
       await aqLogDose(tankId, cond, litres, at);
       if (typeof _aqCompleteLinked === 'function') _aqCompleteLinked(tankId, 'dose:' + cond.id, at);
       // Remember it as this tank's conditioner
       const tank = aqTankById(tankId);
       if (tank && tank.conditionerId !== cond.id) aqUpdateTank(tankId, { conditionerId: cond.id }).catch(() => {});
-      AQ_HOST.toast(`Water change and ${cond.name} logged 💧`);
+      AQ_HOST.toast(`Water change and ${cond.name} logged`);
     })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
@@ -218,7 +218,7 @@ let _aqParamsForTap = false;
 function aqOpenParamsSheet(opts) {
   if (!(opts && opts.edit)) _aqEdit = null;
   _aqParamsForTap = !!(opts && opts.tap);
-  _aqOpenSheet('aquarium-params', _aqParamsForTap ? '🚰 Log Tap Water Test' : 'Log Test Results');
+  _aqOpenSheet('aquarium-params', _aqParamsForTap ? 'Log Tap Water Test' : 'Log Test Results');
   const e = _aqEdit && _aqEdit.entry;
   document.getElementById('aq-p-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
   document.getElementById('aq-p-fields').innerHTML = (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).map(p => `
@@ -227,7 +227,7 @@ function aqOpenParamsSheet(opts) {
       <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}" value="${e && e[p.id] != null && e[p.id] !== '' ? aqEsc(aqParamVal(p, e[p.id])) : ''}">
     </label>`).join('');
   document.getElementById('aq-p-notes').value = e ? (e.notes || '') : '';
-  _aqFormMode('aq-p', e ? (_aqParamsForTap ? '🚰 Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? '🚰 Log Tap Water Test' : 'Log Test Results'),
+  _aqFormMode('aq-p', e ? (_aqParamsForTap ? 'Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? 'Log Tap Water Test' : 'Log Test Results'),
     e ? 'Save Changes' : 'Save Results');
 }
 
@@ -246,11 +246,11 @@ function aqSubmitParams() {
     const { kind, id } = _aqEdit; _aqEdit = null;
     const save = kind === 'tap' ? AQ_HOST.db().collection('aquariumTapWater').doc(id).update(reading)
                                 : aqUpdateLogEntry(_aqOpenTankId, 'params', id, reading);
-    save.then(() => AQ_HOST.toast(kind === 'tap' ? '🚰 Tap test updated' : 'Test results updated 🧪')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+    save.then(() => AQ_HOST.toast(kind === 'tap' ? 'Tap test updated' : 'Test results updated 🧪')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
     return;
   }
   if (_aqParamsForTap) {
-    aqAddTapTest(reading).then(() => AQ_HOST.toast('🚰 Tap water test logged')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+    aqAddTapTest(reading).then(() => AQ_HOST.toast('Tap water test logged')).catch(() => AQ_HOST.toast('⚠️ Could not save'));
     return;
   }
   const tankId = _aqOpenTankId;
@@ -259,10 +259,10 @@ function aqSubmitParams() {
       aqPlayAnim('test', tankId);
       const t = aqTankById(tankId);
       const a = t && aqWaterChangeAdvice({ ...t, lastParams: reading, lastWaterChange: null });
-      if (a && a.percent) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} high — ${a.percent}% water change recommended`,
+      if (a && a.percent) AQ_HOST.toast(`${a.reasons.map(r => r.param.label).join(' & ')} high — ${a.percent}% water change recommended`,
         { label: 'Log it', onClick: () => aqOpenWaterChangeSheet(a.percent) });
-      else if (a) AQ_HOST.toast(`💧 ${a.reasons.map(r => r.param.label).join(' & ')} above range — see the tank's Water tab`);
-      else AQ_HOST.toast('Test results logged 🧪');
+      else if (a) AQ_HOST.toast(`${a.reasons.map(r => r.param.label).join(' & ')} above range — see the tank's Water tab`);
+      else AQ_HOST.toast('Test results logged');
     })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }

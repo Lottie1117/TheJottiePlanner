@@ -2052,3 +2052,37 @@ html.dark { --aq-box: rgba(110, 200, 200, 0.1); --aq-box-b: rgba(130, 210, 210, 
 .aq-param-tile { background: var(--aq-box) !important; border: 1px solid var(--aq-box-b); border-radius: var(--aq-r-md) !important; padding: 10px 4px !important; }
 .aq-param-val { font-size: var(--aq-t-section) !important; font-weight: 700 !important; }
 .aq-param-lbl { font-size: var(--aq-t-label) !important; color: var(--muted); }
+
+/* ── Line icons (aquariumIcons.js): soft outline, sea-glass tint ── */
+.aq-ico { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; flex-shrink: 0; }
+.aq-act-icon .aq-ico, .aq-tool-icon .aq-ico, .aq-nudge-icon .aq-ico, .aq-coming-up-i .aq-ico,
+.aq-hist-icon .aq-ico, .aq-wc-cond-icon .aq-ico { color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-act-icon .aq-ico { width: 26px; height: 26px; }
+.aq-tool-icon .aq-ico { width: 26px; height: 26px; }
+.aq-tool.aq-tool-sm .aq-tool-icon { line-height: 1; margin-bottom: 4px; }
+.aq-nudge-icon .aq-ico { width: 22px; height: 22px; }
+.aq-coming-up-i .aq-ico { width: 20px; height: 20px; }
+.aq-hist-icon .aq-ico { width: 20px; height: 20px; }
+.aq-header-btn .aq-ico, .aq-room-cog .aq-ico { width: 22px; height: 22px; vertical-align: middle; }
+.aq-icon-btn .aq-ico { width: 18px; height: 18px; vertical-align: middle; }
+.aq-sup-due .aq-ico { width: 14px; height: 14px; }
+.aq-ico-emoji { line-height: 1; }
+
+/* Guides: tiles view (☰ / ▦ next to the search) */
+.aq-guide-bar .aq-view-btn { flex: none; width: 46px; height: 46px; border-radius: var(--aq-r-md); border: 1px solid var(--sg-glass-b, var(--border)); background: var(--sg-glass, transparent); color: var(--sg-aqua-t, var(--text)); }
+.aq-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.aq-guide-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 12px; text-align: center; cursor: pointer; font-family: inherit; color: var(--text);
+  border-radius: var(--aq-r-lg); background: var(--sg-glass, var(--card)); border: 1px solid var(--sg-glass-b, var(--border)); box-shadow: var(--sg-glow, none);
+}
+.aq-guide-tile-art {
+  position: relative; width: 100%; height: 112px; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden;
+  border-radius: var(--aq-r-md); background: var(--aq-box, var(--sg-foam, rgba(120, 180, 190, .12)));
+}
+.aq-guide-tile-art img { width: 100%; height: 100%; object-fit: contain; }
+.aq-guide-tile-art .aq-ico { width: 40px; height: 40px; color: var(--sg-aqua-t, var(--muted)); }
+.aq-guide-tile-art .aq-count-badge { position: absolute; top: 6px; right: 6px; }
+.aq-guide-tile-name { font-size: var(--aq-t-body); font-weight: 700; line-height: 1.25; }
+.aq-guide-art .aq-ico { width: 26px; height: 26px; color: var(--sg-aqua-t, var(--muted)); }
+.aq-guide-tile-art.aq-plant-art img { max-height: 100%; }
+.aq-pl-filter-btn .aq-ico { width: 16px; height: 16px; vertical-align: -3px; }

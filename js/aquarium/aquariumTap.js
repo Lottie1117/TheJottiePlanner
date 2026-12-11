@@ -71,9 +71,9 @@ function aqTapCardHtml(tank) {
   if (!latest) {
     return `
       <div class="aq-card">
-        <div class="aq-card-title">🚰 My tap water</div>
+        <div class="aq-card-title">My tap water</div>
         <div class="aq-feed-line">Tap water isn't always pure — it can carry nitrate, and pH, GH and KH vary by area. Log a tap test and the app allows for it in water change advice and checks it against your fish.</div>
-        <div class="aq-hint" style="margin-top:0">💡 In the UK your water company publishes a free water quality report for your postcode.</div>
+        <div class="aq-hint" style="margin-top:0">In the UK your water company publishes a free water quality report for your postcode.</div>
         <button class="aq-btn-primary" onclick="aqOpenParamsSheet({ tap: true })">+ Log tap water test</button>
       </div>`;
   }
@@ -115,7 +115,7 @@ function aqTapCardHtml(tank) {
   return `
     <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">🚰 My tap water</div>
+        <div class="aq-card-title">My tap water</div>
         <span class="aq-tap-shared">Shared by all tanks</span>
       </div>
       <div class="aq-hint" style="margin-top:0">Latest readings · last tested ${aqFmtDay(latest.at)}${aqDaysAgo(latest.at) !== 'today' ? ` (${aqDaysAgo(latest.at)})` : ''}</div>
@@ -136,7 +136,7 @@ function aqTapTankNoteHtml(tank) {
   }).join('') : '';
   return `
     <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('tap')">
-      <span>🚰 My tap water</span>
+      <span>My tap water</span>
       <span class="aq-cards-line-n">${latest ? `tested ${aqDaysAgo(latest.at)}` : 'not tested yet'} · in My Fish Room ›</span>
     </button>
     ${warn}`;

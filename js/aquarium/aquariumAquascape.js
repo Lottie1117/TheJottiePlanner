@@ -166,7 +166,7 @@ function aqRenderAquascape(full) {
   if (full || !el.firstElementChild) {
     el.innerHTML = `
       <div class="aq-scape-hdr">
-        <div class="aq-scape-title">🪴 Aquascape<span>${aqEsc(tank.name || 'Your tank')}</span></div>
+        <div class="aq-scape-title">Aquascape<span>${aqEsc(tank.name || 'Your tank')}</span></div>
         <button class="aq-scape-ur" id="aq-scape-undo" onclick="aqScapeUndo(-1)" aria-label="Undo">↶</button>
         <button class="aq-scape-ur" id="aq-scape-redo" onclick="aqScapeUndo(1)" aria-label="Redo">↷</button>
         <button class="aq-scape-done" onclick="aqCloseAquascape()">Done</button>
@@ -219,7 +219,7 @@ function _aqScapeDrawerHtml(tank, tab) {
         <button class="aq-scape-sub${sub === id ? ' active' : ''}" onclick="aqSetSubstrate('${tank.id}','${id}')" aria-pressed="${sub === id}">
           <span style="${_aqLookVars(tank)}"><i style="background-image:url('${aqGrainUri(id)}');background-size:${Math.min(60, spec.pct * 4)}% auto"></i></span><em>${label}</em></button>`).join('')}
       </div>
-      <div class="aq-hint">Carpeting plants like dwarf baby tears live in 🌿 Plants.</div>`;
+      <div class="aq-hint">Carpeting plants like dwarf baby tears live in Plants.</div>`;
   }
   if (tab === 'back') {
     return `<div class="aq-swatches aq-swatches-5 aq-scape-posters">${AQ_SCENE_POSTERS.map(o => `
@@ -269,7 +269,7 @@ function aqScapeAddPlant(name) {
     return;
   }
   aqSetLivestock(tank.id, 'plants', [...list, { name, qty: 1 }])
-    .then(() => AQ_HOST.toast(`🌿 ${name} added`))
+    .then(() => AQ_HOST.toast(`${name} added`))
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 

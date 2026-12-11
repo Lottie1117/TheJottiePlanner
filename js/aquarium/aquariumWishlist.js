@@ -104,7 +104,7 @@ function aqQtNudgeHtml(tank) {
   const others = AQ_STATE.tanks.some(t => t.id !== tank.id);
   return done.map(({ f, i }) => `
     <div class="aq-nudge aq-qt-nudge" onclick="aqSetTab('residents'); aqOpenFishSheet(${i})${others ? '; setTimeout(aqFishMoveStart, 50)' : ''}" role="button">
-      <span class="aq-nudge-icon">🏥</span>
+      <span class="aq-nudge-icon">${aqIcon('cross')}</span>
       <span class="aq-nudge-text"><b>${aqEsc(f.nick || f.name)}</b> ${(Number(f.qty) || 1) > 1 && !f.nick ? 'have' : 'has'} finished ${aqQtDays(tank)} days of quarantine${others ? ' — ready to move?' : '.'}</span>
       <span class="aq-nudge-btn">${others ? 'Move' : 'View'}</span>
     </div>`).join('');

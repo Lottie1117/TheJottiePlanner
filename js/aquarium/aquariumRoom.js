@@ -41,8 +41,8 @@ function aqSuppliesLineHtml() {
   const f = aqFoods().length, p = AQ_STATE.products.length, due = aqToTopUp().length;
   return `
     <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('supplies')">
-      <span>🧺 Supplies</span>
-      <span class="aq-cards-line-n">${f || p ? (due ? `🛒 ${due} to top up soon` : `${f} food${f === 1 ? '' : 's'} · ${p} product${p === 1 ? '' : 's'}`) : 'Add your foods and products'} ›</span>
+      <span>Supplies</span>
+      <span class="aq-cards-line-n">${f || p ? (due ? `${due} to top up soon` : `${f} food${f === 1 ? '' : 's'} · ${p} product${p === 1 ? '' : 's'}`) : 'Add your foods and products'} ›</span>
     </button>`;
 }
 function aqSuppliesHtml() {
@@ -52,12 +52,12 @@ function aqSuppliesHtml() {
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
-      <div class="aq-setup-title">🧺 Supplies</div>
+      <div class="aq-setup-title">Supplies</div>
     </div>
     ${AQ_HOST.has('dosing') ? `
     <div class="aq-switch aq-sup-tabs" role="tablist">
-      <button role="tab" aria-selected="${tab === 'food'}" class="${tab === 'food' ? 'active' : ''}" onclick="aqSupTab('food')">🍤 Food</button>
-      <button role="tab" aria-selected="${tab === 'products'}" class="${tab === 'products' ? 'active' : ''}" onclick="aqSupTab('products')">🧴 Care products</button>
+      <button role="tab" aria-selected="${tab === 'food'}" class="${tab === 'food' ? 'active' : ''}" onclick="aqSupTab('food')">Food</button>
+      <button role="tab" aria-selected="${tab === 'products'}" class="${tab === 'products' ? 'active' : ''}" onclick="aqSupTab('products')">Care products</button>
     </div>` : ''}
     ${many ? `<div class="aq-fc-tabs aq-sup-filter">${[['all', 'All'], ...AQ_STATE.tanks.map(t => [t.id, `${aqTankIcon(t)} ${t.name || 'Tank'}`])].map(([id, l]) =>
       `<button class="${(_aqSupFilter || 'all') === id ? 'active' : ''}" onclick="aqSupFilter('${id}')">${aqEsc(l)}</button>`).join('')}</div>` : ''}
@@ -180,20 +180,20 @@ function aqRenderSupInfo() {
         wc ? _aqInfoRow(`Last water change (${aqVolTxt(wc)})`, dose(wc)) : '',
         _aqInfoRow('Reminder', esc(every)),
         _aqInfoRow('Last dosed', esc(last(t.id))),
-      ], `<button class="aq-btn-ghost aq-info-act" onclick="aqSupLogDose('${p.id}', '${t.id}')">🧴 Log a dose</button>`);
+      ], `<button class="aq-btn-ghost aq-info-act" onclick="aqSupLogDose('${p.id}', '${t.id}')">Log a dose</button>`);
     }).join('');
     dates = [
       _aqInfoRow('Opened', p.openedOn ? esc(_aqOpenedTxt(p.openedOn)) : ''),
       _aqInfoRow('Best before', p.bestBefore ? esc(_aqOpenedTxt(p.bestBefore)) : ''),
     ];
-    notes = p.note ? `<div class="aq-info-note">📝 ${esc(p.note)}</div>` : '';
+    notes = p.note ? `<div class="aq-info-note">${esc(p.note)}</div>` : '';
     edit = `aqOpenProductSheet('${p.id}')`;
   }
   const due = aqUseByTxt(u), d = dates.join('');
   el.innerHTML = `
     <div class="aq-info-head"><span class="aq-info-icon">${head.icon}</span>
       <div><div class="aq-info-name">${esc(head.name)}</div><div class="aq-info-sub">${esc(head.sub)}</div></div></div>
-    ${due ? `<div class="aq-sup-due aq-info-due${u.past ? ' past' : ''}">${u.past ? '⚠️' : '🛒'} ${esc(due)}</div>` : ''}
+    ${due ? `<div class="aq-sup-due aq-info-due${u.past ? ' past' : ''}">${u.past ? '⚠️' : aqIcon('basket')} ${esc(due)}</div>` : ''}
     ${top.join('') ? `<div class="aq-info-rows">${top.join('')}</div>` : ''}
     ${tanks}
     ${d ? `<div class="aq-info-rows aq-info-dates">${d}</div>` : ''}
@@ -208,7 +208,7 @@ function aqTapLineHtml() {
   const latest = (AQ_STATE.tapTests || [])[0];
   return `
     <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('tap')">
-      <span>🚰 My tap water</span>
+      <span>My tap water</span>
       <span class="aq-cards-line-n">${latest ? `tested ${aqDaysAgo(latest.at)}` : 'not tested yet'} ›</span>
     </button>`;
 }
@@ -216,7 +216,7 @@ function aqRoomTapHtml() {
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
-      <div class="aq-setup-title">🚰 My tap water</div>
+      <div class="aq-setup-title">My tap water</div>
     </div>
     ${aqTapCardHtml(null)}`;
 }
@@ -281,23 +281,23 @@ function aqRoomSettingsHtml() {
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqCloseRoomSettings()">‹ My Fish Room</button>
-      <div class="aq-setup-title">⚙ Settings</div>
+      <div class="aq-setup-title">Settings</div>
     </div>
-    <div class="aq-hint aq-room-intro">These apply to all your tanks. Things about one tank live in its own ⚙ Tank setup.</div>
+    <div class="aq-hint aq-room-intro">These apply to all your tanks. Things about one tank live in its own Tank setup.</div>
     <div class="aq-card">
-      <div class="aq-card-title">📏 Units</div>
+      <div class="aq-card-title">Units</div>
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
         <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>
         <div class="aq-feed-sched">${[['C', '°C'], ['F', '°F']].map(([v, l]) => `<button class="${(aqFahr() ? 'F' : 'C') === v ? 'active' : ''}" onclick="aqSetUnit('unitTemp','${v}')">${l}</button>`).join('')}</div></div>
     </div>
     <div class="aq-card">
-      <div class="aq-card-title">🐟 Living tank</div>
+      <div class="aq-card-title">Living tank</div>
       ${toggle('scene', scene, 'Living tank', scene ? 'Show your fish swimming in the tank' : 'Off: each tank shows your latest photo of it instead')}
       ${scene ? `
       ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation each time you log a task')}
       ${toggle('dirt', AQ_HOST.local.get('dirt') !== 'off', 'Dirt that shows', 'Algae creeps over the glass and specks build up on the sand when cleaning is overdue')}
-      <div class="aq-hint">Design each tank in 🪴 Aquascape, under its living tank.</div>` : `
+      <div class="aq-hint">Design each tank in Aquascape, under its living tank.</div>` : `
       <div class="aq-hint">Add photos from each tank's page. Taking a new one every so often lets you see how it has changed over time.</div>`}
     </div>
     ${_aqRemindersCardHtml()}
@@ -306,7 +306,7 @@ function aqRoomSettingsHtml() {
 
 // ── 🏖 Holiday mode (Tools) ──────────────────────────────────────
 function aqOpenHolidaySheet() {
-  _aqOpenSheet('aquarium-holiday', '🏖 Holiday mode');
+  _aqOpenSheet('aquarium-holiday', 'Holiday mode');
   aqRenderHolidaySheet();
 }
 /**
@@ -328,11 +328,11 @@ function _aqHolidayFeedingHtml() {
   const who = aqHolidayFeeding();
   const note = who === 'sitter' ? `
       <div class="aq-hint">Make them a simple one-page guide: what to feed each day, a quick look at the tank and when to call you.</div>
-      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 ${(aqSitterSaved() || {}).current ? 'Open' : 'Make'} their fish-sitter sheet</button>`
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">${(aqSitterSaved() || {}).current ? 'Open' : 'Make'} their fish-sitter sheet</button>`
     : who === 'fast' ? `
       <div class="aq-hint">While you're away, feeding counts as a fast day in every tank, so nothing shows as missed.</div>`
     : who === 'feeder' ? `
-      <div class="aq-hint aq-holiday-tip">💡 Common hobby practice: many keepers find a few days without food safer than a holiday block or auto feeder, which can leave too much food in the water. If you use a feeder, a trial run on its lowest setting for a week before you go helps.</div>` : '';
+      <div class="aq-hint aq-holiday-tip">Common hobby practice: many keepers find a few days without food safer than a holiday block or auto feeder, which can leave too much food in the water. If you use a feeder, a trial run on its lowest setting for a week before you go helps.</div>` : '';
   return `
     <div class="aq-form-label">Who's feeding them?</div>
     <div class="aq-holiday-who">${AQ_HOLIDAY_FEEDING.map(([id, icon, l]) => `<button class="aq-course-where-opt${who === id ? ' active' : ''}" aria-pressed="${who === id}" onclick="aqSetHolidayFeeding('${id}')">${icon} ${l}</button>`).join('')}</div>
@@ -350,7 +350,7 @@ function aqRenderHolidaySheet() {
     <div class="aq-form-label">Back on</div>
     <input type="date" id="aq-away-until" min="${AQ_HOST.todayKey()}" value="${aqEsc(typed)}" aria-label="Away until">
     ${_aqHolidayFeedingHtml()}
-    <button class="aq-btn-primary aq-holiday-end" onclick="aqStartHolidayFromSetup()">🏖 Start holiday mode</button>`;
+    <button class="aq-btn-primary aq-holiday-end" onclick="aqStartHolidayFromSetup()">Start holiday mode</button>`;
 }
 aqOnUpdate(() => aqRenderHolidaySheet());
 

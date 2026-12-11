@@ -302,7 +302,7 @@ function aqOpenSitterSheet(ids) {
     _aqSit.ids = AQ_STATE.tanks.filter(t => Object.keys(_aqSitter(t)).length).map(t => t.id);
     _aqSit.step = 0;
   }
-  _aqOpenSheet('aquarium-sitter', '📋 Fish-sitter sheet');
+  _aqOpenSheet('aquarium-sitter', 'Fish-sitter sheet');
   _aqSitLoadFeeds();
   if (!_aqSit.again) _aqSitPrefillDates();
   aqRenderSitterSheet(true);
@@ -444,7 +444,7 @@ function aqRenderSitterSheet(force) {
       <div class="aq-sit-opts" role="radiogroup" aria-label="How should they feed?">${AQ_SIT_PLANS.map(([id, l, d, tip]) => `
         <button type="button" class="aq-sit-opt aq-sit-radio${sh.plan === id ? ' on' : ''}" role="radio" aria-checked="${sh.plan === id}" onclick="aqSitterPlan('${id}')">
           <span class="aq-sit-mark" aria-hidden="true"></span>
-          <span class="aq-sit-opt-txt"><b>${aqEsc(l)}</b><small>${aqEsc(d)}</small>${tip ? `<span class="aq-sit-tip">💡 ${aqEsc(tip)}</span>` : ''}</span>
+          <span class="aq-sit-opt-txt"><b>${aqEsc(l)}</b><small>${aqEsc(d)}</small>${tip ? `<span class="aq-sit-tip">${aqEsc(tip)}</span>` : ''}</span>
         </button>`).join('')}</div>`;
   } else if (step === 'feed') {
     const days = aqSitterDays(sh.from, sh.to), plan = (AQ_SIT_PLANS.find(p => p[0] === sh.plan) || AQ_SIT_PLANS[0])[0];
@@ -456,7 +456,7 @@ function aqRenderSitterSheet(force) {
       ${tanks.map(t => {
         const cells = aqSitterFeedPlan(t, days, plan, _aqSitFeeds[t.id] || []);
         return `${tankHead(t)}
-        ${!aqFoods(t).length ? '<div class="aq-hint">Add your foods in 🧺 Supplies and they show here.</div>' : ''}
+        ${!aqFoods(t).length ? '<div class="aq-hint">Add your foods in Supplies and they show here.</div>' : ''}
         <div class="aq-sit-days">${cells.map(c => _aqSit.day && _aqSit.day.tankId === t.id && _aqSit.day.key === c.key ? _aqSitDayEditorHtml(t, c, plan) : `
           <button type="button" class="aq-sit-day${c.none ? ' none' : ''}" onclick="aqSitterDayOpen('${t.id}', '${c.key}')" aria-label="Change ${aqEsc(_aqSitLong(c.key))}">
             <span class="aq-sit-day-head"><b>${aqEsc(_aqSitDay(c.key))}</b>${c.edited ? '<span class="aq-sit-changed">Changed</span>' : ''}<span class="aq-sit-day-go" aria-hidden="true">›</span></span>
@@ -482,13 +482,13 @@ function aqRenderSitterSheet(force) {
         ${addRow(t.id, 'checksExtra', 'Anything else to glance at?')}`;
       }).join('')}
       <button class="aq-sit-extras-btn" onclick="aqSitterToggleExtras()" aria-expanded="${_aqSit.extras}">
-        <span>➕ Optional extras</span><span>${_aqSit.extras ? 'Hide ▴' : 'Jobs, who lives here ▾'}</span>
+        <span>Optional extras</span><span>${_aqSit.extras ? 'Hide ▴' : 'Jobs, who lives here ▾'}</span>
       </button>
       ${_aqSit.extras ? tanks.map(t => {
         const s = _aqSitter(t), tasks = aqTaskList(t).filter(x => !x.hidden);
         return `${tankHead(t)}
-        <div class="aq-sit-opts">${tick(!!s.fish, `aqSitterSet('${t.id}', 'fish', ${!s.fish}).then(() => aqRenderSitterSheet(true))`, '🐟 List who lives here', (t.fish || []).length ? '' : 'None added yet')}</div>
-        ${tasks.length ? `<div class="aq-form-label">✅ Jobs for them to do</div><div class="aq-sit-opts">${tasks.map(x => tick((s.jobs || []).includes(x.id), `aqSitterToggle('${t.id}', 'jobs', '${x.id}')`, `${x.icon || ''} ${x.label}`.trim())).join('')}</div>` : ''}`;
+        <div class="aq-sit-opts">${tick(!!s.fish, `aqSitterSet('${t.id}', 'fish', ${!s.fish}).then(() => aqRenderSitterSheet(true))`, 'List who lives here', (t.fish || []).length ? '' : 'None added yet')}</div>
+        ${tasks.length ? `<div class="aq-form-label">Jobs for them to do</div><div class="aq-sit-opts">${tasks.map(x => tick((s.jobs || []).includes(x.id), `aqSitterToggle('${t.id}', 'jobs', '${x.id}')`, `${x.icon || ''} ${x.label}`.trim())).join('')}</div>` : ''}`;
       }).join('') : ''}`;
   } else if (step === 'call') {
     body = `
@@ -496,7 +496,7 @@ function aqRenderSitterSheet(force) {
       <div class="aq-sit-opts">${_aqSitCallFor(tanks).map(([id, l]) => tick(!sh.callOff.includes(id), `aqSitterCallToggle('${id}')`, l)).join('')}
         ${ownRows(sh.callExtra, '', 'callExtra')}</div>
       ${addRow('', 'callExtra', 'Anything else?')}
-      <div class="aq-form-label">📞 Who to call</div>
+      <div class="aq-form-label">Who to call</div>
       <div class="aq-row aq-sitter-contact">
         <input type="text" class="aq-sitter-in" placeholder="Name" value="${aqEsc(sh.contactName)}" onchange="aqSitterSetShared({ contactName: this.value })" aria-label="Contact name">
         <input type="text" inputmode="tel" class="aq-sitter-in" placeholder="Phone" value="${aqEsc(sh.contactPhone)}" onchange="aqSitterSetShared({ contactPhone: this.value })" aria-label="Contact phone">
@@ -505,15 +505,15 @@ function aqRenderSitterSheet(force) {
         <input type="text" class="aq-sitter-in" placeholder="Back-up (optional)" value="${aqEsc(sh.contact2Name)}" onchange="aqSitterSetShared({ contact2Name: this.value })" aria-label="Back-up contact name">
         <input type="text" inputmode="tel" class="aq-sitter-in" placeholder="Phone" value="${aqEsc(sh.contact2Phone)}" onchange="aqSitterSetShared({ contact2Phone: this.value })" aria-label="Back-up contact phone">
       </div>
-      <div class="aq-form-label">📝 Notes <span class="aq-opt">(optional)</span></div>
+      <div class="aq-form-label">Notes <span class="aq-opt">(optional)</span></div>
       <textarea class="aq-sitter-in" rows="3" placeholder="Where the food is, where the spare key is…" onchange="aqSitterSetShared({ notes: this.value })">${aqEsc(sh.notes)}</textarea>`;
   } else if (step === 'preview') {
     body = `
-      <div class="aq-sit-saved">✅ Saved in the app until ${aqEsc(sh.to ? _aqSitLong(sh.to) : 'the last day')}. Open 📋 Sitter sheet any time to share it again or make changes.</div>
+      <div class="aq-sit-saved">Saved in the app until ${aqEsc(sh.to ? _aqSitLong(sh.to) : 'the last day')}. Open Sitter sheet any time to share it again or make changes.</div>
       <div class="aq-sit-preview" id="aq-sit-preview">${_aqSit.preview ? `<img src="${_aqSit.preview}" alt="Your fish-sitter sheet">` : '<div class="aq-loading">Making your sheet…</div>'}</div>
       <div class="aq-sitter-btns">
-        <button class="aq-btn-primary" onclick="aqShareSitterPicture()">🖼 Share as picture</button>
-        <button class="aq-btn-ghost" onclick="aqShareSitterText()">💬 Share as text</button>
+        <button class="aq-btn-primary" onclick="aqShareSitterPicture()">Share as picture</button>
+        <button class="aq-btn-ghost" onclick="aqShareSitterText()">Share as text</button>
       </div>
       <div class="aq-sit-edit"><span>Make changes:</span>${steps.filter(x => x !== 'preview').map(x => `<button class="aq-link-btn" onclick="aqSitterJump('${x}')">${AQ_SIT_STEP_TITLE[x].replace('…', '')}</button>`).join('')}</div>
       <button class="aq-link-btn aq-sit-new" onclick="aqSitterStartAgain()">＋ Start a new sheet</button>`;
@@ -600,8 +600,8 @@ function _aqSitDayEditorHtml(tank, cell, plan) {
       <button type="button" class="aq-link-btn" onclick="aqSitterDayWrite(false)">Pick foods instead</button>`
     : `${d.feeds.map(feedHtml).join('')}
       ${box ? '<div class="aq-hint">Only dry food goes in a pill box.</div>' : ''}
-      <button type="button" class="aq-link-btn" onclick="aqSitterDayWrite(true)">✍️ Write it myself instead</button>`}
-    <div class="aq-hint">This only changes the sitter sheet. Amounts in 🧺 Supplies stay as they are.</div>
+      <button type="button" class="aq-link-btn" onclick="aqSitterDayWrite(true)">Write it myself instead</button>`}
+    <div class="aq-hint">This only changes the sitter sheet. Amounts in Supplies stay as they are.</div>
     <div class="aq-sit-edit-btns">
       <button type="button" class="aq-btn-primary" onclick="aqSitterDaySave()">Done</button>
       <button type="button" class="aq-btn-ghost" onclick="aqSitterDayCancel()">Cancel</button>
@@ -734,7 +734,7 @@ async function aqShareSitterText() {
     try { await navigator.share({ title: _aqSitterShareTitle(tanks), text }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(text); AQ_HOST.toast('📋 Copied — paste it into a message'); }
+  try { await navigator.clipboard.writeText(text); AQ_HOST.toast('Copied — paste it into a message'); }
   catch (e) { AQ_HOST.toast('⚠️ Could not share from here'); }
 }
 
@@ -846,12 +846,12 @@ async function aqShareSitterPicture() {
   _aqSitterFlush();
   await new Promise(r => setTimeout(r, 50));
   const tanks = _aqSitterTanks(); if (!tanks.length) return;
-  AQ_HOST.toast('🖼 Making the picture…');
+  AQ_HOST.toast('Making the picture…');
   try {
     const c = await aqSitterCanvas(tanks);
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     const how = await aqShareOrDownload(blob, `${_aqSitterFileName(tanks)}-sitter-notes.png`, _aqSitterShareTitle(tanks));
-    if (how === 'downloaded') AQ_HOST.toast('🖼 Picture saved to your downloads');
+    if (how === 'downloaded') AQ_HOST.toast('Picture saved to your downloads');
   } catch (e) { console.warn('aqShareSitterPicture:', e); AQ_HOST.toast('⚠️ Could not make the picture'); }
 }
 

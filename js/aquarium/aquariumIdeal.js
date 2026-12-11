@@ -41,7 +41,7 @@ function _aqIdealSummaryHtml(tank) {
     : '<span class="aq-ideal-src">✎ Custom ranges applied</span>';
   return `
     <div class="aq-card">
-      <div class="aq-card-title">🎯 Ideal ranges</div>
+      <div class="aq-card-title">Ideal ranges</div>
       ${set.length ? `<div class="aq-param-grid">${tiles}</div>` : `<div class="aq-hint" style="margin-top:0">Ideal ranges drive the 💧 health drop, the test results, the chart and water change advice.${canRecommend ? ' Recommended ranges are ready for your fish.' : ''}</div>`}
       <div class="aq-ideal-foot">
         <div class="aq-ideal-status">${status}</div>
@@ -86,7 +86,7 @@ function _aqIdealRowsHtml(tank) {
 
 let _aqIdealDragging = false;
 function aqOpenIdealSheet() {
-  _aqOpenSheet('aquarium-ideal', '🎯 Ideal ranges');
+  _aqOpenSheet('aquarium-ideal', 'Ideal ranges');
   aqRenderIdealSheet();
 }
 function aqRenderIdealSheet() {
@@ -109,7 +109,7 @@ function _aqSuggestHtml(tank) {
   const who = s.matched.map(m => `${aqEsc(m.sp[0])}${Number(m.qty) > 1 ? ' ×' + aqEsc(m.qty) : ''}`).join(', ');
   return `
     <div class="aq-suggest">
-      <div class="aq-suggest-title">💡 Suggested for your fish</div>
+      <div class="aq-suggest-title">Suggested for your fish</div>
       ${s.matched.length ? `<div class="aq-suggest-who">${who}</div>` : ''}
       ${suggested.length ? `<div class="aq-suggest-vals">${suggested.map(p => fmt(p, s.ranges[p.id])).join(' · ')}</div>` : ''}
       ${s.conflicts.map(c => `<div class="aq-suggest-warn">⚠️ No shared ${c.param.label} range: ${aqEsc(c.low.sp[0])} (up to ${aqParamVal(c.param, c.low.sp[c.param.idx][1])}${aqParamUnit(c.param) ? ' ' + aqParamUnit(c.param) : ''}) vs ${aqEsc(c.high.sp[0])} (from ${aqParamVal(c.param, c.high.sp[c.param.idx][0])}${aqParamUnit(c.param) ? ' ' + aqParamUnit(c.param) : ''})</div>`).join('')}
@@ -132,7 +132,7 @@ async function aqApplySuggested(tankId) {
   });
   if (!Object.keys(upd).length) return;
   await aqUpdateTank(tankId, upd);
-  AQ_HOST.toast('🎯 Suggested ranges applied', { label: 'Undo', onClick: () => aqUpdateTank(tankId, prev) });
+  AQ_HOST.toast('Suggested ranges applied', { label: 'Undo', onClick: () => aqUpdateTank(tankId, prev) });
 }
 
 /** Live update while dragging (keeps min ≤ max, updates the label and track fill). */

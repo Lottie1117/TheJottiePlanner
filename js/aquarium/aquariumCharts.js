@@ -12,7 +12,7 @@ const AQ_CHART_PERIODS = [[30, '1M'], [90, '3M'], [180, '6M'], [0, 'All']];
 
 function aqSetChartParam(id) { _aqChartParam = id; aqRenderTank(); }
 function aqSetChartPeriod(days) {
-  if (days !== 30 && !AQ_HOST.has('fullHistory')) { AQ_HOST.toast('🔒 Full history is a paid feature'); return; }
+  if (days !== 30 && !AQ_HOST.has('fullHistory')) { AQ_HOST.toast('Full history is a paid feature'); return; }
   _aqChartPeriod = days; aqRenderTank();
 }
 
@@ -42,7 +42,7 @@ function _aqChartCardHtml(tank) {
   return `
     <div class="aq-card">
       <div class="aq-card-hdr">
-        <div class="aq-card-title">📈 Readings over time</div>
+        <div class="aq-card-title">Readings over time</div>
         <div class="aq-feed-sched aq-period" role="group" aria-label="Period">${periods}</div>
       </div>
       <div class="aq-chart-pills">${pills}</div>

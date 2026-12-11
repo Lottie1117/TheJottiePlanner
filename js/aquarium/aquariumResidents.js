@@ -86,10 +86,10 @@ function aqRenderFishSheet() {
     <div class="aq-form-label">Notes <span class="aq-opt">(optional)</span></div>
     <textarea id="aq-fs-notes" class="aq-fs-notes" maxlength="1000" placeholder="Personality, quirks, where they came from…" onchange="aqFishSetNotes(this.value)">${aqEsc(f.notes || '')}</textarea>
     <div class="aq-fs-actions">
-      ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)}, { fromTank: true })">📖 Guide card</button>` : ''}
+      ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)}, { fromTank: true })">Guide card</button>` : ''}
       ${aqFishCardKey(tank, f) ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowCard('${tank.id}', '${aqEsc(aqFishCardKey(tank, f)).replace(/'/g, '&#39;')}')">🃏 Their card</button>` : ''}
-      ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">🔀 Move to another tank</button>` : ''}
-      <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">👋 Say goodbye</button>
+      ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">Move to another tank</button>` : ''}
+      <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">Say goodbye</button>
     </div>
     ${aqFishGlimmersHtml(f)}
     <div id="aq-fs-step"></div>`;
@@ -188,13 +188,13 @@ function aqFishGoodbyeStart() {
   const f = _aqFishEntry(); if (!f) return;
   document.getElementById('aq-fs-step').innerHTML = `
     <div class="aq-fs-step">
-      <div class="aq-fs-step-title">👋 Say goodbye</div>
+      <div class="aq-fs-step-title">Say goodbye</div>
       ${_aqPickerHtml(f, 'are leaving')}
       <div class="aq-fs-reasons">
-        <button class="aq-btn-primary" onclick="aqFishGoodbye('died')">🌈 Passed away</button>
-        <button class="aq-btn-primary aq-btn-alt" onclick="aqFishGoodbye('rehomed')">🏡 Rehomed</button>
+        <button class="aq-btn-primary" onclick="aqFishGoodbye('died')">Passed away</button>
+        <button class="aq-btn-primary aq-btn-alt" onclick="aqFishGoodbye('rehomed')">Rehomed</button>
       </div>
-      <div class="aq-hint">They'll be remembered in the 🌟 Hall of fame on the Residents tab.</div>
+      <div class="aq-hint">They'll be remembered in the Hall of fame on the Residents tab.</div>
     </div>`;
 }
 
@@ -208,7 +208,7 @@ async function aqFishGoodbye(reason) {
   AQ_HOST.closeSheet();
   await aqUpdateTank(tank.id, { fish: list, pastFish: past });
   const who = leavingNames.length === 1 && picked.total === 1 ? leavingNames[0] : `${picked.total} ${f.name}`;
-  AQ_HOST.toast(reason === 'died' ? `🌈 Goodbye, ${who}` : `🏡 ${who} rehomed`, { label: 'Undo', onClick: () => aqUpdateTank(tank.id, prev) });
+  AQ_HOST.toast(reason === 'died' ? `Goodbye, ${who}` : `${who} rehomed`, { label: 'Undo', onClick: () => aqUpdateTank(tank.id, prev) });
 }
 
 // ── Move to another tank ─────────────────────────────────────────
@@ -217,7 +217,7 @@ function aqFishMoveStart() {
   const others = AQ_STATE.tanks.filter(t => t.id !== tank.id);
   document.getElementById('aq-fs-step').innerHTML = `
     <div class="aq-fs-step">
-      <div class="aq-fs-step-title">🔀 Move to another tank</div>
+      <div class="aq-fs-step-title">Move to another tank</div>
       <select id="aq-fs-to" aria-label="Move to">${others.map(t => `<option value="${t.id}">${aqEsc(t.name)}</option>`).join('')}</select>
       ${_aqPickerHtml(f, 'are moving')}
       <button class="aq-btn-primary" onclick="aqFishMove()">Move</button>
@@ -246,7 +246,7 @@ async function aqFishMove() {
   const prevFrom = { fish: tank.fish || [], pastFish: tank.pastFish || [] }, prevTo = { fish: to.fish || [] };
   AQ_HOST.closeSheet();
   await Promise.all([aqUpdateTank(tank.id, { fish: list, pastFish: past }), aqUpdateTank(to.id, { fish: dest })]);
-  AQ_HOST.toast(`🔀 Moved to ${to.name}`, { label: 'Undo', onClick: () => Promise.all([aqUpdateTank(tank.id, prevFrom), aqUpdateTank(to.id, prevTo)]) });
+  AQ_HOST.toast(`Moved to ${to.name}`, { label: 'Undo', onClick: () => Promise.all([aqUpdateTank(tank.id, prevFrom), aqUpdateTank(to.id, prevTo)]) });
 }
 
 // ── Hall of fame (Details tab, collapsed) ────────────────────────
@@ -257,7 +257,7 @@ function aqFameCardHtml(tank) {
   const past = [...(tank.pastFish || [])].sort((a, b) => (b.to ? b.to.toMillis() : 0) - (a.to ? a.to.toMillis() : 0));
   if (!past.length) return '';
   const when = ts => ts && ts.toDate ? ts.toDate().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '?';
-  const why = p => p.reason === 'died' ? '🌈 Passed away' : p.reason === 'rehomed' ? '🏡 Rehomed' : `🔀 Moved to ${aqEsc(p.toTank || 'another tank')}`;
+  const why = p => p.reason === 'died' ? 'Passed away' : p.reason === 'rehomed' ? 'Rehomed' : `Moved to ${aqEsc(p.toTank || 'another tank')}`;
   const rows = past.map(p => {
     const art = aqSpeciesArt(p.species, p.variant), i = (tank.pastFish || []).indexOf(p);
     const colour = p.variant ? ' · ' + aqEsc(aqVariantLabel(aqMatchSpecies(p.species), p.variant)) : '';
@@ -273,7 +273,7 @@ function aqFameCardHtml(tank) {
   }).join('');
   return `
     <div class="aq-fame">
-      <button class="aq-fame-toggle" onclick="aqToggleFame()">🌟 Hall of fame · ${past.length} ${_aqFameOpen ? '▴' : '▾'}</button>
+      <button class="aq-fame-toggle" onclick="aqToggleFame()">Hall of fame · ${past.length} ${_aqFameOpen ? '▴' : '▾'}</button>
       ${_aqFameOpen ? `<div class="aq-card aq-fame-card">${rows}</div>` : ''}
     </div>`;
 }
@@ -297,7 +297,7 @@ function _aqSaveFame(patch) {
 function aqOpenFameEdit(i) {
   _aqFameIdx = i;
   if (!_aqFameEntry()) return;
-  _aqOpenSheet('aquarium-fame', '🌟 Hall of fame');
+  _aqOpenSheet('aquarium-fame', 'Hall of fame');
   aqRenderFameEdit();
 }
 
@@ -306,7 +306,7 @@ function aqRenderFameEdit() {
   if (!el || !p) return;
   const sp = aqMatchSpecies(p.species), art = aqSpeciesArt(p.species, p.variant);
   const variants = sp ? aqSpeciesVariants(sp) : [];
-  const reasons = [['died', '🌈 Passed away'], ['rehomed', '🏡 Rehomed'], ...(p.reason === 'moved' ? [['moved', `🔀 Moved to ${aqEsc(p.toTank || 'another tank')}`]] : [])];
+  const reasons = [['died', 'Passed away'], ['rehomed', 'Rehomed'], ...(p.reason === 'moved' ? [['moved', `Moved to ${aqEsc(p.toTank || 'another tank')}`]] : [])];
   el.innerHTML = `
     ${variants.length ? `
     <div class="aq-fs-variant">
@@ -327,7 +327,7 @@ function aqRenderFameEdit() {
     <textarea id="aq-fame-notes" class="aq-fs-notes" maxlength="1000" placeholder="What you remember about them" onchange="aqFameSet('notes', this.value.trim() || null)">${aqEsc(p.notes || '')}</textarea>
     <div class="aq-fs-actions">
       <button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet()">Done</button>
-      <button class="aq-btn-ghost aq-btn-danger" onclick="aqFameDelete()">🗑 Remove from hall of fame</button>
+      <button class="aq-btn-ghost aq-btn-danger" onclick="aqFameDelete()">Remove from hall of fame</button>
     </div>`;
 }
 

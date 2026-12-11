@@ -67,7 +67,7 @@ async function aqOfferSettle(tankId, name, qty) {
   const them = qty > 1 ? 'them' : 'it';
   const ok = await AQ_HOST.confirm(
     `Bringing ${them} home today? The settling-in timer can walk you through it step by step. For ${name}, a common routine is "${r.name}" (${aqSettleTimeTxt(aqSettleMinutes(r.steps))}). You can change any step.`,
-    { title: '🫧 Settle them in?', confirmLabel: 'Settle them in', cancelLabel: 'Not now' });
+    { title: 'Settle them in?', confirmLabel: 'Settle them in', cancelLabel: 'Not now' });
   if (!ok) return;
   if (typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen) aqCloseGuide();
   if (_aqOpenTankId !== tankId) aqOpenTank(tankId);
@@ -134,7 +134,7 @@ function aqSettleLog() {
   const run = aqSettleRun(); if (!run) return;
   const who = run.who.length ? run.who.join(', ') : 'new arrivals';
   aqLogActivity(run.tankId, { kind: 'settle', icon: '🫧', label: `Settled in ${who}`, routine: run.name, minutes: Math.round((Date.now() - run.startedAt) / 60000) })
-    .then(() => AQ_HOST.toast('🫧 Logged in History'), () => AQ_HOST.toast('⚠️ Could not save'));
+    .then(() => AQ_HOST.toast('Logged in History'), () => AQ_HOST.toast('⚠️ Could not save'));
   _aqSettleSave(null); _aqSettleView = 'pick';
   AQ_HOST.closeSheet && AQ_HOST.closeSheet();
   _aqSettleRefreshTank();
@@ -207,7 +207,7 @@ let _aqSettleWho = [];           // arrivals picked
 let _aqSettleDraft = null;       // { name, steps, own: index|null }
 
 function aqOpenSettle() {
-  _aqOpenSheet('aquarium-settle', '🫧 Settling in');
+  _aqOpenSheet('aquarium-settle', 'Settling in');
   _aqSettleView = aqSettleRun() ? 'run' : 'pick';
   aqRenderSettle();
 }
@@ -263,7 +263,7 @@ async function aqSettleSaveRoutine() {
   const list = [...(tank.settleRoutines || [])], item = { name: d.name || 'My routine', steps };
   if (d.own != null) list[d.own] = item; else { list.push(item); d.own = list.length - 1; }
   await aqUpdateTank(tank.id, { settleRoutines: list });
-  AQ_HOST.toast(`💾 Saved "${item.name}" for ${tank.name || 'this tank'}`);
+  AQ_HOST.toast(`Saved "${item.name}" for ${tank.name || 'this tank'}`);
   aqRenderSettle();
 }
 async function aqSettleDeleteRoutine() {
@@ -337,7 +337,7 @@ function _aqSettleEditHtml(tank, d) {
     <div class="aq-hint">Wait 0 means no timer: you tap Done when it's done. × repeats the step, e.g. a cup of water 4 times, 5 minutes apart.</div>
     <div class="aq-settle-actions">
       <button class="aq-btn-primary" onclick="aqSettleStartDraft()">▶ Start · ${aqSettleTimeTxt(aqSettleMinutes(d.steps))}</button>
-      <button class="aq-btn-ghost" onclick="aqSettleSaveRoutine()">💾 ${d.own != null ? 'Save changes' : 'Save as my routine'}</button>
+      <button class="aq-btn-ghost" onclick="aqSettleSaveRoutine()">${d.own != null ? 'Save changes' : 'Save as my routine'}</button>
       ${d.own != null ? '<button class="aq-btn-ghost aq-btn-danger" onclick="aqSettleDeleteRoutine()">Delete routine</button>' : ''}
     </div>`;
 }
@@ -348,7 +348,7 @@ function _aqSettleRunHtml(run) {
       <div class="aq-settle-done-icon">🎉</div>
       <div class="aq-settle-done-title">All settled in!</div>
       <div class="aq-hint">${aqEsc(run.who.length ? run.who.join(', ') : 'Your new arrivals')} · ${(m => m < 1 ? 'under a minute' : aqSettleTimeTxt(m))(Math.round((Date.now() - run.startedAt) / 60000))}</div>
-      <button class="aq-btn-primary aq-wide-btn" onclick="aqSettleLog()">🫧 Log it in History</button>
+      <button class="aq-btn-primary aq-wide-btn" onclick="aqSettleLog()">Log it in History</button>
       <button class="aq-btn-ghost aq-wide-btn" onclick="aqSettleStop()">Close without logging</button>
     </div>`;
   const s = run.steps[run.i], up = run.endsAt && Date.now() >= run.endsAt;
@@ -376,7 +376,7 @@ function aqSettleBannerHtml(tank) {
     : `<b>Settling in</b> · next: ${aqEsc(s ? s.text : '')}`;
   return `
     <div class="aq-nudge aq-settle-banner" onclick="aqOpenSettle()" role="button">
-      <span class="aq-nudge-icon">🫧</span><span class="aq-nudge-text">${text}</span><span class="aq-health-go">›</span>
+      <span class="aq-nudge-icon">${aqIcon('bubbles')}</span><span class="aq-nudge-text">${text}</span><span class="aq-health-go">›</span>
     </div>`;
 }
 
@@ -384,10 +384,10 @@ function aqSettleBannerHtml(tank) {
 function aqSettleCardHtml(tank) {
   const run = aqSettleRun();
   if (!(run && run.tankId === tank.id)) return `
-    <button class="aq-settle-link" onclick="aqOpenSettle()">🫧 Bringing new fish home? <span>Settling-in timer ›</span></button>`;
+    <button class="aq-settle-link" onclick="aqOpenSettle()">Bringing new fish home? <span>Settling-in timer ›</span></button>`;
   return `
     <button class="aq-settle-entry" onclick="aqOpenSettle()">
-      <span class="aq-nudge-icon">🫧</span>
+      <span class="aq-nudge-icon">${aqIcon('bubbles')}</span>
       <span class="aq-nudge-text"><b>Settling in new arrivals</b><span>${run && run.tankId === tank.id ? 'A timer is running · tap to see it' : 'A step-by-step timer for bringing fish, shrimp or snails home'}</span></span>
       <span class="aq-health-go">›</span>
     </button>`;
