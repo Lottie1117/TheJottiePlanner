@@ -1913,3 +1913,31 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-info-tag { margin: 2px 0 4px; }
 .aq-info-act { width: 100%; height: 40px; margin-top: 6px; font-size: 14px; }
 .aq-info-dates { border-top: 0; }
+
+/* ── Aquarium drawers (js/aquarium/aquariumSheet.js): two sizes, title and main button stay put ── */
+.bottom-sheet.aq-sheet {
+  bottom: var(--aq-sheet-bottom, 0px); padding: 10px 16px 0; overflow: visible;
+  display: flex; flex-direction: column; border-radius: 22px 22px 0 0;
+  max-height: calc(var(--aq-sheet-room, 100dvh) - 58px);
+  box-shadow: 0 -8px 32px rgba(10, 40, 50, .18);
+}
+.bottom-sheet.aq-sheet.aq-tall { height: calc(var(--aq-sheet-room, 100dvh) - 58px); }
+.aq-sheet .drawer-handle { flex: none; width: 44px; height: 5px; margin: 0 auto 10px; }
+.aq-sheet .bs-title { flex: none; margin-bottom: 10px; user-select: none; }
+.aq-sheet #bs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  margin: 0 -16px; padding: 2px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.aq-sheet.aq-kb #bs-body { padding-bottom: 12px; }
+.aq-sheet .aq-sheet-cta { position: sticky; bottom: 10px; z-index: 2; box-shadow: 0 0 0 10px var(--bg), 0 -14px 14px 4px var(--bg); }
+.bs-overlay.aq-sheet-overlay { background: rgba(12, 38, 48, .45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+body.aq-sheet-open .bottom-nav-new { transform: translateY(110%); transition: transform .25s ease; }
+body.aq-sheet-open { overflow: hidden; }
+/* ⌄ Close: sits in the dimmed area just above the drawer */
+.aq-sheet-close { display: none; }
+.aq-sheet .aq-sheet-close { display: inline-flex; align-items: center; gap: 6px; position: absolute; top: -46px; left: 50%; transform: translateX(-50%);
+  height: 34px; padding: 0 16px 0 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,.55); cursor: pointer;
+  background: rgba(255,255,255,.88); color: #24525A; font: inherit; font-size: 14px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.aq-sheet .aq-sheet-close span { font-size: 18px; line-height: 1; margin-top: -6px; }
+.aq-sheet .aq-sheet-close.aq-sheet-close-mini { padding: 0 12px; }
+.aq-sheet .aq-sheet-close.aq-sheet-close-mini b { display: none; }
+.bottom-sheet:not(.open) .aq-sheet-close { opacity: 0; pointer-events: none; }
+html.dark .aq-sheet .aq-sheet-close { background: rgba(30,48,54,.92); color: #CFE7EA; border-color: rgba(255,255,255,.15); }
