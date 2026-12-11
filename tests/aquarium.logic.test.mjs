@@ -556,27 +556,49 @@ test('foods are one list shared by every tank', () => {
   aq.AQ_STATE.tanks = [];
 });
 
-test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
+test('fish-sitter sheet: feeding from your own logged feeds, quick looks from your equipment', () => {
   const { aq } = load();
   aq.aqTankIcon = t => t.icon || '🐠';   // from the page script, not loaded here
-  const tank = tank60({ name: 'Den', feedPerDay: 2, fastWeekday: 0, foods: ['Flakes', 'Bloodworms'],
+  const ago = d => new Date(Date.now() - d * 86400000);
+  const feeds = [
+    { kind: 'feed', at: ago(3), foods: ['Flakes'] }, { kind: 'feed', at: ago(2), foods: ['Bloodworms'] },
+    { kind: 'feed', at: ago(1), foods: ['Flakes'] }, { kind: 'feed', at: ago(30), foods: ['Algae wafers'] },   // too long ago
+  ];
+  const tank = tank60({ name: 'Den', feedPerDay: 1, fastWeekday: 0, foods: ['Flakes', 'Bloodworms', 'Algae wafers'],
     fish: [{ name: 'Neon tetra', qty: 6, names: ['Zip'] }, { name: 'Corydoras', qty: 1, nick: 'Captain' }],
+    equipment: [{ type: 'filter' }, { type: 'thermo' }], ideal: { temp: [24, 27] },
     tasks: { glass: { label: 'Clean glass', icon: '🪟', freqDays: 7, order: 0 }, gravel: { label: 'Gravel vacuum', freqDays: 14, order: 1 } },
-    sitter: { foods: ['Flakes'], amount: 'one pinch', jobs: ['glass'], notes: 'Food is in the cupboard\n\nThank you', contactName: 'Sam', contactPhone: '0123' } });
-  const text = aq.aqSitterText(tank);
-  assert.match(text, /Twice a day: Flakes\n/);
-  assert.doesNotMatch(text, /Bloodworms/);
+    sitter: { amount: 'one pinch', jobs: ['glass'], checksOff: ['lid'], from: '2026-12-12', to: '2026-12-14',
+      notes: 'Food is in the cupboard\n\nThank you', contactName: 'Sam', contactPhone: '0123' } });
+  assert.deepEqual([...aq.aqSitterDays('2026-12-12', '2026-12-14')], ['2026-12-12', '2026-12-13', '2026-12-14']);
+  assert.deepEqual([...aq.aqSitterRotation(tank, feeds).rotation.map(r => r.join('+'))], ['Flakes', 'Bloodworms']);
+  const text = aq.aqSitterText([tank], { [tank.id]: feeds });
+  assert.match(text, /Fish-sitter notes · Sat 12 Dec – Mon 14 Dec/);
+  assert.match(text, /• Once a day, as below/);
+  assert.match(text, /Sat 12: Flakes\n.*Sun 13: No food \(fast day\)\n.*Mon 14: Bloodworms/);
+  assert.doesNotMatch(text, /Algae wafers/);
   assert.match(text, /How much: one pinch/);
-  assert.match(text, /No food on Sundays/);
-  assert.match(text, /6 × Neon tetra — Zip/);
-  assert.match(text, /Captain \(Corydoras\)/);
+  assert.match(text, /Water is flowing out of the filter/);
+  assert.match(text, /The thermometer reads 24–27°C/);
+  assert.doesNotMatch(text, /lid/i, 'unticked check left off');
+  assert.doesNotMatch(text, /Bubbles are coming/, 'no air pump, no check for it');
+  assert.match(text, /Call me if…\n• The temperature is outside the range on this sheet/);
+  assert.match(text, /☎️ Sam · 0123/);
   assert.match(text, /Clean glass \(every 7 days\)/);
   assert.doesNotMatch(text, /Gravel vacuum/);
+  assert.doesNotMatch(text, /Captain/, 'who lives here is an optional extra');
   assert.match(text, /• Food is in the cupboard\n• Thank you/);
-  assert.match(text, /Sam · 0123/);
-  // nothing chosen yet: just the feeding and who lives here
-  const bare = aq.aqSitterSections(tank60({ foods: ['Flakes'], fish: [{ name: 'Guppy', qty: 3 }] }));
-  assert.equal(bare.map(s => s.title).join('|'), 'Feeding|Who lives here');
+  // One food: a single line, no day-by-day
+  const plain = aq.aqSitterFeeding(tank60({ foods: ['Flakes'] }), aq.aqSitterDays('2026-12-14', '2026-12-18'), 'same', []);
+  assert.equal(plain.lines[0], 'Once a day: Flakes');
+  assert.equal(plain.grid, null);
+  // Every other day
+  const alt = aq.aqSitterFeedPlan(tank60({ foods: ['Flakes'] }), aq.aqSitterDays('2026-12-14', '2026-12-17'), 'alt', []);
+  assert.deepEqual([...alt.map(c => c.text)], ['Flakes', 'No food today', 'Flakes', 'No food today']);
+  // Pill box: frozen food can't go in
+  const box = aq.aqSitterFeedPlan(tank60({ foods: ['Flakes', 'Frozen bloodworms'] }), aq.aqSitterDays('2026-12-14', '2026-12-15'), 'box',
+    [{ kind: 'feed', at: ago(1), foods: ['Flakes', 'Frozen bloodworms'] }]);
+  assert.deepEqual([...box.map(c => c.box)], ['Flakes', 'Flakes']);
 });
 
 test('fish-sitter sheet: several tanks, each with its own part, notes and contact once', () => {
@@ -585,9 +607,9 @@ test('fish-sitter sheet: several tanks, each with its own part, notes and contac
   const a = tank60({ id: 'a', name: 'Den', icon: '🌿', feedPerDay: 2, foods: ['Flakes'], fish: [{ name: 'Guppy', qty: 3 }],
     sitter: { notes: 'Food is in the cupboard', contactName: 'Sam' } });
   const b = tank60({ id: 'b', name: 'Cube', icon: '🐟', feedPerDay: 1, foods: ['Flakes'], fish: [{ name: 'Betta', qty: 1, nick: 'Bubbles' }],
-    sitter: { amount: 'three pellets' } });
+    sitter: { amount: 'three pellets', fish: true } });
   const text = aq.aqSitterText([a, b]);
-  assert.match(text, /^🐠 2 tanks — Fish-sitter notes/);
+  assert.match(text, /^🌿 Den  🐟 Cube — Fish-sitter notes/);
   assert.match(text, /━━ 🌿 Den ━━\n\n🍤 Feeding\n• Twice a day: Flakes/);
   assert.match(text, /━━ 🐟 Cube ━━\n\n🍤 Feeding\n• Once a day: Flakes\n• How much: three pellets/);
   assert.match(text, /Bubbles \(Betta\)/);
