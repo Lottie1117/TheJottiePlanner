@@ -38,11 +38,11 @@ function aqSupFilter(id) { _aqSupFilter = id === 'all' ? null : id; aqRenderList
 
 // ── 🧺 Supplies ─────────────────────────────────────────────────
 function aqSuppliesLineHtml() {
-  const f = aqFoods().length, p = AQ_STATE.products.length;
+  const f = aqFoods().length, p = AQ_STATE.products.length, due = aqToTopUp().length;
   return `
     <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('supplies')">
       <span>🧺 Supplies</span>
-      <span class="aq-cards-line-n">${f || p ? `${f} food${f === 1 ? '' : 's'} · ${p} product${p === 1 ? '' : 's'}` : 'Add your foods and products'} ›</span>
+      <span class="aq-cards-line-n">${f || p ? (due ? `🛒 ${due} to top up soon` : `${f} food${f === 1 ? '' : 's'} · ${p} product${p === 1 ? '' : 's'}`) : 'Add your foods and products'} ›</span>
     </button>`;
 }
 function aqSuppliesHtml() {
@@ -72,9 +72,8 @@ function _aqSupProductsHtml() {
   const row = p => {
     const def = p.type === 'conditioner' ? defaultFor(p) : [];
     const used = many && !filter ? aqUsedInTxt(p.tankIds) : '';
-    const opened = p.openedOn ? `Opened ${_aqOpenedTxt(p.openedOn)}` : '';
     const tags = p.type !== 'conditioner' ? [] : def.length ? [many && !filter ? (def.length === AQ_STATE.tanks.length ? 'Default for all tanks' : `Default for ${def.map(t => t.name || 'Tank').join(', ')}`) : 'Default'] : ['On the shelf'];
-    return aqSupRowHtml({ icon: aqProductType(p).icon, name: p.name, tags, meta: [aqFmtLabel(p), opened, used ? `Only ${used}` : ''], onEdit: `aqOpenProductSheet('${p.id}')` });
+    return aqSupRowHtml({ icon: aqProductType(p).icon, name: p.name, tags, meta: [aqFmtLabel(p), used ? `Only ${used}` : ''], useBy: aqProductUseBy(p), onOpen: `aqViewProduct('${p.id}')` });
   };
   const groups = AQ_PRODUCT_TYPES.map(type => {
     let items = list.filter(p => aqProductType(p).id === type.id);
@@ -83,6 +82,92 @@ function _aqSupProductsHtml() {
   }).join('');
   return groups || `<div class="aq-card"><div class="aq-feed-line">${AQ_STATE.products.length ? 'Nothing here for this tank yet.' : 'Add your conditioner, fertiliser or medication with the dose from its label. The app works out how much to add for any amount of water.'}</div></div>`;
 }
+
+// ── Info cards: tap a food or product to see it; Edit turns it into the form ──
+let _aqInfo = null;   // { kind: 'food' | 'product', key, last: null | string }
+function aqToggleTip(id) { const el = document.getElementById(id); if (el) el.hidden = !el.hidden; }
+function aqViewFood(i) {
+  const name = aqFoods()[i]; if (name == null) return;
+  _aqInfo = { kind: 'food', key: name, i, last: null };
+  _aqOpenSheet('aquarium-supinfo', 'Food');
+  aqRenderSupInfo();
+  _aqInfoLoadLast('activity', aqFoodTanks(name), e => e.kind === 'feed' && _aqFeedFoods(e).includes(name), 'fed');
+}
+function aqViewProduct(id) {
+  const p = aqProductById(id); if (!p) return;
+  _aqInfo = { kind: 'product', key: id, last: null };
+  _aqOpenSheet('aquarium-supinfo', 'Care product');
+  aqRenderSupInfo();
+  _aqInfoLoadLast('doses', AQ_STATE.tanks.filter(t => aqUsedIn(p.tankIds, t)), e => e.productId === id, 'dosed');
+}
+const aqFoodTanks = name => AQ_STATE.tanks.filter(t => aqUsedIn(aqFoodTanksMap()[name], t));
+
+/** "Last fed 2 days ago (Living room) · 9 times in the last 30 days", from your own logs. */
+function _aqInfoLoadLast(kind, tanks, match, verb) {
+  const want = _aqInfo, many = AQ_STATE.tanks.length > 1, monthAgo = Date.now() - 30 * 86400000;
+  Promise.all(tanks.map(t => _aqRef(t.id).collection(kind).orderBy('at', 'desc').limit(150).get()
+    .then(snap => snap.docs.map(d => ({ ...d.data(), tank: t }))).catch(() => [])))
+    .then(lists => {
+      if (_aqInfo !== want) return;
+      const hits = lists.flat().filter(match).filter(e => e.at && e.at.toMillis).sort((a, b) => b.at.toMillis() - a.at.toMillis());
+      const n = hits.filter(e => e.at.toMillis() >= monthAgo).length;
+      const when = hits.length ? aqDaysAgo(hits[0].at) : '';
+      want.last = !hits.length ? `Not ${verb} yet` : `${when.charAt(0).toUpperCase() + when.slice(1)}${many ? ` (${hits[0].tank.name || 'Tank'})` : ''}`
+        + (n > 1 ? ` · ${n} times in the last 30 days` : '');
+      aqRenderSupInfo();
+    });
+}
+const _aqInfoRow = (label, value) => !value ? '' : `<div class="aq-info-row${/<br>/.test(value) || value.replace(/<[^>]+>/g, '').length > 26 ? ' stack' : ''}"><span>${label}</span><b>${value}</b></div>`;
+function aqRenderSupInfo() {
+  const el = document.getElementById('aq-sup-info'), x = _aqInfo; if (!el || !x) return;
+  const many = AQ_STATE.tanks.length > 1, esc = aqEsc;
+  let head, rows, u, notes = '', edit;
+  if (x.kind === 'food') {
+    const f = x.key, info = aqFoodInfoMap()[f] || {}, type = AQ_FOOD_TYPES.find(t => t[0] === aqFoodType(f));
+    const tanks = aqFoodTanks(f), opened = aqFoodOpenedMap()[f], age = aqFoodAge(null, f);
+    const amts = tanks.map(t => [t, aqFoodAmount(f, t)]).filter(([, a]) => a);
+    u = aqFoodUseBy(f);
+    head = { icon: _aqFoodIcon(f), name: f, sub: `${type[1]} ${type[2]}` };
+    rows = [
+      _aqInfoRow('How much per feed', amts.map(([t, a]) => many && tanks.length > 1 ? `${esc(t.name || 'Tank')}: ${esc(a)}` : esc(a)).join('<br>')),
+      many ? _aqInfoRow('Used in', esc(aqUsedInTxt(aqFoodTanksMap()[f]) || 'All tanks')) : '',
+      _aqInfoRow('Last fed', esc(x.last || '…')),
+      _aqInfoRow('Opened', opened ? `${esc(_aqOpenedTxt(opened))} · ${esc(age.txt)}` : ''),
+      _aqInfoRow('Best before', info.bestBefore ? esc(_aqOpenedTxt(info.bestBefore)) : ''),
+      _aqInfoRow('Use within', info.useWithin ? `${info.useWithin} month${info.useWithin === 1 ? '' : 's'} of opening` : ''),
+    ];
+    edit = `aqOpenFoodSheet(${x.i})`;
+  } else {
+    const p = aqProductById(x.key); if (!p) { AQ_HOST.closeSheet(); return; }
+    const type = aqProductType(p);
+    const def = p.type === 'conditioner' ? AQ_STATE.tanks.filter(t => { const c = aqConditioner(t); return c && c.id === p.id; }) : null;
+    const rem = AQ_STATE.tanks.map(t => [t, aqDoseTask(t, p.id)]).filter(([, k]) => k && k.freqDays && !k.hidden)
+      .map(([t, k]) => `${(AQ_DOSE_EVERY.find(d => d[0] === k.freqDays) || [0, `Every ${k.freqDays} days`])[1]}${many ? ` in ${esc(t.name || 'Tank')}` : ''}`);
+    u = aqProductUseBy(p);
+    head = { icon: type.icon, name: p.name, sub: `${type.icon} ${type.label}` };
+    rows = [
+      _aqInfoRow('Dose from the label', esc(aqFmtLabel(p))),
+      def ? _aqInfoRow('Default conditioner', def.length ? esc(many ? (def.length === AQ_STATE.tanks.length ? 'All tanks' : def.map(t => t.name || 'Tank').join(', ')) : 'Yes') : 'On the shelf') : '',
+      many ? _aqInfoRow('Used in', esc(aqUsedInTxt(p.tankIds) || 'All tanks')) : '',
+      _aqInfoRow('Reminder', rem.join('<br>')),
+      _aqInfoRow('Last dosed', esc(x.last || '…')),
+      _aqInfoRow('Opened', p.openedOn ? esc(_aqOpenedTxt(p.openedOn)) : ''),
+      _aqInfoRow('Best before', p.bestBefore ? esc(_aqOpenedTxt(p.bestBefore)) : ''),
+    ];
+    notes = p.note ? `<div class="aq-info-note">${esc(p.note)}</div>` : '';
+    edit = `aqOpenProductSheet('${p.id}')`;
+  }
+  const due = aqUseByTxt(u);
+  el.innerHTML = `
+    <div class="aq-info-head"><span class="aq-info-icon">${head.icon}</span>
+      <div><div class="aq-info-name">${esc(head.name)}</div><div class="aq-info-sub">${esc(head.sub)}</div></div></div>
+    ${due ? `<div class="aq-sup-due aq-info-due${u.past ? ' past' : ''}">${u.past ? '⚠️' : '🛒'} ${esc(due)}</div>` : ''}
+    <div class="aq-info-rows">${rows.join('')}</div>
+    ${notes}
+    <button class="aq-btn-primary" onclick="${edit}">Edit</button>
+    ${x.kind === 'food' && _aqFoodsFromFeed && _aqOpenTankId ? `<button class="aq-link-btn aq-wide-btn" onclick="aqOpenFoodsSheet(true)">‹ Back to your foods</button>` : ''}`;
+}
+aqOnUpdate(() => { if (document.getElementById('aq-sup-info')) aqRenderSupInfo(); });
 
 // ── 🚰 My tap water ─────────────────────────────────────────────
 function aqTapLineHtml() {
@@ -236,6 +321,7 @@ function aqRenderHolidaySheet() {
 aqOnUpdate(() => aqRenderHolidaySheet());
 
 Object.assign(window, {
+  aqToggleTip, aqViewFood, aqViewProduct, aqRenderSupInfo, aqFoodTanks,
   aqOpenRoomSettings, aqCloseRoomSettings, aqOpenRoomView, aqCloseRoomView, aqSupTab, aqSupFilter, aqSuppliesLineHtml, aqSuppliesHtml, aqTapLineHtml, aqRoomTapHtml, aqRemindersMode, aqSetRemindersMode, aqSetReminders, aqRoomSettingsHtml,
   aqOpenHolidaySheet, aqRenderHolidaySheet, aqHolidayFeeding, aqSetHolidayFeeding,
 });

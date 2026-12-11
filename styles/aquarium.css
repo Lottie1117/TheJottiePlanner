@@ -1854,14 +1854,13 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-card > .aq-setting:first-child { border-top: 0; padding-top: 0; }
 .aq-sup-meta { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 .aq-sup-meta.stale { color: #B26A00; font-weight: 600; }
-.aq-sup-edit { flex: none; pointer-events: none; }
 .aq-sup-add { margin-bottom: 10px; }
 .aq-foods-sheet .aq-card, #aq-foods-sheet-body .aq-card { box-shadow: none; }
 .aq-fd-sugg { margin: -2px 0 6px; }
 .aq-fd-type { grid-template-columns: repeat(3, 1fr); }
-.aq-fd-amt { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.aq-fd-amt span { flex: none; width: 42%; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aq-fd-amt input { flex: 1; min-width: 0; margin: 0; }
+.aq-fd-amt { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.aq-fd-amt span { font-size: 13.5px; font-weight: 600; }
+.aq-fd-amt textarea { width: 100%; min-height: 44px; margin: 0; resize: none; overflow: hidden; line-height: 1.4; }
 #aq-food-sheet .aq-used-in, #aq-pr-tanks .aq-used-in { margin: 0 0 6px; }
 #aq-food-sheet .aq-used-in-lbl, #aq-pr-tanks .aq-used-in-lbl { display: none; }
 .aq-danger-btn { color: #C62828; margin-top: 8px; height: 44px; }
@@ -1871,3 +1870,26 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-holiday-who { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .aq-holiday-tip { background: rgba(255,193,7,.1); border-radius: 10px; padding: 10px 12px; }
 .aq-holiday-end { margin-top: 12px; }
+
+/* Supplies: tap a row for its info card (no pencils) */
+.aq-sup-chev { flex: none; color: var(--muted); font-size: 22px; line-height: 1; opacity: .6; padding: 0 2px; }
+.aq-sup-due { font-size: 12.5px; font-weight: 600; color: #2F7A78; margin-top: 2px; }
+.aq-sup-due.past { color: #B26A00; }
+.aq-info-head { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; }
+.aq-info-icon { font-size: 34px; line-height: 1; }
+.aq-info-name { font-size: 19px; font-weight: 800; color: var(--text); }
+.aq-info-sub { font-size: 13px; color: var(--muted); }
+.aq-info-due { background: rgba(47,122,120,.09); border-radius: 12px; padding: 8px 12px; margin: 0 0 10px; font-size: 13.5px; }
+.aq-info-due.past { background: rgba(178,106,0,.1); }
+.aq-info-rows { border-top: 1px solid var(--border); margin-bottom: 12px; }
+.aq-info-row { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.aq-info-row span { color: var(--muted); flex: none; }
+.aq-info-row b { text-align: right; font-weight: 600; color: var(--text); }
+.aq-info-row.stack { flex-direction: column; gap: 3px; }
+.aq-info-row.stack b { text-align: left; line-height: 1.4; }
+.aq-sup-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-info-note { font-size: 14px; color: var(--text); background: var(--surface-2, rgba(0,0,0,.03)); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; white-space: pre-wrap; }
+.aq-fd-within { grid-template-columns: 1.6fr repeat(4, 1fr); }
+.aq-fd-within button { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+.aq-tip-dot { border: 0; background: none; color: var(--primary); font-size: 15px; padding: 0 4px; cursor: pointer; vertical-align: -1px; }
+.aq-tip { background: rgba(255,196,0,.1); border-radius: 10px; padding: 8px 10px; }

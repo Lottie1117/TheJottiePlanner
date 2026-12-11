@@ -198,7 +198,7 @@ function _aqDemoSeed() {
   const livingId = AQ_DEMO.id(), cubeId = AQ_DEMO.id();
   const conditioner = put('aquariumProducts', { name: 'Water conditioner', type: 'conditioner', unit: 'ml', amount: 1, perLitres: 20, createdAt: ago(400), createdBy: me });
   const ferts = put('aquariumProducts', { name: 'Liquid plant food', type: 'fertiliser', unit: 'pumps', amount: 1, perLitres: 25, tankIds: [livingId], createdAt: ago(380), createdBy: me });
-  put('aquariumProducts', { name: 'Fungus treatment', type: 'medication', unit: 'ml', amount: 5, perLitres: 40, createdAt: ago(200), createdBy: me });
+  put('aquariumProducts', { name: 'Fungus treatment', type: 'medication', unit: 'ml', amount: 5, perLitres: 40, bestBefore: key(-20), createdAt: ago(200), createdBy: me });
 
   const tasks = (o) => {
     const map = aqDefaultTasksMap();
@@ -206,9 +206,15 @@ function _aqDemoSeed() {
     return map;
   };
   const foods = ['Micro pellets', 'Flakes', 'Frozen bloodworms', 'Algae wafers', 'Betta pellets'];
-  const foodOpened = { 'Micro pellets': key(40), 'Flakes': key(95), 'Frozen bloodworms': key(20), 'Algae wafers': key(60), 'Betta pellets': key(30) };
+  const foodOpened = { 'Micro pellets': key(40), 'Flakes': key(165), 'Frozen bloodworms': key(20), 'Algae wafers': key(60), 'Betta pellets': key(30) };
   const hour = new Date().getHours();
   const foodTanks = { 'Betta pellets': [cubeId], 'Algae wafers': [livingId], 'Frozen bloodworms': [livingId] };
+  // Dates from the tubs: Flakes are near their "use within 6 months" date, so Supplies shows a gentle 🛒
+  const foodInfo = {
+    'Micro pellets': { type: 'dry', bestBefore: key(-400), amount: { [livingId]: 'A small pinch: what they finish in a minute', [cubeId]: '2 pellets' } },
+    'Flakes': { type: 'dry', useWithin: 6, amount: { [livingId]: 'A pinch, crushed for the shrimp' } },
+    'Betta pellets': { type: 'dry', amount: { [cubeId]: '3 pellets' } },
+  };
 
   // 1 — a planted community tank
   const living = put('aquariumTanks', {
@@ -246,7 +252,7 @@ function _aqDemoSeed() {
     tasks: tasks({ waterChange: [7, 5], waterTest: [14, 9], gravel: [14, 12], glass: [7, 8], filter: [30, 24], plants: [21, 3] }),
     feeds: { dateKey: key(0), count: hour >= 9 ? 1 : 0, lastAt: ago(0, Math.min(9, hour)), lastBy: me },
     feedPerDay: 2, fastWeekday: 0,
-    foods, foodOpened, foodTanks,
+    foods, foodOpened, foodTanks, foodInfo,
     lastWaterChange: { at: ago(5, 11), percent: 25, litres: 16, by: me },
     conditionerId: conditioner,
     wishlist: [{ name: 'Pygmy corydoras' }, { name: 'Rotala rotundifolia' }],
@@ -283,7 +289,7 @@ function _aqDemoSeed() {
     tasks: tasks({ waterChange: [7, 3], waterTest: [14, 16], glass: [10, 4], filter: [30, 33] }),
     feeds: null,
     feedPerDay: 1, fastWeekday: 0,
-    foods, foodOpened, foodTanks,
+    foods, foodOpened, foodTanks, foodInfo,
     lastWaterChange: { at: ago(3, 18), percent: 30, litres: 7, by: me },
     conditionerId: conditioner,
     notes: 'Bubbles flares at the heater every morning. Likes a leaf to rest on near the top.',

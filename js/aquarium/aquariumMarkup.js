@@ -81,6 +81,9 @@
   </div>
   <div class="aq-form-label">Opened on <span class="aq-opt">(optional)</span></div>
   <input type="date" id="aq-pr-opened" class="aq-since-input" aria-label="Opened on">
+  <div class="aq-form-label">Best before <span class="aq-opt">(optional, from the bottle)</span></div>
+  <input type="date" id="aq-pr-bb" class="aq-since-input" aria-label="Best before">
+  <div class="aq-hint">Nothing shows until a month before, so you can top up a few things in one trip.</div>
   <div id="aq-pr-tanks"></div>
   <textarea id="aq-pr-note" placeholder="Notes (optional) — e.g. double dose for new tanks"></textarea>
   <button class="aq-btn-primary" onclick="aqSubmitProduct()">Save</button>
@@ -96,6 +99,10 @@
 
 <template id="bs-tpl-aquarium-fish">
   <div id="aq-fish-sheet"></div>
+</template>
+
+<template id="bs-tpl-aquarium-supinfo">
+  <div id="aq-sup-info"></div>
 </template>
 
 <template id="bs-tpl-aquarium-food">
