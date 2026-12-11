@@ -217,6 +217,19 @@ function aqFoodAmount(name, tank) {
   const a = (aqFoodInfoMap()[name] || {}).amount || {};
   return (tank && a[tank.id]) || '';
 }
+/** "today", "yesterday", "3 days ago", "2 weeks ago", "1 month ago". */
+function aqAgo(ts) {
+  if (!ts || !ts.toDate) return '';
+  const start = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((start(new Date()) - start(ts.toDate())) / 86400000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) { const w = Math.round(days / 7); return `${w} weeks ago`; }
+  if (days < 365) { const m = Math.round(days / 30.44); return `${m} month${m === 1 ? '' : 's'} ago`; }
+  const y = Math.floor(days / 365); return `${y > 1 ? y + ' years' : 'over a year'} ago`;
+}
+
 // ── Use-by dates: quiet until the last month ────────────────────
 // Only from what's on your tub: its best-before date and "use within X months of opening".
 // With neither, nothing is ever shown.
@@ -661,4 +674,4 @@ window.aqDeleteLogEntry = aqDeleteLogEntry;
 window.aqUpdateLogEntry = aqUpdateLogEntry;
 window.aqLogActivity = aqLogActivity;
 Object.assign(window, { aqAway, aqIsFastDay, aqStartHoliday, aqEndHoliday });
-Object.assign(window, { aqFoods, aqFoodOpenedMap, aqFoodNudgeOn, AQ_USE_WITHIN, aqAddMonthsKey, aqUseBy, aqFoodUseBy, aqProductUseBy, aqToTopUp });
+Object.assign(window, { aqAgo, aqFoods, aqFoodOpenedMap, aqFoodNudgeOn, AQ_USE_WITHIN, aqAddMonthsKey, aqUseBy, aqFoodUseBy, aqProductUseBy, aqToTopUp });

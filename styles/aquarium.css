@@ -1950,3 +1950,4 @@ html.dark .aq-sheet .aq-sheet-close { background: rgba(255,255,255,.12); color: 
 .aq-sit-edit-btns { display: flex; gap: 8px; margin: 6px 0 14px; }
 .aq-sit-edit-btns .aq-btn-primary { flex: 1; margin: 0; }
 .aq-sit-edit-btns .aq-btn-ghost { flex: none !important; height: 44px; }
+.aq-dose-details { margin-top: 6px; font-size: 14px; }

@@ -359,7 +359,8 @@ function aqRenderDose() {
     <div class="aq-hint">Always double-check against the product label.</div>
     <button class="aq-btn-primary" id="aq-dose-log" onclick="aqSubmitDose()">Log dose</button>
     ${_aqDoseScheduleHtml(tank, p)}
-    ${_aqDoseCourseHtml(tank, p)}`;
+    ${_aqDoseCourseHtml(tank, p)}
+    <button class="aq-link-btn aq-wide-btn aq-dose-details" onclick="aqViewProduct('${base.id}')">Product details and edit ›</button>`;
   aqRenderDoseResult();
 }
 
@@ -399,32 +400,30 @@ function aqSubmitDose() {
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
-// ── Dosing card (Water tab) ──────────────────────────────────────
-function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
+// ── Dosing card (Tools › Dose calculator, and Water › More) ──────
+// Laid out like 🧺 Supplies: the tank's default (its water conditioner) first, then
+// the other products on hand. Tap one to dose; the calculator links to its details and Edit.
+function aqDosingCardHtml(tank, doses) {
   if (!AQ_HOST.has('dosing')) return '';
   const lastFor = id => (doses || []).find(d => d.productId === id);
-  const cond = aqConditioner(tank);
-  const products = aqProductsFor(tank).map(p => {
-    const last = lastFor(p.id);
-    return `
-      <div class="aq-prod-row">
-        <div class="aq-prod-body" onclick="aqOpenDoseSheet('${p.id}')">
-          <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${cond && cond.id === p.id ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
-          <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}${typeof aqCourseFor === 'function' && aqCourseFor(tank, p.id) ? ' · 💊 course running' : ''}${aqDoseTask(tank, p.id) && aqDoseTask(tank, p.id).freqDays ? ` · ⏰ every ${aqDoseTask(tank, p.id).freqDays === 1 ? 'day' : aqDoseTask(tank, p.id).freqDays + ' days'}` : ''}</div>
-        </div>
-        <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" title="Edit ${aqEsc(p.name)}" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
-        <button class="aq-dose-go" onclick="aqOpenDoseSheet('${p.id}')">Dose</button>
-      </div>`;
-  }).join('');
+  const cond = aqConditioner(tank), list = aqProductsFor(tank);
+  const row = p => {
+    const last = lastFor(p.id), task = aqDoseTask(tank, p.id);
+    const course = typeof aqCourseFor === 'function' && aqCourseFor(tank, p.id);
+    return aqSupRowHtml({
+      icon: aqProductType(p).icon, name: p.name,
+      meta: [[last ? `Last dosed ${aqAgo(last.at)}` : 'Not dosed in this tank yet',
+        course ? '💊 course running' : '', task && task.freqDays && !task.hidden ? `⏰ every ${task.freqDays === 1 ? 'day' : task.freqDays === 7 ? 'week' : task.freqDays + ' days'}` : ''].filter(Boolean).join(' · ')],
+      useBy: aqProductUseBy(p), onOpen: `aqOpenDoseSheet('${p.id}')`,
+    });
+  };
+  const defaults = cond && list.some(p => p.id === cond.id) ? [cond] : [];
+  const others = list.filter(p => !defaults.includes(p));
   return `
-    <div class="aq-card">
-      <div class="aq-card-hdr">
-        <div class="aq-card-title">🧴 Care products</div>
-        <span class="aq-link" onclick="aqOpenProductSheet()">+ Add product</span>
-      </div>
-      ${products || '<div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label — the app works out how much to add for any amount of water.</div>'}
-      ${rowsHtml ? `<div class="aq-form-label" style="margin-top:12px">Recent doses</div><div class="aq-log-list">${rowsHtml}</div>${moreHtml}` : ''}
-    </div>`;
+    ${aqSupGroupHtml('💧 Default for this tank', defaults.map(row))}
+    ${others.length ? aqSupGroupHtml(defaults.length ? '🧴 Also on hand' : '🧴 Care products', others.map(row)) : ''}
+    ${!list.length ? '<div class="aq-card"><div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label. The app works out how much to add for any amount of water.</div></div>' : ''}
+    <button class="aq-btn-ghost aq-wide-btn aq-sup-add" onclick="aqOpenProductSheet()">＋ Add a care product</button>`;
 }
 
 Object.assign(window, {
