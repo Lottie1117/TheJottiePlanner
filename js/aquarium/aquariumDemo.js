@@ -197,6 +197,7 @@ function _aqDemoSeed() {
   // Products (shared by all tanks)
   const conditioner = put('aquariumProducts', { name: 'Water conditioner', type: 'conditioner', unit: 'ml', amount: 1, perLitres: 20, createdAt: ago(400), createdBy: me });
   const ferts = put('aquariumProducts', { name: 'Liquid plant food', type: 'fertiliser', unit: 'pumps', amount: 1, perLitres: 25, createdAt: ago(380), createdBy: me });
+  put('aquariumProducts', { name: 'Fungus treatment', type: 'medication', unit: 'ml', amount: 5, perLitres: 40, createdAt: ago(200), createdBy: me });
 
   const tasks = (o) => {
     const map = aqDefaultTasksMap();

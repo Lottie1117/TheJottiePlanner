@@ -59,17 +59,46 @@ function _aqCourseWhen(ms) {
 
 // ── Start / edit ─────────────────────────────────────────────────
 let _aqCourseEdit = null;   // productId
+let _aqCourseTank = null;   // where a new course is given: this tank or a hospital (quarantine) tank
 const _aqCourseAmt = { vary: false, list: [] };
+
+/** "Where are you treating?" — this tank, any hospital tank you have, or set one up. A choice, never a nudge. */
+function _aqCourseWhereHtml() {
+  const here = aqTankById(_aqOpenTankId); if (!here) return '';
+  const hospitals = AQ_STATE.tanks.filter(t => t.quarantine && t.id !== here.id);
+  const opt = (t, label) => `<button role="radio" aria-checked="${_aqCourseTank === t.id}" class="aq-course-where-opt${_aqCourseTank === t.id ? ' active' : ''}" onclick="aqCourseWhere('${t.id}')">${label}</button>`;
+  return `
+    <div class="aq-form-label">Where are you treating?</div>
+    <div class="aq-course-where" role="radiogroup">
+      ${opt(here, `${aqEsc(aqTankIcon(here))} This tank · ${aqEsc(here.name || 'Tank')}`)}
+      ${hospitals.map(t => opt(t, `🏥 ${aqEsc(t.name || 'Hospital tank')}`)).join('')}
+    </div>
+    ${hospitals.length ? '' : `<button class="aq-link-btn aq-course-hospital" onclick="aqCourseNewHospital()">＋ Set up a hospital tank</button>`}`;
+}
+
+function aqCourseWhere(tankId) {
+  _aqCourseTank = tankId;
+  const el = document.getElementById('aq-course-where-wrap'); if (el) el.innerHTML = _aqCourseWhereHtml();
+}
+
+/** Add a hospital tank (quarantine on), then come back to this course in it. */
+function aqCourseNewHospital() {
+  const pid = _aqCourseEdit;
+  AQ_HOST.closeSheet();
+  setTimeout(() => aqStartSetup({ name: 'Hospital tank', icon: '🫧', quarantine: true, course: pid }), 250);
+}
 
 function aqOpenCourseSheet(productId) {
   const p = aqProductById(productId); if (!p) return;
   _aqCourseEdit = productId;
   _aqOpenSheet('aquarium-course', `💊 ${p.name} course`);
   const tank = aqTankById(_aqOpenTankId), c = aqCourseFor(tank, productId) || {};
+  _aqCourseTank = tank ? tank.id : null;
   const lines = list => (list || []).map(x => x.text).join('\n');
   _aqCourseAmt.vary = !!(c.amounts || []).length;
   _aqCourseAmt.list = (c.amounts || []).slice();
   document.getElementById('aq-course-sheet').innerHTML = `
+    ${c.startedAt ? '' : `<div id="aq-course-where-wrap">${_aqCourseWhereHtml()}</div>`}
     <div class="aq-hint">Copy these from the label or your vet's instructions. The app just keeps track and reminds you.</div>
     <div class="aq-row aq-course-nums">
       <label><span class="aq-form-label">Number of doses</span><input type="number" id="aq-course-doses" min="1" max="60" inputmode="numeric" value="${aqEsc(c.doses || '')}" placeholder="e.g. 3" oninput="aqRenderCourseAmounts()"></label>
@@ -115,7 +144,8 @@ function aqRenderCourseAmounts() {
 function aqCourseVary(on) { _aqCourseAmtRead(); _aqCourseAmt.vary = on; aqRenderCourseAmounts(); }
 
 async function aqSaveCourse() {
-  const tank = aqTankById(_aqOpenTankId), p = aqProductById(_aqCourseEdit); if (!tank || !p) return;
+  const tank = aqTankById(_aqCourseTank || _aqOpenTankId), p = aqProductById(_aqCourseEdit); if (!tank || !p) return;
+  const elsewhere = tank.id !== _aqOpenTankId;
   const doses = Math.round(Number(document.getElementById('aq-course-doses').value));
   const every = Math.round(Number(document.getElementById('aq-course-every').value));
   if (!(doses >= 1)) { AQ_HOST.toast('How many doses? Check the label'); return; }
@@ -142,7 +172,8 @@ async function aqSaveCourse() {
     await aqUpdateTank(tank.id, patch);
     if (!old) aqLogActivity(tank.id, { kind: 'course', icon: '💊', label: `Started a course of ${p.name}`, note: `${doses} dose${doses === 1 ? '' : 's'}${doses > 1 ? `, every ${course.every === 1 ? 'day' : course.every + ' days'}` : ''}` }).catch(() => {});
     AQ_HOST.closeSheet();
-    AQ_HOST.toast(old ? '💊 Course updated' : `💊 Course started · first dose ${course.before.length ? 'after your checklist' : 'today'}`);
+    if (elsewhere) AQ_HOST.toast(`💊 Course started in ${tank.name || 'your hospital tank'}`, { label: 'Open', onClick: () => { aqOpenTank(tank.id); aqSetTab('tools', 'courses'); } });
+    else AQ_HOST.toast(old ? '💊 Course updated' : `💊 Course started · first dose ${course.before.length ? 'after your checklist' : 'today'}`);
   } catch (e) { AQ_HOST.toast('⚠️ Could not save'); }
 }
 
@@ -206,5 +237,5 @@ function aqCourseCardsHtml(tank) {
   }).join('');
 }
 
-Object.assign(window, { aqCourseTaskId, aqCourses, aqCourseFor, aqCourseDosesGiven, aqCourseProgress, aqOpenCourseSheet, aqSaveCourse,
+Object.assign(window, { aqCourseWhere, aqCourseNewHospital, aqCourseTaskId, aqCourses, aqCourseFor, aqCourseDosesGiven, aqCourseProgress, aqOpenCourseSheet, aqSaveCourse,
   aqStopCourse, aqCourseCheck, aqCourseAfterDose, aqFinishCourse, aqCourseCardsHtml });

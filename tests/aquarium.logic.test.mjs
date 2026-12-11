@@ -579,6 +579,24 @@ test('fish-sitter sheet: only repeats the owner\'s own setup', () => {
   assert.equal(bare.map(s => s.title).join('|'), 'Feeding|Who lives here');
 });
 
+test('fish-sitter sheet: several tanks, each with its own part, notes and contact once', () => {
+  const { aq } = load();
+  aq.aqTankIcon = t => t.icon || '🐠';
+  const a = tank60({ id: 'a', name: 'Den', icon: '🌿', feedPerDay: 2, foods: ['Flakes'], fish: [{ name: 'Guppy', qty: 3 }],
+    sitter: { notes: 'Food is in the cupboard', contactName: 'Sam' } });
+  const b = tank60({ id: 'b', name: 'Cube', icon: '🐟', feedPerDay: 1, foods: ['Flakes'], fish: [{ name: 'Betta', qty: 1, nick: 'Bubbles' }],
+    sitter: { amount: 'three pellets' } });
+  const text = aq.aqSitterText([a, b]);
+  assert.match(text, /^🐠 2 tanks — Fish-sitter notes/);
+  assert.match(text, /━━ 🌿 Den ━━\n\n🍤 Feeding\n• Twice a day: Flakes/);
+  assert.match(text, /━━ 🐟 Cube ━━\n\n🍤 Feeding\n• Once a day: Flakes\n• How much: three pellets/);
+  assert.match(text, /Bubbles \(Betta\)/);
+  assert.equal(text.match(/Food is in the cupboard/g).length, 1, 'notes once for the whole sheet');
+  assert.ok(text.indexOf('Food is in the cupboard') > text.indexOf('Cube'), 'shared notes come after every tank');
+  // one tank: no tank headings
+  assert.doesNotMatch(aq.aqSitterText([b]), /━━/);
+});
+
 // ── Fin cards ─────────────────────────────────────────────────────
 test('care days add up once a day and never reset', async () => {
   const { aq, patches } = load();

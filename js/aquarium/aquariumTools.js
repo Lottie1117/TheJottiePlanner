@@ -1,10 +1,11 @@
 /**
  * Aquarium — Tools
  * ─────────────────
- * One place for the handy extras, opened from 🧰 in the tank header:
- * the settling-in timer, the dose calculator for every product,
- * medication courses, guides, the fish-sitter sheet and so on.
- * Each tool is the same one used elsewhere in the app; this page just gathers them.
+ * Standalone helpers: settling-in timer, dose calculator, medication courses,
+ * water change, holiday mode and the fish-sitter sheet.
+ * Opened from 🧰 in a tank (that tank is already chosen) or from 🧰 in My Fish Room,
+ * where a tool that works on one tank first asks "Which tank?" (skipped with one tank).
+ * Features with a home of their own (Aquascape, Fish TV, sharing, Fin cards, the guides) aren't repeated here.
  */
 
 function _aqToolTile(onclick, icon, label, sub) {
@@ -50,27 +51,89 @@ function aqToolsHtml(tank) {
       </div>
       ${_aqToolView === 'courses' ? _aqToolsCoursesHtml(tank) : aqDosingCardHtml(tank, _aqLogs.doses, '', '')}`;
   }
-  const run = typeof aqSettleRun === 'function' && aqSettleRun();
-  const cards = (tank.cards || []).length, gifts = typeof aqGiftsWaiting === 'function' ? aqGiftsWaiting(tank) : 0;
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Back to tank</button>
       <div class="aq-setup-title">🧰 Tools</div>
     </div>
+    ${_aqToolTilesHtml(tank)}`;
+}
+
+/** The six tiles. tank: the tank they work on, or null in My Fish Room (one-tank tools ask which tank first). */
+function _aqToolTilesHtml(tank) {
+  const run = typeof aqSettleRun === 'function' && aqSettleRun();
+  const away = AQ_STATE.tanks.map(aqAway).find(Boolean);
+  const courses = tank ? aqCourses(tank).length : AQ_STATE.tanks.reduce((n, t) => n + aqCourses(t).length, 0);
+  const go = (inTank, tool) => tank ? inTank : `aqToolPick('${tool}')`;
+  return `
     <div class="aq-tools">
-      ${_aqToolTile('aqOpenAquascape()', '🪴', 'Aquascape', 'Design your living tank')}
-      ${_aqToolTile('aqOpenSettle()', '🫧', 'Settling-in timer', run ? 'Running now' : 'Bringing fish home')}
-      ${AQ_HOST.has('dosing') ? _aqToolTile("aqToolOpen('dosing')", '🧴', 'Dose calculator', 'Any product, any amount of water') : ''}
-      ${AQ_HOST.has('dosing') ? _aqToolTile("aqToolOpen('courses')", '💊', 'Medication courses', aqCourses(tank).length ? `${aqCourses(tank).length} running` : 'Track a treatment') : ''}
-      ${_aqToolTile('aqOpenWaterChangeSheet()', '💧', 'Water change', 'How much to take out')}
-      ${_aqToolTile("aqOpenGuide('fish')", '📖', 'Fish guide', 'Water, size, habitat')}
-      ${_aqToolTile("aqOpenGuide('plants')", '🌿', 'Plant guide', 'Light, growth, colour')}
-      ${_aqToolTile('aqOpenHolidaySheet()', '🏖', 'Holiday mode', AQ_STATE.tanks.map(aqAway).find(Boolean) ? `Away until ${_aqDayTxt(AQ_STATE.tanks.map(aqAway).find(Boolean))}` : 'Pause reminders while away')}
-      ${_aqToolTile('aqOpenSitterSheet()', '📋', 'Fish-sitter sheet', 'For when you\'re away')}
-      ${_aqToolTile(`aqShowCollection('${tank.id}')`, '🃏', 'Fin cards', gifts ? `🎁 ${gifts} to open` : `${cards} collected`)}
-      ${typeof aqFishTv === 'function' ? _aqToolTile('aqFishTv(true)', '📺', 'Fish TV', 'Your tank, full screen') : ''}
-      ${_aqToolTile('aqShareTank()', '📸', 'Share a picture', 'Of your tank')}
+      ${_aqToolTile(go('aqOpenSettle()', 'settle'), '🫧', 'Settling-in timer', run ? 'Running now' : 'Bringing fish home')}
+      ${AQ_HOST.has('dosing') ? _aqToolTile(go("aqToolOpen('dosing')", 'dosing'), '🧴', 'Dose calculator', 'Any product, any amount of water') : ''}
+      ${AQ_HOST.has('dosing') ? _aqToolTile(go("aqToolOpen('courses')", 'courses'), '💊', 'Medication courses', courses ? `${courses} running` : 'Track a treatment') : ''}
+      ${_aqToolTile(go('aqOpenWaterChangeSheet()', 'wc'), '💧', 'Water change', 'How much to take out')}
+      ${_aqToolTile('aqOpenHolidaySheet()', '🏖', 'Holiday mode', away ? `Away until ${_aqDayTxt(away)}` : 'Pause reminders while away')}
+      ${_aqToolTile(tank ? `aqOpenSitterSheet(['${tank.id}'])` : 'aqOpenSitterSheet()', '📋', 'Fish-sitter sheet', 'For when you\'re away')}
     </div>`;
 }
 
-Object.assign(window, { aqToolsHtml, aqToolOpen });
+// ── My Fish Room: 🧰 Tools ───────────────────────────────────────
+let _aqRoomTools = false;     // the Fish Room is showing Tools
+let _aqToolPicking = null;    // a tool waiting for "Which tank?"
+const AQ_TOOL_NAMES = { settle: '🫧 Settling-in timer', dosing: '🧴 Dose calculator', courses: '💊 Medication courses', wc: '💧 Water change' };
+
+function aqOpenRoomTools() {
+  if (_aqOpenTankId && typeof aqCloseTank === 'function') aqCloseTank();
+  _aqRoomOpen = false; _aqRoomTools = true; _aqToolPicking = null;
+  aqRenderList();
+  window.scrollTo(0, 0);
+}
+function aqCloseRoomTools() {
+  _aqRoomTools = false; _aqToolPicking = null;
+  aqRenderList();
+  window.scrollTo(0, 0);
+}
+
+/** A one-tank tool from the Fish Room: straight in with one tank, else "Which tank?". */
+function aqToolPick(tool) {
+  if (AQ_STATE.tanks.length === 1) { aqToolRun(tool, AQ_STATE.tanks[0].id); return; }
+  _aqToolPicking = tool;
+  aqRenderList();
+  window.scrollTo(0, 0);
+}
+
+/** Open the tank, then the tool in it. */
+function aqToolRun(tool, tankId) {
+  _aqRoomTools = false; _aqToolPicking = null;
+  aqOpenTank(tankId);
+  if (tool === 'dosing' || tool === 'courses') aqSetTab('tools', tool);
+  else if (tool === 'wc') { aqSetTab('water'); aqOpenWaterChangeSheet(); }
+  else if (tool === 'settle') aqOpenSettle();
+}
+
+function aqRoomToolsHtml() {
+  if (_aqToolPicking) {
+    return `
+      <div class="aq-setup-hdr">
+        <button class="aq-link-btn" onclick="_aqToolPicking = null; aqRenderList()">‹ Tools</button>
+        <div class="aq-setup-title">${AQ_TOOL_NAMES[_aqToolPicking] || '🧰 Tools'}</div>
+      </div>
+      <div class="aq-card">
+        <div class="aq-card-title">Which tank?</div>
+        <div class="aq-tank-pick">${AQ_STATE.tanks.map(t => `
+          <button class="aq-tank-pick-btn" onclick="aqToolRun('${_aqToolPicking}', '${t.id}')">
+            <span class="aq-tank-pick-icon">${aqEsc(aqTankIcon(t))}</span>
+            <span class="aq-tank-pick-name">${aqEsc(t.name || 'Tank')}${t.quarantine ? ' <em>🏥 Hospital</em>' : ''}</span>
+            <span class="aq-tank-pick-vol">${aqVolumeLitres(t) ? aqVolTxt(aqVolumeLitres(t)) : ''}</span>
+          </button>`).join('')}
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="aq-setup-hdr">
+      <button class="aq-link-btn" onclick="aqCloseRoomTools()">‹ Fish Room</button>
+      <div class="aq-setup-title">🧰 Tools</div>
+    </div>
+    ${_aqToolTilesHtml(null)}`;
+}
+
+Object.assign(window, { aqToolsHtml, aqToolOpen, aqOpenRoomTools, aqCloseRoomTools, aqToolPick, aqToolRun, aqRoomToolsHtml });

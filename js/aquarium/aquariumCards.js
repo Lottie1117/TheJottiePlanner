@@ -194,6 +194,7 @@ function aqCloseCards() {
   const pop = document.getElementById('aq-cards-pop');
   if (pop) pop.classList.remove('open');
   if (typeof aqRenderTank === 'function' && _aqOpenTankId) aqRenderTank();
+  else if (typeof aqRenderList === 'function') aqRenderList();
 }
 
 /** A wrapped gift; tap to open. */
@@ -225,7 +226,7 @@ async function aqUnwrapGift() {
         <div class="aq-fc-reveal-h">${res.upgrade ? `✨ ${aqEsc(aqCardTitle(res.card))}'s card turned ${AQ_CARD_EDITIONS[res.card.edition]}!` : `✨ A card for ${aqEsc(aqCardTitle(res.card))}!`}</div>
         <div class="aq-fc-flip">${aqCardHtml(res.card, tank)}</div>
         <div class="aq-fc-actions">
-          <button class="aq-btn-ghost" onclick="aqShowCollection('${tank.id}')">🃏 All cards</button>
+          <button class="aq-btn-ghost" onclick="aqShowCollection('all')">🃏 All cards</button>
           ${waiting ? `<button class="aq-btn-primary" onclick="aqOpenGift('${tank.id}')">🎁 Open the next one</button>` : `<button class="aq-btn-primary" onclick="aqCloseCards()">Lovely</button>`}
         </div>
       </div>`;
@@ -242,36 +243,61 @@ function aqShowCard(tankId, key) {
     <div class="aq-fc-reveal" role="dialog" aria-modal="true" aria-label="${aqEsc(aqCardTitle(card))}'s card">
       ${aqCardHtml(card, tank)}
       <div class="aq-fc-actions">
-        <button class="aq-btn-ghost" onclick="aqShowCollection('${tank.id}')">🃏 All cards</button>
+        <button class="aq-btn-ghost" onclick="aqShowCollection('all')">🃏 All cards</button>
         <button class="aq-btn-primary" onclick="aqCloseCards()">Close</button>
       </div>
     </div>`;
 }
 
-/** Every card collected for a tank, newest first. */
+/** Every card collected, newest first: all tanks together, or one tank's tab.
+ *  tankId: a tank's id, 'all', or empty for all (the Fish Room's view). */
+let _aqAlbumTab = 'all';
 function aqShowCollection(tankId) {
-  const tank = aqTankById(tankId || _aqOpenTankId);
-  if (!tank) return;
-  _aqCardsTankId = tank.id;
-  const cards = [...(tank.cards || [])].sort((a, b) => (b.at ? b.at.toMillis() : 0) - (a.at ? a.at.toMillis() : 0));
-  const waiting = aqGiftsWaiting(tank), toGo = aqCareToNextGift(tank);
+  const tanks = AQ_STATE.tanks || [];
+  const one = tankId && tankId !== 'all' ? aqTankById(tankId) : null;
+  if (tankId && tankId !== 'all' && !one) return;
+  _aqAlbumTab = one ? one.id : 'all';
+  if (one) _aqCardsTankId = one.id;
+  const shown = one ? [one] : tanks;
+  const cards = shown.flatMap(t => (t.cards || []).map(c => ({ c, t })))
+    .sort((a, b) => (b.c.at ? b.c.at.toMillis() : 0) - (a.c.at ? a.c.at.toMillis() : 0));
+  const gifts = shown.filter(t => aqGiftsWaiting(t));
+  const toGo = one ? aqCareToNextGift(one) : null;
+  const tabs = tanks.length > 1 ? `
+      <div class="aq-fc-tabs" role="tablist">
+        <button role="tab" aria-selected="${!one}" class="${!one ? 'active' : ''}" onclick="aqShowCollection('all')">All</button>
+        ${tanks.map(t => `<button role="tab" aria-selected="${one === t}" class="${one === t ? 'active' : ''}" onclick="aqShowCollection('${t.id}')">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</button>`).join('')}
+      </div>` : '';
+  const giftLine = t => `<button class="aq-gift-line" onclick="aqOpenGift('${t.id}')">🎁 ${aqGiftsWaiting(t) === 1 ? 'A gift is' : aqGiftsWaiting(t) + ' gifts are'} waiting${one ? '' : ` from ${aqEsc(t.name)}`} — open ›</button>`;
   _aqCardsPop().innerHTML = `
     <div class="aq-fc-album" role="dialog" aria-modal="true" aria-label="Fin cards">
-      <div class="aq-fc-album-h" onclick="aqCardsTitleTap()">🃏 Fin cards · ${aqEsc(tank.name)}</div>
-      <div class="aq-fc-album-sub">${cards.length} collected${waiting ? '' : ` · next gift in ${toGo} care day${toGo === 1 ? '' : 's'}`}</div>
-      ${waiting ? `<button class="aq-gift-line" onclick="aqOpenGift('${tank.id}')">🎁 ${waiting === 1 ? 'A gift is' : waiting + ' gifts are'} waiting — open ›</button>` : ''}
-      ${cards.length ? `<div class="aq-fc-grid">${cards.map(c => aqCardHtml(c, tank, { small: true, onclick: `aqShowCard('${tank.id}','${aqEsc(c.key).replace(/'/g, '&#39;')}')` })).join('')}</div>`
-        : '<p class="aq-fc-empty">No cards yet. Gifts arrive as you look after your tank — any feed, task, test or water change counts.</p>'}
-      ${_aqCardsTestOn() ? `
+      <div class="aq-fc-album-h" onclick="aqCardsTitleTap()">🃏 Fin cards${tanks.length > 1 ? '' : ` · ${aqEsc((one || tanks[0] || {}).name || '')}`}</div>
+      ${tabs}
+      <div class="aq-fc-album-sub">${cards.length} collected${one && !gifts.length ? ` · next gift in ${toGo} care day${toGo === 1 ? '' : 's'}` : ''}</div>
+      ${gifts.map(giftLine).join('')}
+      ${cards.length ? `<div class="aq-fc-grid">${cards.map(({ c, t }) => aqCardHtml(c, t, { small: true, onclick: `aqShowCard('${t.id}','${aqEsc(c.key).replace(/'/g, '&#39;')}')` })).join('')}</div>`
+        : `<p class="aq-fc-empty">No cards yet. Gifts arrive as you look after ${one ? 'your tank' : 'your tanks'} — any feed, task, test or water change counts.</p>`}
+      ${_aqCardsTestOn() && (one || tanks.length === 1) ? `
       <div class="aq-fc-test">
         <b>🧪 Test mode</b>
-        <button class="aq-btn-ghost" onclick="aqCardsTestGift('${tank.id}')">🎁 Give a test gift</button>
-        <button class="aq-btn-ghost" onclick="aqCardsPreview('${tank.id}')">👀 Preview every card (not saved)</button>
+        <button class="aq-btn-ghost" onclick="aqCardsTestGift('${(one || tanks[0]).id}')">🎁 Give a test gift</button>
+        <button class="aq-btn-ghost" onclick="aqCardsPreview('${(one || tanks[0]).id}')">👀 Preview every card (not saved)</button>
         <button class="aq-link-btn" onclick="aqCardsTestMode(false)">Turn off test mode</button>
       </div>` : ''}
       <p class="aq-fc-note">Days of care add up and never reset, so there's no streak to keep. Stats are just for fun.</p>
       <div class="aq-fc-actions"><button class="aq-btn-primary" onclick="aqCloseCards()">Close</button></div>
     </div>`;
+}
+
+/** The Fish Room's line: every tank's cards in one album. */
+function aqRoomCardsLineHtml() {
+  const tanks = AQ_STATE.tanks || [];
+  const cards = tanks.reduce((n, t) => n + (t.cards || []).length, 0), waiting = tanks.reduce((n, t) => n + aqGiftsWaiting(t), 0);
+  return `
+    <button class="aq-card aq-cards-line aq-room-cards" onclick="aqShowCollection('all')">
+      <span>🃏 Fin cards</span>
+      <span class="aq-cards-line-n">${waiting ? `🎁 ${waiting} to open · ` : ''}${cards} collected ›</span>
+    </button>`;
 }
 
 // ── Test mode (tap the album title 5 times) ─────────────────────
@@ -282,7 +308,7 @@ function _aqCardsTestOn() { try { return AQ_HOST.local.get('fincards:test') === 
 function aqCardsTestMode(on) {
   AQ_HOST.local.set('fincards:test', on ? '1' : '');
   AQ_HOST.toast(on ? '🧪 Fin cards test mode on' : 'Test mode off');
-  aqShowCollection(_aqCardsTankId);
+  aqShowCollection(_aqAlbumTab);
 }
 function aqCardsTitleTap() {
   _aqCardsTaps++;
@@ -355,7 +381,7 @@ function aqCardEntries(tank) {
 Object.assign(window, {
   aqNoteCareDay, aqCareDays, aqGiftsEarned, aqGiftsWaiting, aqCareToNextGift, aqCardSubjects, aqNextCard,
   aqCardStats, aqCardMove, aqCardFlavour, aqCardTitle, aqOpenGiftCard, aqCardHtml,
-  aqOpenGift, aqUnwrapGift, aqShowCard, aqShowCollection, aqCloseCards,
+  aqOpenGift, aqUnwrapGift, aqShowCard, aqShowCollection, aqCloseCards, aqRoomCardsLineHtml,
   aqCardsTitleTap, aqCardsTestMode, aqCardsTestGift, aqCardsPreview,
   aqGiftNoteHtml, aqCardsLineHtml, aqFishCardKey, aqCardEntries,
 });
