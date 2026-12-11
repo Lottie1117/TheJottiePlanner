@@ -132,7 +132,7 @@ function _aqDashCard(tank, opts) {
             aria-pressed="${tank.onDashboard !== false}" title="${tank.onDashboard !== false ? 'Shown on Today — tap to hide' : 'Hidden from Today — tap to show'}">${tank.onDashboard !== false ? '📌 On Today' : 'Show on Today'}</button>` : ''}
       </div>
       <div class="aq-dash-split">
-        <div class="aq-dash-tank">${aqSceneOn() ? aqSceneHtml(tank, { compact: true }) : aqNoSceneHtml(tank)}</div>
+        <div class="aq-dash-tank">${aqSceneOn() ? aqSceneHtml(tank, { compact: true }) : aqTankPhotoHtml(tank)}</div>
         <div class="aq-dash-side">
           <button class="aq-dash-side-btn" title="Water health: ${aqEsc(h.label)}" aria-label="Water health: ${aqEsc(h.label)}"
             onclick="event.stopPropagation(); aqDashOpenTank('${tank.id}', 'water')">

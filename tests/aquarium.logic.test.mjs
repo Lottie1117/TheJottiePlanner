@@ -597,6 +597,29 @@ test('fish-sitter sheet: several tanks, each with its own part, notes and contac
   assert.doesNotMatch(aq.aqSitterText([b]), /━━/);
 });
 
+test('supplies: foods and products used in all tanks or only picked ones', () => {
+  const { aq } = load();
+  const all = ['a', 'b', 'c'];
+  assert.deepEqual([...aq.aqToggleTankIn(null, 'b', all)], ['b'], 'from All tanks, a chip picks just that tank');
+  assert.deepEqual([...aq.aqToggleTankIn(['b'], 'a', all)], ['b', 'a']);
+  assert.equal(aq.aqToggleTankIn(['b'], 'b', all), null, 'none left = all tanks');
+  assert.equal(aq.aqToggleTankIn(['a', 'b'], 'c', all), null, 'every tank picked = all tanks');
+  assert.equal(aq.aqToggleTankIn(['a'], 'all', all), null);
+  assert.deepEqual([...aq.aqToggleTankIn(['gone', 'a'], 'b', all)], ['a', 'b'], 'deleted tanks drop out');
+  const a = tank60({ id: 'a', foods: ['Flakes', 'Betta pellets', 'Algae wafers'], foodTanks: { 'Betta pellets': ['b'], 'Algae wafers': ['a'] } });
+  const b = tank60({ id: 'b', foods: ['Flakes', 'Betta pellets', 'Algae wafers'], foodTanks: { 'Betta pellets': ['b'], 'Algae wafers': ['a'] } });
+  aq.AQ_STATE.tanks = [a, b];
+  assert.deepEqual([...aq.aqFoods()], ['Flakes', 'Betta pellets', 'Algae wafers'], 'no tank: every food');
+  assert.deepEqual([...aq.aqFoods(a)], ['Flakes', 'Algae wafers']);
+  assert.deepEqual([...aq.aqFoods(b)], ['Flakes', 'Betta pellets']);
+  assert.ok(aq.aqUsedIn(undefined, a) && aq.aqUsedIn(null, b) && !aq.aqUsedIn(['a'], b));
+  if (aq.aqProductsFor) {
+    aq.AQ_STATE.products = [{ id: 'p1', name: 'Prime' }, { id: 'p2', name: 'Plant food', tankIds: ['a'] }];
+    assert.deepEqual([...aq.aqProductsFor(b).map(p => p.name)], ['Prime']);
+    assert.deepEqual([...aq.aqProductsFor(a).map(p => p.name)], ['Prime', 'Plant food']);
+  }
+});
+
 // ── Fin cards ─────────────────────────────────────────────────────
 test('care days add up once a day and never reset', async () => {
   const { aq, patches } = load();

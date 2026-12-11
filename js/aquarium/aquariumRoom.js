@@ -1,18 +1,104 @@
 // js/aquarium/aquariumRoom.js
 /**
- * 🐠 My Fish Room: the tanks list's ⚙ settings for all tanks —
- * reminders (the same for every tank, or set per tank), the shared foods,
- * the living tank switches and units. Plus 🏖 Holiday mode (a Tools tile; it pauses every tank).
+ * 🐠 My Fish Room: everything that's for all your tanks.
+ *   ⚙ Settings   units, the living tank switches, reminders (same for every tank, or per tank)
+ *   🧺 Supplies  foods and care products, each used in all tanks or the ones you pick
+ *   🚰 My tap water
+ * Plus 🏖 Holiday mode (a toolbox tile; it pauses every tank).
  */
 
-let _aqRoomOpen = false;
+let _aqRoomOpen = false;      // ⚙ Settings
+let _aqRoomView = null;       // null | 'supplies' | 'tap'
+let _aqSupTab = 'food';       // Supplies: 'food' | 'products'
 
 function aqOpenRoomSettings() {
   if (_aqOpenTankId && typeof aqCloseTank === 'function') aqCloseTank();
-  _aqRoomOpen = true;
+  _aqRoomOpen = true; _aqRoomView = null;
   if (typeof _aqRoomTools !== 'undefined') _aqRoomTools = false;
   aqRenderList();
   window.scrollTo(0, 0);
+}
+/** 🧺 Supplies or 🚰 My tap water (from the Fish Room, or from inside a tank). */
+function aqOpenRoomView(view, tab) {
+  if (_aqOpenTankId && typeof aqCloseTank === 'function') aqCloseTank();
+  _aqRoomOpen = false; _aqRoomView = view;
+  if (tab) _aqSupTab = tab;
+  if (typeof _aqRoomTools !== 'undefined') _aqRoomTools = false;
+  aqRenderList();
+  window.scrollTo(0, 0);
+}
+function aqCloseRoomView() {
+  _aqRoomView = null;
+  aqRenderList();
+  window.scrollTo(0, 0);
+}
+function aqSupTab(tab) { _aqSupTab = tab; aqRenderList(); }
+
+// ── 🧺 Supplies ─────────────────────────────────────────────────
+function aqSuppliesLineHtml() {
+  const f = aqFoods().length, p = AQ_STATE.products.length;
+  return `
+    <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('supplies')">
+      <span>🧺 Supplies</span>
+      <span class="aq-cards-line-n">${f || p ? `${f} food${f === 1 ? '' : 's'} · ${p} product${p === 1 ? '' : 's'}` : 'Add your foods and products'} ›</span>
+    </button>`;
+}
+function aqSuppliesHtml() {
+  const tab = _aqSupTab === 'products' && AQ_HOST.has('dosing') ? 'products' : 'food';
+  return `
+    <div class="aq-setup-hdr">
+      <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
+      <div class="aq-setup-title">🧺 Supplies</div>
+    </div>
+    ${AQ_HOST.has('dosing') ? `
+    <div class="aq-switch aq-sup-tabs" role="tablist">
+      <button role="tab" aria-selected="${tab === 'food'}" class="${tab === 'food' ? 'active' : ''}" onclick="aqSupTab('food')">🍤 Food</button>
+      <button role="tab" aria-selected="${tab === 'products'}" class="${tab === 'products' ? 'active' : ''}" onclick="aqSupTab('products')">🧴 Care products</button>
+    </div>` : ''}
+    ${tab === 'food' ? _aqFoodsCardHtml() : _aqSupProductsHtml()}`;
+}
+function _aqSupProductsHtml() {
+  const rows = AQ_STATE.products.map(p => {
+    const condFor = AQ_STATE.tanks.filter(t => { const c = aqConditioner(t); return c && c.id === p.id; });
+    const used = aqUsedInTxt(p.tankIds);
+    const meta = [aqFmtLabel(p), used ? `for ${used}` : (AQ_STATE.tanks.length > 1 ? 'all tanks' : '')].filter(Boolean).join(' · ');
+    return `
+      <div class="aq-prod-row" onclick="aqOpenProductSheet('${p.id}')">
+        <div class="aq-prod-body">
+          <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}</div>
+          <div class="aq-prod-meta">${aqEsc(meta)}</div>
+          ${condFor.length ? `<div class="aq-prod-meta">💧 Conditioner for ${aqEsc(AQ_STATE.tanks.length > 1 && condFor.length === AQ_STATE.tanks.length ? 'every tank' : condFor.map(t => t.name || 'Tank').join(', '))}</div>` : ''}
+        </div>
+        <button class="aq-icon-btn" onclick="event.stopPropagation(); aqOpenProductSheet('${p.id}')" title="Edit ${aqEsc(p.name)}" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
+      </div>`;
+  }).join('');
+  return `
+    <div class="aq-card">
+      <div class="aq-card-hdr">
+        <div class="aq-card-title">🧴 Care products</div>
+        <span class="aq-link" onclick="aqOpenProductSheet()">+ Add product</span>
+      </div>
+      ${rows ? `<div class="aq-hint" style="margin-top:0">${AQ_STATE.tanks.length > 1 ? 'Each tank only lists the products picked for it. ' : ''}Dose them from inside a tank.</div>${rows}`
+        : '<div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label. The app works out how much to add for any amount of water.</div>'}
+    </div>`;
+}
+
+// ── 🚰 My tap water ─────────────────────────────────────────────
+function aqTapLineHtml() {
+  const latest = (AQ_STATE.tapTests || [])[0];
+  return `
+    <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('tap')">
+      <span>🚰 My tap water</span>
+      <span class="aq-cards-line-n">${latest ? `tested ${aqDaysAgo(latest.at)}` : 'not tested yet'} ›</span>
+    </button>`;
+}
+function aqRoomTapHtml() {
+  return `
+    <div class="aq-setup-hdr">
+      <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
+      <div class="aq-setup-title">🚰 My tap water</div>
+    </div>
+    ${aqTapCardHtml(null)}`;
 }
 function aqCloseRoomSettings() {
   _aqRoomOpen = false;
@@ -71,21 +157,13 @@ function aqRoomSettingsHtml() {
         <span><b>${label}</b><span class="aq-setting-hint">${hint}</span></span>
         <input type="checkbox" ${on ? 'checked' : ''} onchange="aqSetSetting('${key}', this.checked)">
       </label>`;
+  const scene = aqSceneOn();
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqCloseRoomSettings()">‹ My Fish Room</button>
       <div class="aq-setup-title">⚙ Settings</div>
     </div>
     <div class="aq-hint aq-room-intro">These apply to all your tanks. Things about one tank live in its own ⚙ Tank setup.</div>
-    ${_aqRemindersCardHtml()}
-    ${_aqFoodsCardHtml()}
-    <div class="aq-card">
-      <div class="aq-card-title">🐟 Living tank</div>
-      ${toggle('scene', aqSceneOn(), 'Living tank', 'Show your fish swimming in the tank')}
-      ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation each time you log a task')}
-      ${toggle('dirt', AQ_HOST.local.get('dirt') !== 'off', 'Dirt that shows', 'Algae creeps over the glass and specks build up on the sand when cleaning is overdue')}
-      <div class="aq-hint">Design each tank in 🪴 Aquascape, under its living tank.</div>
-    </div>
     <div class="aq-card">
       <div class="aq-card-title">📏 Units</div>
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
@@ -93,7 +171,17 @@ function aqRoomSettingsHtml() {
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>
         <div class="aq-feed-sched">${[['C', '°C'], ['F', '°F']].map(([v, l]) => `<button class="${(aqFahr() ? 'F' : 'C') === v ? 'active' : ''}" onclick="aqSetUnit('unitTemp','${v}')">${l}</button>`).join('')}</div></div>
     </div>
-    <div class="aq-hint aq-room-note">Living tank and units are saved on this device.</div>`;
+    <div class="aq-card">
+      <div class="aq-card-title">🐟 Living tank</div>
+      ${toggle('scene', scene, 'Living tank', scene ? 'Show your fish swimming in the tank' : 'Off: each tank shows your latest photo of it instead')}
+      ${scene ? `
+      ${toggle('anim', aqAnimOn(), 'Animations', 'A little animation each time you log a task')}
+      ${toggle('dirt', AQ_HOST.local.get('dirt') !== 'off', 'Dirt that shows', 'Algae creeps over the glass and specks build up on the sand when cleaning is overdue')}
+      <div class="aq-hint">Design each tank in 🪴 Aquascape, under its living tank.</div>` : `
+      <div class="aq-hint">Add photos from each tank's page. Taking a new one every so often lets you see how it has changed over time.</div>`}
+    </div>
+    ${_aqRemindersCardHtml()}
+    <div class="aq-hint aq-room-note">Units and the living tank are saved on this device.</div>`;
 }
 
 // ── 🏖 Holiday mode (Tools) ──────────────────────────────────────
@@ -117,6 +205,6 @@ function aqRenderHolidaySheet() {
 aqOnUpdate(() => aqRenderHolidaySheet());
 
 Object.assign(window, {
-  aqOpenRoomSettings, aqCloseRoomSettings, aqRemindersMode, aqSetRemindersMode, aqSetReminders, aqRoomSettingsHtml,
+  aqOpenRoomSettings, aqCloseRoomSettings, aqOpenRoomView, aqCloseRoomView, aqSupTab, aqSuppliesLineHtml, aqSuppliesHtml, aqTapLineHtml, aqRoomTapHtml, aqRemindersMode, aqSetRemindersMode, aqSetReminders, aqRoomSettingsHtml,
   aqOpenHolidaySheet, aqRenderHolidaySheet,
 });
