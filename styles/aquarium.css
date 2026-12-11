@@ -1802,3 +1802,39 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-chip.dim { color: var(--muted); }
 #aq-pr-tanks .aq-used-in { margin: 4px 0 8px; }
 .aq-prod-row { cursor: pointer; }
+
+/* ── Fish-sitter sheet: one step at a time ── */
+.aq-sit-progress { display: flex; gap: 6px; justify-content: center; margin: 0 0 10px; }
+.aq-sit-progress span { width: 22px; height: 5px; border-radius: 99px; background: var(--border); }
+.aq-sit-progress span.done { background: var(--sg-aqua-t, var(--aq-blue)); opacity: .45; }
+.aq-sit-progress span.on { background: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-sit-title { font-size: 18px; font-weight: 800; color: var(--text); margin: 4px 0 10px; }
+.aq-sit-nav { display: flex; gap: 8px; margin-top: 16px; }
+.aq-sit-nav button { flex: 1; min-height: 46px; }
+.aq-sit-nav .aq-btn-primary:disabled { opacity: .45; }
+.aq-sit-back { margin-top: 10px; }
+.aq-sit-dates label { display: block; }
+.aq-sit-plan { margin-bottom: 6px; grid-template-columns: repeat(3, 1fr); }
+.aq-sit-plan button { font-size: 13px; }
+.aq-sit-plan-hint { margin: 0 0 10px; }
+.aq-sit-found { font-size: 13px; color: var(--muted); margin: 6px 0 8px; }
+.aq-sit-says { margin: 2px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--sg-glass, rgba(14,107,131,.06)); border: 1px solid var(--sg-glass-b, var(--border)); font-size: 14px; }
+.aq-sit-says > span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 4px; }
+.aq-sit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 8px; }
+.aq-sit-grid > div { white-space: pre-line; padding: 6px 8px; border-radius: 10px; background: rgba(14,107,131,.08); font-size: 12.5px; line-height: 1.3; }
+.aq-sit-grid > div.none { color: var(--muted); background: rgba(0,0,0,.04); }
+.aq-sit-grid b { display: block; font-size: 11.5px; color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-sit-box { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed var(--border); font-size: 13.5px; }
+.aq-sit-box > div { display: flex; gap: 8px; padding: 2px 0; }
+.aq-sit-box > div > span { width: 56px; flex: none; font-weight: 700; color: var(--muted); }
+.aq-sit-light { margin: -4px 0 10px 30px; }
+.aq-sit-light .aq-seg { margin-bottom: 6px; }
+.aq-sit-light label { display: block; }
+.aq-sit-extras-btn { display: flex; justify-content: space-between; width: 100%; margin: 14px 0 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.aq-sit-extras-btn span:last-child { font-weight: 600; color: var(--muted); font-size: 13px; }
+.aq-sit-preview { border-radius: 14px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 12px; max-height: 58vh; overflow-y: auto; background: #F4F8FA; }
+.aq-sit-preview img { display: block; width: 100%; }
+.aq-sit-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.aq-sit-edit .aq-link-btn { padding: 4px 0; }
+.aq-sitter-check span { flex: 1; }
