@@ -10,6 +10,7 @@ let _aqRoomOpen = false;
 function aqOpenRoomSettings() {
   if (_aqOpenTankId && typeof aqCloseTank === 'function') aqCloseTank();
   _aqRoomOpen = true;
+  if (typeof _aqRoomTools !== 'undefined') _aqRoomTools = false;
   aqRenderList();
   window.scrollTo(0, 0);
 }
@@ -102,10 +103,10 @@ function aqOpenHolidaySheet() {
 }
 function aqRenderHolidaySheet() {
   const el = document.getElementById('aq-holiday-sheet'); if (!el) return;
-  const tank = aqTankById(_aqOpenTankId), away = AQ_STATE.tanks.map(aqAway).find(Boolean);
+  const away = AQ_STATE.tanks.map(aqAway).find(Boolean);
   el.innerHTML = away ? `
     <div class="aq-feed-line">Away until <b>${_aqDayTxt(away)}</b>. Reminders are paused and nothing shows as due for any of your tanks.</div>
-    <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet${tank ? ` for ${aqEsc(tank.name || 'this tank')}` : ''}</button>
+    <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet</button>
     <button class="aq-btn-primary" onclick="AQ_HOST.closeSheet(); aqEndHolidayAsk()">I'm back — end holiday mode</button>` : `
     <div class="aq-feed-line">Going away? Pause reminders for all your tanks until you're back. It switches off by itself after that day.</div>
     <div class="aq-form-label">Back on</div>

@@ -12,8 +12,11 @@
 const _aqNew = { step: 1, name: '', icon: '🐠', l: '', w: '', h: '', start: null, fish: {}, q: '', busy: false };
 const AQ_SETUP_STEPS = 4;   // steps with questions; 5 = done
 
-function aqStartSetup() {
-  Object.assign(_aqNew, { step: 1, name: '', icon: '🐠', l: '', w: '', h: '', start: null, fish: {}, q: '', busy: false, createdId: null });
+/** preset (optional): { name, icon, quarantine, course: productId } — e.g. a hospital tank from a medication course. */
+function aqStartSetup(preset) {
+  const pre = preset && typeof preset === 'object' && !preset.target ? preset : {};
+  Object.assign(_aqNew, { step: 1, name: pre.name || '', icon: pre.icon || '🐠', l: '', w: '', h: '', start: null, fish: {}, q: '', busy: false, createdId: null,
+    quarantine: !!pre.quarantine, course: pre.course || null });
   _aqOpenSheet('aquarium-new', 'New tank');
   _aqRenderSetup();
 }
@@ -163,7 +166,7 @@ async function aqSetupFinish() {
       const s = aqSuggestRanges({ fish });
       AQ_SUGGEST_PARAMS.filter(p => s.ranges[p.id]).forEach(p => { ideal[p.id] = _aqClampToScale(p.id, s.ranges[p.id]); });
     }
-    await aqUpdateTank(ref.id, { fish, ideal });
+    await aqUpdateTank(ref.id, { fish, ideal, ...(n.quarantine ? { quarantine: true } : {}) });
     if (n.start === 'new') await aqCycleStart(ref.id, fish.length ? 'fish-in' : 'fishless');
     n.createdId = ref.id;
     n.busy = false; n.step = 5;
@@ -177,7 +180,10 @@ async function aqSetupFinish() {
 function aqSetupOpenTank() {
   const id = _aqNew.createdId;
   AQ_HOST.closeSheet();
-  if (id) aqOpenTank(id);
+  if (!id) return;
+  aqOpenTank(id);
+  // Came from "Set up a hospital tank": back to that medication course, in the new tank
+  if (_aqNew.course) { const pid = _aqNew.course; _aqNew.course = null; aqSetTab('tools', 'courses'); setTimeout(() => aqOpenCourseSheet(pid), 300); }
 }
 
 Object.assign(window, { aqStartSetup, aqSetupGo, aqSetupFish, aqSetupFinish, aqSetupOpenTank, _aqRenderSetup, _aqSetupVolPreview, _aqSetupFishList, _aqNew });

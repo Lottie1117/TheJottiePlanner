@@ -58,6 +58,7 @@ function aqOpenTank(id) {
   if (typeof aqStopArranging === 'function') aqStopArranging();
   if (!aqTankById(id)) { _aqPendingOpenId = id; return; }
   _aqPendingOpenId = null;
+  if (typeof _aqRoomTools !== 'undefined') { _aqRoomTools = false; _aqToolPicking = null; }   // back from the tank lands on the Fish Room
   _aqOpenTankId = id;
   _aqTab = 'tank';
   aqEnsureMarimoTask(aqTankById(id));
@@ -109,14 +110,16 @@ function aqRenderList() {
   if (!el) return;
   if (!AQ_STATE.loaded) { el.innerHTML = '<div class="aq-loading">Loading…</div>'; return; }
   if (_aqRoomOpen && AQ_STATE.tanks.length) { el.innerHTML = aqRoomSettingsHtml(); return; }
-  _aqRoomOpen = false;
+  if (_aqRoomTools && AQ_STATE.tanks.length) { el.innerHTML = aqRoomToolsHtml(); return; }
+  _aqRoomOpen = false; _aqRoomTools = false;
   const switcher = `
     <div class="aq-room-top">
       <div class="aq-switch" role="tablist">
         <button role="tab" aria-selected="true" class="active">🐠 My Fish Room</button>
         <button role="tab" aria-selected="false" onclick="aqOpenGuide('fish')">📖 Guide</button>
       </div>
-      ${AQ_STATE.tanks.length ? '<button class="aq-room-cog" onclick="aqOpenRoomSettings()" title="Settings for all your tanks" aria-label="Settings for all your tanks">⚙</button>' : ''}
+      ${AQ_STATE.tanks.length ? `<button class="aq-room-cog" onclick="aqOpenRoomTools()" title="Tools" aria-label="Tools">🧰</button>
+      <button class="aq-room-cog" onclick="aqOpenRoomSettings()" title="Settings for all your tanks" aria-label="Settings for all your tanks">⚙</button>` : ''}
     </div>`;
   if (!AQ_STATE.tanks.length) {
     el.innerHTML = `${switcher}
@@ -130,6 +133,7 @@ function aqRenderList() {
   el.innerHTML = `${switcher}<div class="aq-list-grid">${AQ_STATE.tanks.map(t => `
       <div class="aq-list-card full" data-tank="${t.id}">${_aqDashCard(t, { inList: true })}</div>`).join('')}
     </div>
+    ${aqRoomCardsLineHtml()}
     <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
   el.querySelectorAll('.aq-list-card').forEach(c => {
     const sc = c.querySelector('.aq-scene'), was = old[c.dataset.tank];
