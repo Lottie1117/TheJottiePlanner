@@ -193,10 +193,11 @@ function _aqPrCondSuggest() {
 function _aqPrRender() {
   const el = document.getElementById('aq-pr-tanks'); if (!el) return;
   const isCond = document.getElementById('aq-pr-type').value === 'conditioner';
-  const used = AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t)), many = AQ_STATE.tanks.length > 1;
+  // A conditioner is on hand for every tank; "Default water conditioner for" says which tanks use it.
+  const used = isCond ? AQ_STATE.tanks : AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t)), many = AQ_STATE.tanks.length > 1;
   const condAll = used.length > 0 && used.every(t => _aqPr.cond.includes(t.id));
   el.innerHTML = `
-    ${many ? `<div class="aq-form-label">Used in</div>${aqTankChipsHtml(_aqPr.tanks, k => `aqPrTank('${k}')`, ' ')}` : ''}
+    ${many && !isCond ? `<div class="aq-form-label">Used in</div>${aqTankChipsHtml(_aqPr.tanks, k => `aqPrTank('${k}')`, ' ')}` : ''}
     ${isCond && used.length ? `
     <div class="aq-form-label">💧 Default water conditioner for</div>
     ${many ? `<div class="aq-used-in">
@@ -211,7 +212,7 @@ function aqPrTank(key) {
   _aqPrRender();
 }
 function aqPrCond(id) {
-  const used = AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t)).map(t => t.id);
+  const used = AQ_STATE.tanks.map(t => t.id);
   const all = used.every(x => _aqPr.cond.includes(x));
   if (id === 'all') _aqPr.cond = all ? [] : used;
   else if (all && used.length > 1) _aqPr.cond = [id];   // from "All tanks", a tank picks just that one
@@ -237,6 +238,7 @@ function aqSubmitProduct() {
     bestBefore: document.getElementById('aq-pr-bb').value || null,
     tankIds: _aqPr.tanks ? [..._aqPr.tanks] : null,
   };
+  if (data.type === 'conditioner') data.tankIds = null;   // on the shelf for every tank; the default is per tank
   const condFor = data.type === 'conditioner' ? _aqPr.cond.filter(id => aqUsedIn(data.tankIds, { id })) : [];
   if (!data.name) { AQ_HOST.toast('Give the product a name'); return; }
   if (!(data.amount > 0) || !(data.perLitres > 0)) { AQ_HOST.toast('Add the dose from the label, e.g. 2 drops per 1 L'); return; }

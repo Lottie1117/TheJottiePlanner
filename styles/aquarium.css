@@ -1893,3 +1893,23 @@ html.aq-scape-on .aq-demo-bar { display: none; }
 .aq-fd-within button { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 .aq-tip-dot { border: 0; background: none; color: var(--primary); font-size: 15px; padding: 0 4px; cursor: pointer; vertical-align: -1px; }
 .aq-tip { background: rgba(255,196,0,.1); border-radius: 10px; padding: 8px 10px; }
+
+/* Supplies: tank pills, list/grid toggle, tiles; info cards grouped by tank */
+.aq-tank-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; color: var(--text); border: 1.5px solid var(--sg-glass-b, var(--border)); border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+.aq-sup-actions { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+.aq-sup-actions .aq-sup-add { flex: 1 1 auto !important; margin: 0; height: 46px; border-radius: 14px; }
+.aq-sup-actions .aq-view-btn { flex: none; width: 46px; height: 46px; border-radius: 14px; border: 1px solid var(--sg-glass-b, var(--border)); background: var(--sg-glass, transparent); }
+.aq-sup-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.aq-sup-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px; border-radius: 14px; cursor: pointer; min-width: 0;
+  background: var(--sg-glass, var(--bg)); border: 1px solid var(--sg-glass-b, var(--border)); }
+.aq-sup-tile .aq-sup-name { font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.aq-sup-tile .aq-sup-meta { max-width: 100%; }
+.aq-sup-tile-icon { font-size: 28px; line-height: 1; margin-bottom: 4px; }
+.aq-room-sec-row { display: flex; align-items: center; justify-content: space-between; }
+.aq-room-tank-list { padding-top: 4px; padding-bottom: 4px; margin-bottom: 12px; }
+.aq-info-tank { border: 1px solid var(--sg-glass-b, var(--border)); background: var(--sg-glass, transparent); border-radius: 16px; padding: 10px 14px 12px; margin-bottom: 10px; }
+.aq-info-tank-name { font-weight: 800; font-size: 15px; color: var(--text); margin-bottom: 2px; }
+.aq-info-tank .aq-info-row:last-of-type { border-bottom: 0; }
+.aq-info-tag { margin: 2px 0 4px; }
+.aq-info-act { width: 100%; height: 40px; margin-top: 6px; font-size: 14px; }
+.aq-info-dates { border-top: 0; }

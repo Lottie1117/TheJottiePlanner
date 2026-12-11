@@ -109,6 +109,14 @@ function aqSetTab(tab, toolView) {
 }
 
 // ── Tank list ────────────────────────────────────────────────────
+/** List / grid toggle (☰ / ▦), remembered on this device per place. */
+function aqView(key, dflt) { const v = AQ_HOST.local.get('view:' + key); return v === 'list' || v === 'grid' ? v : (dflt || 'list'); }
+function aqToggleView(key, dflt) { AQ_HOST.local.set('view:' + key, aqView(key, dflt) === 'grid' ? 'list' : 'grid'); aqRenderList(); }
+function aqViewBtnHtml(key, dflt) {
+  const g = aqView(key, dflt) === 'grid', l = g ? 'Show as a list' : 'Show as tiles';
+  return `<button class="aq-icon-btn aq-view-btn" onclick="aqToggleView('${key}', '${dflt || 'list'}')" title="${l}" aria-label="${l}">${g ? '☰' : '▦'}</button>`;
+}
+
 function aqRenderList() {
   const el = document.getElementById('aq-list-view');
   if (!el) return;
@@ -136,13 +144,23 @@ function aqRenderList() {
   // Each tank: its living tank (or latest photo) and its name. The busy bits live on Today and in the tank.
   const old = {};
   el.querySelectorAll('.aq-list-card').forEach(c => { const sc = c.querySelector('.aq-scene'); if (sc) old[c.dataset.tank] = sc; });
+  const tankList = has > 1 && aqView('tanks', 'grid') === 'list';
+  const count = (t, k) => (t[k] || []).reduce((n, x) => n + (Number(x.qty) || 1), 0);
   el.innerHTML = `${switcher}
+    ${has > 1 ? `<div class="aq-room-sec aq-room-sec-row"><span>🐠 Your tanks</span>${aqViewBtnHtml('tanks', 'grid')}</div>` : ''}
+    ${tankList ? `<div class="aq-card aq-room-tank-list">${AQ_STATE.tanks.map(t => `
+      <div class="aq-sup-row" role="button" tabindex="0" onclick="aqDashOpenTank('${t.id}')" onkeydown="if(event.key==='Enter') aqDashOpenTank('${t.id}')">
+        <span class="aq-sup-icon">${aqEsc(aqTankIcon(t))}</span>
+        <div class="aq-sup-main"><div class="aq-sup-name">${aqEsc(t.name || 'Tank')}</div>
+          <div class="aq-sup-meta">${[aqVolumeLitres(t) ? aqVolTxt(aqVolumeLitres(t)) : '', count(t, 'fish') ? `${count(t, 'fish')} fish` : '', count(t, 'plants') ? `${count(t, 'plants')} plant${count(t, 'plants') === 1 ? '' : 's'}` : '', t.quarantine ? '🏥 Hospital' : ''].filter(Boolean).join(' · ')}</div></div>
+        <span class="aq-sup-chev" aria-hidden="true">›</span>
+      </div>`).join('')}</div>` : `
     <div class="aq-room-tanks${has > 1 ? ' two' : ''}">${AQ_STATE.tanks.map(t => `
       <div class="aq-list-card aq-room-tank" data-tank="${t.id}" role="button" tabindex="0" onclick="aqDashOpenTank('${t.id}')" onkeydown="if(event.key==='Enter') aqDashOpenTank('${t.id}')">
         <div class="aq-room-tank-view">${aqSceneOn() ? aqSceneHtml(t, { compact: true }) : aqTankPhotoHtml(t)}</div>
         <div class="aq-room-tank-name">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</div>
       </div>`).join('')}
-    </div>
+    </div>`}
     <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>
     <div class="aq-room-sec" id="aq-toolbox">🧰 Toolbox</div>
     ${_aqToolTilesHtml(null)}
@@ -464,6 +482,6 @@ aqOnUpdate(() => {
 });
 
 // Globals for inline onclick handlers.
-Object.assign(window, { aqResToggleView,
+Object.assign(window, { aqResToggleView, aqView, aqToggleView, aqViewBtnHtml,
   aqInit, aqOpenTank, aqCloseTank, aqSetTab, aqOpenTankSheet, aqPreviewVolume, aqSubmitTankForm, aqToggleStockEdit, aqStockUndoRemove, aqStockQty, aqToggleOnDashboard, aqPickTankIcon, aqDaysAgo,
 });
