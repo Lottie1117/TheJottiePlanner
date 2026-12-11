@@ -185,10 +185,47 @@ function _aqCompleteLinked(tankId, link, at) {
 /** Feeds per day from the tank's schedule (1 or 2; once a day if not set). */
 // Foods: one list shared by all your tanks (kept on every tank; reads merge them all)
 /** All your foods, first-added first. tank: one to include even if it isn't saved yet. */
+/** All your foods, or (given a tank) just the ones used in that tank. */
 function aqFoods(tank) {
   const out = [];
   [tank, ...AQ_STATE.tanks].filter(Boolean).forEach(t => (t.foods || []).forEach(f => { if (!out.some(x => x.toLowerCase() === String(f).toLowerCase())) out.push(f); }));
-  return out;
+  if (!tank) return out;
+  const map = aqFoodTanksMap();
+  return out.filter(f => aqUsedIn(map[f], tank));
+}
+/** Which tanks each food is used in: { name: [tankIds] } (a food missing from it is used in all of them). */
+function aqFoodTanksMap() {
+  const t = AQ_STATE.tanks.find(x => x.foodTanks);
+  return (t && t.foodTanks) || {};
+}
+/** A food or product saved with `tankIds` is only used in those tanks; none saved = every tank. */
+function aqUsedIn(tankIds, tank) { return !Array.isArray(tankIds) || !tank || tankIds.includes(tank.id); }
+/**
+ * Tapping a chip in "Used in": 'all' → every tank (null). From "All tanks", a tank
+ * chip picks just that tank; after that each chip toggles. None left, or every
+ * tank picked, goes back to null.
+ */
+function aqToggleTankIn(tankIds, key, allIds) {
+  if (key === 'all') return null;
+  const list = Array.isArray(tankIds) ? tankIds.filter(id => allIds.includes(id)) : null;
+  if (!list) return [key];
+  const next = list.includes(key) ? list.filter(id => id !== key) : [...list, key];
+  return !next.length || allIds.every(id => next.includes(id)) ? null : next;
+}
+/** The "Used in" chip row (only worth showing with two or more tanks). */
+function aqTankChipsHtml(tankIds, onTap) {
+  if (AQ_STATE.tanks.length < 2) return '';
+  const all = !Array.isArray(tankIds);
+  return `<div class="aq-used-in"><span class="aq-used-in-lbl">Used in</span>
+      <button class="aq-chip${all ? ' active' : ''}" aria-pressed="${all}" onclick="${onTap('all')}">All tanks</button>${AQ_STATE.tanks.map(t => { const on = all || tankIds.includes(t.id); return `
+      <button class="aq-chip${on && !all ? ' active' : ''}${all ? ' dim' : ''}" aria-pressed="${on}" onclick="${onTap(t.id)}">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</button>`; }).join('')}
+    </div>`;
+}
+/** "All tanks" / "Living room, Bubbles' cube" */
+function aqUsedInTxt(tankIds) {
+  if (!Array.isArray(tankIds) || AQ_STATE.tanks.length < 2) return '';
+  const names = AQ_STATE.tanks.filter(t => tankIds.includes(t.id)).map(t => t.name || 'Tank');
+  return names.length ? names.join(', ') : '';
 }
 function aqFoodOpenedMap() {
   const out = {};
@@ -539,7 +576,7 @@ window.aqCreateTank = aqCreateTank;
 window.aqUpdateTank = aqUpdateTank;
 window.aqDeleteTank = aqDeleteTank;
 window.aqSetLivestock = aqSetLivestock;
-Object.assign(window, { aqMarimoTaskPatch, aqEnsureMarimoTask });
+Object.assign(window, { aqMarimoTaskPatch, aqEnsureMarimoTask, aqFoodTanksMap, aqUsedIn, aqToggleTankIn, aqTankChipsHtml, aqUsedInTxt });
 window.aqSetTaskField = aqSetTaskField;
 window.aqCompleteTask = aqCompleteTask;
 window.aqAddTask = aqAddTask;

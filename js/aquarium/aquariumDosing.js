@@ -44,6 +44,8 @@ function aqListenProducts() {
 }
 
 function aqProductById(id) { return AQ_STATE.products.find(p => p.id === id) || null; }
+/** The products used in a tank (product.tankIds; none saved = every tank). */
+function aqProductsFor(tank) { return AQ_STATE.products.filter(p => aqUsedIn(p.tankIds, tank)); }
 /**
  * A tank's water conditioner (tank.conditionerId; null = none chosen). Tanks that
  * have never chosen fall back to a product marked as the conditioner before
@@ -153,12 +155,14 @@ function aqLogDose(tankId, product, litres, at) {
 // ── Sheets (tank page) ───────────────────────────────────────────
 let _aqProductEditId = null;
 
+// Which tanks the product is for (null = all), and which tanks use it as their water conditioner.
+const _aqPr = { tanks: null, cond: [] };
+
 function aqOpenProductSheet(editId, presetType) {
   _aqProductEditId = editId || null;
   const p = editId && aqProductById(editId);
   const tank = aqTankById(_aqOpenTankId), cond = aqConditioner(tank);
   _aqOpenSheet('aquarium-product', p ? 'Edit Product' : 'Add Product');
-  document.getElementById('aq-pr-cond-label').textContent = `💧 Water conditioner for ${tank ? tank.name : 'this tank'}`;
   document.getElementById('aq-pr-type').innerHTML = AQ_PRODUCT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
   document.getElementById('aq-pr-unit').innerHTML = AQ_DOSE_UNITS.map(u => `<option value="${u.id}">${u.many}</option>`).join('');
   document.getElementById('aq-pr-name').value = p ? p.name : '';
@@ -168,16 +172,45 @@ function aqOpenProductSheet(editId, presetType) {
   document.getElementById('aq-pr-litres').value = p ? (aqUS() ? Math.round(p.perLitres / AQ_GAL * 1000) / 1000 : p.perLitres) : '';
   document.getElementById('aq-pr-vol-unit').textContent = aqVolUnit();
   document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
-  document.getElementById('aq-pr-cond').checked = p ? !!(cond && cond.id === p.id) : !cond && (!presetType || presetType === 'conditioner');
   document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
+  _aqPr.tanks = p && Array.isArray(p.tankIds) ? [...p.tankIds] : null;
+  _aqPr.cond = p ? AQ_STATE.tanks.filter(t => { const c = aqConditioner(t); return c && c.id === p.id; }).map(t => t.id)
+    : _aqPrCondSuggest();
+  _aqPrRender();
 }
 
-/** Picking "Water conditioner" as the type ticks the conditioner box (if there isn't one yet). */
+/** A new conditioner: suggested for the tank you're in, or every tank that hasn't got one. */
+function _aqPrCondSuggest() {
+  if ((document.getElementById('aq-pr-type') || {}).value !== 'conditioner') return [];
+  const tank = aqTankById(_aqOpenTankId);
+  return (tank ? [tank] : AQ_STATE.tanks).filter(t => !aqConditioner(t) || (_aqProductEditId && aqConditioner(t).id === _aqProductEditId)).map(t => t.id);
+}
+
+function _aqPrRender() {
+  const el = document.getElementById('aq-pr-tanks'); if (!el) return;
+  const isCond = document.getElementById('aq-pr-type').value === 'conditioner';
+  const used = AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t));
+  el.innerHTML = `
+    ${aqTankChipsHtml(_aqPr.tanks, k => `aqPrTank('${k}')`)}
+    ${isCond && used.length ? `
+    <div class="aq-form-label">💧 Water conditioner for</div>
+    <div class="aq-chips">${used.map(t => { const on = _aqPr.cond.includes(t.id); return `
+      <button class="aq-chip${on ? ' active' : ''}" aria-pressed="${on}" onclick="aqPrCond('${t.id}')">${on ? '✓ ' : ''}${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</button>`; }).join('')}</div>
+    <div class="aq-hint">Suggested after every water change in ${used.length > 1 ? 'those tanks' : 'that tank'}, worked out for the water you changed. Each tank can use a different one.</div>` : ''}`;
+}
+function aqPrTank(key) {
+  _aqPr.tanks = aqToggleTankIn(_aqPr.tanks, key, AQ_STATE.tanks.map(t => t.id));
+  _aqPrRender();
+}
+function aqPrCond(id) {
+  _aqPr.cond = _aqPr.cond.includes(id) ? _aqPr.cond.filter(x => x !== id) : [..._aqPr.cond, id];
+  _aqPrRender();
+}
+
+/** Picking "Water conditioner" as the type suggests it for tanks without one. */
 function aqProductTypeChanged() {
-  const type = document.getElementById('aq-pr-type').value;
-  const other = aqConditioner(aqTankById(_aqOpenTankId));
-  if (type === 'conditioner' && (!other || other.id === _aqProductEditId)) document.getElementById('aq-pr-cond').checked = true;
-  if (type !== 'conditioner') document.getElementById('aq-pr-cond').checked = false;
+  if (document.getElementById('aq-pr-type').value === 'conditioner') { if (!_aqPr.cond.length) _aqPr.cond = _aqPrCondSuggest(); }
+  _aqPrRender();
 }
 
 function aqSubmitProduct() {
@@ -188,19 +221,22 @@ function aqSubmitProduct() {
     unit: document.getElementById('aq-pr-unit').value,
     perLitres: aqVolToL(document.getElementById('aq-pr-litres').value),
     note: document.getElementById('aq-pr-note').value.trim(),
+    tankIds: _aqPr.tanks ? [..._aqPr.tanks] : null,
   };
-  const isCond = document.getElementById('aq-pr-cond').checked;
-  const tank = aqTankById(_aqOpenTankId);
+  const condFor = data.type === 'conditioner' ? _aqPr.cond.filter(id => aqUsedIn(data.tankIds, { id })) : [];
   if (!data.name) { AQ_HOST.toast('Give the product a name'); return; }
   if (!(data.amount > 0) || !(data.perLitres > 0)) { AQ_HOST.toast('Add the dose from the label, e.g. 2 drops per 1 L'); return; }
   AQ_HOST.closeSheet();
   const editId = _aqProductEditId;
   aqSaveProduct(editId, data)
     .then(async id => {
-      // The conditioner is chosen per tank (suggested after this tank's water changes)
-      const cur = aqConditioner(tank);
-      if (tank && isCond && (!cur || cur.id !== id || tank.conditionerId === undefined)) await aqUpdateTank(tank.id, { conditionerId: id });
-      if (tank && !isCond && cur && cur.id === id) await aqUpdateTank(tank.id, { conditionerId: null });
+      // The conditioner is chosen per tank (suggested after that tank's water changes)
+      await Promise.all(AQ_STATE.tanks.map(t => {
+        const cur = aqConditioner(t), want = condFor.includes(t.id);
+        if (want && (!cur || cur.id !== id || t.conditionerId === undefined)) return aqUpdateTank(t.id, { conditionerId: id });
+        if (!want && cur && cur.id === id) return aqUpdateTank(t.id, { conditionerId: null });
+        return null;
+      }));
       AQ_HOST.toast(editId ? 'Product updated' : `🧴 ${data.name} added`);
     })
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
@@ -352,7 +388,7 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
   if (!AQ_HOST.has('dosing')) return '';
   const lastFor = id => (doses || []).find(d => d.productId === id);
   const cond = aqConditioner(tank);
-  const products = AQ_STATE.products.map(p => {
+  const products = aqProductsFor(tank).map(p => {
     const last = lastFor(p.id);
     return `
       <div class="aq-prod-row">
@@ -376,7 +412,7 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
 }
 
 Object.assign(window, {
-  AQ_PRODUCT_TYPES, AQ_DOSE_UNITS, aqListenProducts, aqProductById, aqConditioner, aqDoseFor, aqFmtDose, aqFmtLabel,
+  AQ_PRODUCT_TYPES, AQ_DOSE_UNITS, aqListenProducts, aqProductById, aqProductsFor, aqPrTank, aqPrCond, aqConditioner, aqDoseFor, aqFmtDose, aqFmtLabel,
   aqSaveProduct, aqDeleteProduct, aqLogDose,
   aqOpenProductSheet, aqProductTypeChanged, aqSubmitProduct, aqDeleteProductFromSheet,
   aqDoseTaskId, aqDoseTask, aqDoseSchedule,

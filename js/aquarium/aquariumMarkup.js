@@ -80,10 +80,7 @@
     <span id="aq-pr-vol-unit">L</span>
   </div>
   <textarea id="aq-pr-note" placeholder="Notes (optional) — e.g. double dose for new tanks"></textarea>
-  <label class="aq-check-row">
-    <input type="checkbox" id="aq-pr-cond">
-    <span><span id="aq-pr-cond-label">💧 Water conditioner for this tank</span><small>Suggested after every water change in this tank, worked out for the water you changed. Each tank can use a different one.</small></span>
-  </label>
+  <div id="aq-pr-tanks"></div>
   <button class="aq-btn-primary" onclick="aqSubmitProduct()">Save</button>
   <button class="aq-btn-ghost" id="aq-pr-delete" onclick="aqDeleteProductFromSheet()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Delete product</button>
 </template>

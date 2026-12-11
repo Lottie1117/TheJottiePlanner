@@ -74,7 +74,7 @@ function aqTlPhotos() {
 function _aqTlMs(t) { return t && t.toMillis ? t.toMillis() : +new Date(t || 0); }
 function _aqTlDate(t, opts) { return new Date(_aqTlMs(t)).toLocaleDateString('en-GB', opts || { day: 'numeric', month: 'long', year: 'numeric' }); }
 
-// ── Card (History tab) ───────────────────────────────────────────
+// ── Card (Tank tab: under the living tank, or at the top when it's off) ──
 let _aqTlPos = null;          // slider position chosen by you; null = newest
 let _aqTlFocus = null;        // photo id to show next render (one just added)
 let _aqTlPlay = null;
@@ -83,7 +83,12 @@ let _aqTlFullOn = false;
 
 function aqTimelineCardHtml(tank) {
   const photos = aqTlPhotos(), n = photos.length;
-  if (!n) return `
+  const top = !aqSceneOn();   // standing in for the living tank
+  if (!n) return top ? `
+    <button class="aq-tl-placeholder" onclick="aqOpenTimelineSheet()" style="aspect-ratio:${aqTlAspect(tank).toFixed(4)}">
+      <span class="aq-tl-placeholder-i">📷</span><b>Add a photo of your tank here</b>
+      <span>Take one from straight on. Adding a new one every so often lets you see how it has changed over time.</span>
+    </button>` : `
     <div class="aq-card aq-tl-card aq-tl-empty">
       <div class="aq-card-title">📸 My tank timeline</div>
       <div class="aq-feed-line">Take a photo of the tank from straight on every so often, and watch it grow and change over time.</div>
@@ -117,10 +122,49 @@ function aqTimelineCardHtml(tank) {
           <input type="range" id="aq-tl-range" min="0" max="${n - 1}" step="0.01" value="${v}" oninput="aqTimelineSlide(this.value)" onchange="aqTimelineSettle()" aria-label="Timeline">
         </div>
       </div>` : `<div class="aq-hint">Add another photo later and a slider appears to fade between them.</div>`}
+      ${top && n > 1 ? `<div class="aq-hint">Adding a new photo every so often lets you see how your tank has changed over time.</div>` : ''}
     </div>`;
 }
 
-/** Called after the History tab renders. */
+// ── Cover photo: the newest timeline photo, kept on the tank so the Fish Room and Today can show it ──
+/** Called when the open tank's timeline loads or changes. */
+function aqTlSyncCover(tankId) {
+  const tank = aqTankById(tankId); if (!tank) return;
+  const ps = aqTlPhotos(), p = ps[ps.length - 1];
+  const want = p ? { url: p.url, w: p.w || 0, h: p.h || 0, corners: p.corners.map(c => ({ x: c.x, y: c.y })) } : null;
+  const cur = tank.coverPhoto || null;
+  const same = (!want && !cur) || (want && cur && want.url === cur.url && JSON.stringify(want.corners) === JSON.stringify(cur.corners || []));
+  if (!same) aqUpdateTank(tankId, { coverPhoto: want || AQ_HOST.deleteField() }).catch(() => {});
+}
+
+/** With the living tank off: the tank's latest photo, squared up, or a gentle "add a photo" box. */
+function aqTankPhotoHtml(tank) {
+  const c = tank.coverPhoto;
+  const ar = aqTlAspect(tank, c).toFixed(4);
+  if (!c || !c.url) return `
+    <span class="aq-cover aq-cover-add" role="button" tabindex="0" style="aspect-ratio:${ar}" onclick="event.stopPropagation(); aqAddTankPhoto('${tank.id}')">
+      <span class="aq-cover-add-i">📷</span><span>Add a photo of your tank here</span>
+    </span>`;
+  return `<span class="aq-cover" style="aspect-ratio:${ar}"><img src="${aqEsc(c.url)}" alt="${aqEsc(tank.name || 'Tank')}" data-tank="${tank.id}" draggable="false" onload="aqCoverFit(this)"></span>`;
+}
+function aqAddTankPhoto(tankId) {
+  aqDashOpenTank(tankId, 'tank');
+  setTimeout(() => aqOpenTimelineSheet(), 200);
+}
+/** Square the cover photo up to its box, like the timeline does. */
+function aqCoverFit(img, tries) {
+  const tank = aqTankById(img.dataset.tank), c = tank && tank.coverPhoto, box = img.parentElement;
+  if (!c || !box) return;
+  const W = box.clientWidth, H = box.clientHeight, w = img.naturalWidth, h = img.naturalHeight;
+  if (!W || !H) { if ((tries || 0) < 5) requestAnimationFrame(() => aqCoverFit(img, (tries || 0) + 1)); return; }
+  const hm = aqHomography(c.corners.map(p => [p.x * w, p.y * h]), [[0, 0], [W, 0], [W, H], [0, H]]);
+  if (!hm) return;
+  img.style.width = w + 'px'; img.style.height = h + 'px';
+  img.style.transform = aqHomCss(hm);
+  img.classList.add('fit');
+}
+
+/** Called after the Tank tab renders. */
 function aqTimelineMounted() {
   const stage = document.getElementById('aq-tl-stage');
   if (!stage) return;
@@ -373,10 +417,10 @@ async function aqSaveTimelinePhoto() {
     else { const ref = await col.add({ ...data, by: AQ_HOST.me() }); _aqTlFocus = ref.id; }
     if (t.blob) URL.revokeObjectURL(t.url);
     _aqTl = null;
-    if (_aqTab === 'history') aqRenderTank();
+    if (_aqTab === 'tank') aqRenderTank();
     AQ_HOST.closeSheet();
     AQ_HOST.toast(t.id ? '📸 Photo updated' : '📸 Added to your timeline');
-    if (_aqTab !== 'history') aqSetTab('history');
+    if (_aqTab !== 'tank') aqSetTab('tank');
   } catch (e) {
     console.warn('aqSaveTimelinePhoto:', e);
     btn.disabled = false; btn.textContent = t.id ? 'Save changes' : '✅ Corners look right, save';
@@ -393,3 +437,5 @@ async function aqDeleteTimelinePhoto() {
   _aqTl = null; _aqTlPos = null;
   AQ_HOST.toast('Photo deleted');
 }
+
+Object.assign(window, { aqTlSyncCover, aqTankPhotoHtml, aqAddTankPhoto, aqCoverFit });

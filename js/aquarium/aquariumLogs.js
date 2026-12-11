@@ -153,7 +153,7 @@ function aqPreviewWaterChange() {
 /** Conditioner products to choose from: the ones typed as conditioner, plus the tank's chosen one. */
 function _aqWcConditioners() {
   const tank = aqTankById(_aqOpenTankId), cur = aqConditioner(tank);
-  const list = (AQ_STATE.products || []).filter(p => p.type === 'conditioner');
+  const list = aqProductsFor(tank).filter(p => p.type === 'conditioner');
   return cur && !list.some(p => p.id === cur.id) ? [cur, ...list] : list;
 }
 

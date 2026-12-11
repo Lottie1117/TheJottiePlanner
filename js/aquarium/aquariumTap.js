@@ -127,8 +127,24 @@ function aqTapCardHtml(tank) {
     </div>`;
 }
 
-function aqSetTapChart(id) { _aqTapChartParam = id; aqRenderTank(); }
-function aqToggleTapAll() { _aqTapAll = !_aqTapAll; aqRenderTank(); }
+/** On a tank's Water tab: how your tap water compares with this tank, and a way to the full card in My Fish Room. */
+function aqTapTankNoteHtml(tank) {
+  const latest = AQ_STATE.tapTests[0];
+  const warn = latest ? aqTapMismatches(tank).map(m => {
+    const unit = m.param.unit ? ' ' + m.param.unit : '';
+    return `<div class="aq-suggest-warn">⚠️ Tap ${m.param.label} ${_aqFmtNum(m.value)}${unit} is ${m.dir} this tank's ideal (${_aqFmtNum(m.range[0])}–${_aqFmtNum(m.range[1])}).</div>`;
+  }).join('') : '';
+  return `
+    <button class="aq-card aq-cards-line aq-room-line" onclick="aqOpenRoomView('tap')">
+      <span>🚰 My tap water</span>
+      <span class="aq-cards-line-n">${latest ? `tested ${aqDaysAgo(latest.at)}` : 'not tested yet'} · in My Fish Room ›</span>
+    </button>
+    ${warn}`;
+}
+
+function _aqTapRerender() { if (_aqOpenTankId) aqRenderTank(); else if (typeof aqRenderList === 'function') aqRenderList(); }
+function aqSetTapChart(id) { _aqTapChartParam = id; _aqTapRerender(); }
+function aqToggleTapAll() { _aqTapAll = !_aqTapAll; _aqTapRerender(); }
 
 function aqTapDelete(id) {
   aqDeleteTapTest(id)
@@ -137,6 +153,6 @@ function aqTapDelete(id) {
 }
 
 Object.assign(window, {
-  AQ_TAP_PARAMS, aqListenTap, aqTapValue, aqAddTapTest, aqDeleteTapTest, aqTapMismatches, aqTapCardHtml,
+  AQ_TAP_PARAMS, aqListenTap, aqTapValue, aqAddTapTest, aqDeleteTapTest, aqTapMismatches, aqTapCardHtml, aqTapTankNoteHtml,
   aqSetTapChart, aqToggleTapAll, aqTapDelete,
 });
