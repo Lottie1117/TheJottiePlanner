@@ -109,7 +109,7 @@ function aqTimelineCardHtml(tank) {
       <div class="aq-tl-now" id="aq-tl-now"></div>
       ${n > 1 ? `
       <div class="aq-tl-slider">
-        <button class="aq-icon-btn aq-tl-play" id="aq-tl-play" onclick="aqTimelinePlay()" aria-label="Play">▶</button>
+        <button class="aq-icon-btn aq-tl-play" id="aq-tl-play" onclick="aqTimelinePlay()" title="Play" aria-label="Play">▶</button>
         <div class="aq-tl-track">
           <div class="aq-tl-ticks" id="aq-tl-ticks">${photos.map((p, i) => `
             <span class="aq-tl-tick" data-i="${i}" style="left:${(i / (n - 1) * 100).toFixed(3)}%" onclick="aqTimelineGo(${i})"><b>${aqEsc(tick(p))}</b><i></i></span>`).join('')}

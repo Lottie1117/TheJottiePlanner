@@ -46,6 +46,15 @@ test('tank volume from cm', () => {
   assert.equal(aq.aqVolumeLitres({ lengthCm: 30, widthCm: 30 }), 0);
 });
 
+test('the water a tank really holds is used when set; guide sizes keep the tank size', () => {
+  const { aq } = load();
+  const t = tank60({ waterLitres: 52.34 });
+  assert.equal(aq.aqVolumeLitres(t), 52.3);
+  assert.equal(aq.aqTankSizeLitres(t), 63);
+  assert.equal(aq.aqVolumeLitres(tank60({ waterLitres: 0 })), 63);
+  assert.equal(aq.aqVolumeLitres(tank60({ waterLitres: '' })), 63);
+});
+
 test('units: litres/cm/°C by default, gallons/inches/°F when set', () => {
   const { aq, store } = load();
   assert.equal(aq.aqVolTxt(63), '63 L');

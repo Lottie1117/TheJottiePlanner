@@ -360,7 +360,7 @@ function aqDosingCardHtml(tank, doses, rowsHtml, moreHtml) {
           <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}${cond && cond.id === p.id ? ' <span class="aq-prod-tag">Conditioner</span>' : ''}</div>
           <div class="aq-prod-meta">${aqEsc(aqFmtLabel(p))} · ${last ? `last dosed ${aqDaysAgo(last.at)}` : 'not dosed in this tank yet'}${typeof aqCourseFor === 'function' && aqCourseFor(tank, p.id) ? ' · 💊 course running' : ''}${aqDoseTask(tank, p.id) && aqDoseTask(tank, p.id).freqDays ? ` · ⏰ every ${aqDoseTask(tank, p.id).freqDays === 1 ? 'day' : aqDoseTask(tank, p.id).freqDays + ' days'}` : ''}</div>
         </div>
-        <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
+        <button class="aq-icon-btn" onclick="aqOpenProductSheet('${p.id}')" title="Edit ${aqEsc(p.name)}" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
         <button class="aq-dose-go" onclick="aqOpenDoseSheet('${p.id}')">Dose</button>
       </div>`;
   }).join('');

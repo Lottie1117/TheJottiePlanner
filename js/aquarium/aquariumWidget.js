@@ -98,21 +98,17 @@ function _aqDashCardBody(tank) {
 }
 
 /** Today's jobs for a tank: { done, total } — feeds, due maintenance, water change advice, water test. */
+/** The same jobs as the tank's "Today's care" (feeding counts as one job). */
 function _aqDashTaskCounts(tank) {
   const isToday = ms => ms && new Date(ms).toDateString() === new Date().toDateString();
   const fishless = aqIsCycling(tank) && tank.cycle.method !== 'fish-in';
   const away = !!aqAway(tank), feeds = aqFeedsToday(tank);
-  const target = fishless || away || (aqIsFastDay(tank) && !feeds.count) ? 0 : aqFeedTarget(tank);
-  let total = target, done = Math.min(feeds.count, target);
-  let wcDue = false;
+  const feedJob = !(fishless || (away && !feeds.count) || (aqIsFastDay(tank) && !feeds.count));
+  let total = feedJob ? 1 : 0, done = feedJob && feeds.count >= aqFeedTarget(tank) ? 1 : 0;
   aqCareTasks(tank).forEach(t => {
-    if (t.link === 'params') return;   // the water test is counted below
     if (t.lastDone && t.lastDoneBy !== 'fresh' && isToday(t.lastDone.toMillis())) { total++; done++; }
-    else if (!away && aqTaskStatus(t).state === 'due') { total++; if (t.link === 'waterChange') wcDue = true; }
+    else if (!away && aqTaskStatus(t).state === 'due') total++;
   });
-  const advice = aqWaterChangeAdvice(tank);
-  if (advice && advice.percent && !wcDue && !away) total++;
-  if (isToday(aqLastTestAt(tank))) { total++; done++; } else if (aqTestDue(tank) && !away) total++;
   return { done, total };
 }
 

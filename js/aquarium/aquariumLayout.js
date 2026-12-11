@@ -185,7 +185,7 @@ function _aqTankTabHtml(tank) {
     ${aqCourseCardsHtml(tank)}
     <div class="aq-acts-head">
       <div><div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
-      <button class="aq-icon-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" aria-label="${ed ? 'Done editing' : 'Edit tasks'}">${ed ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>
+      <button class="aq-icon-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" title="${ed ? 'Done editing' : 'Edit tasks'}" aria-label="${ed ? 'Done editing' : 'Edit tasks'}">${ed ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>
     </div>
     <div class="aq-acts">${today.join('')}</div>
     ${!ed && later.length ? `
@@ -423,7 +423,7 @@ function _aqFoodsCardHtml(opts) {
           <span class="aq-food-icon">${_aqFoodIcon(f)}</span>
           <div class="aq-food-main"><div class="aq-food-name">${aqEsc(f)}</div>
             <div class="aq-food-opened${age && age.stale ? ' stale' : ''}">${age ? `${age.stale ? '⚠️ ' : ''}Opened ${age.txt} ago${age.stale ? ' — worth replacing' : ''}` : 'When did you open it?'}</div></div>
-          <input type="date" class="aq-since-input" value="${opened[f] || ''}" max="${_aqKey(new Date())}" onchange="aqSetFoodOpened(${i}, this.value)" aria-label="${aqEsc(f)} opened on">
+          <label class="aq-food-date"><span>Opened on</span><input type="date" class="aq-since-input" value="${opened[f] || ''}" max="${_aqKey(new Date())}" onchange="aqSetFoodOpened(${i}, this.value)" aria-label="${aqEsc(f)} opened on"></label>
           <button class="aq-remove" onclick="aqRemoveFood(${i})" aria-label="Remove ${aqEsc(f)}">✕</button>
         </div>`; }).join('')}</div>
         <div class="aq-hint">Most foods lose their vitamins about ${AQ_FOOD_STALE_MONTHS} months after opening.</div>` : ''}
@@ -582,7 +582,7 @@ function _aqHistoryTabHtml(tank) {
     <div class="aq-hist-bar">
       <div class="aq-chart-pills aq-hist-pills">${pills}</div>
       <div class="aq-hist-tools">
-        <button class="aq-icon-btn aq-hist-tool${_aqHistSearchOpen ? ' on' : ''}" onclick="aqToggleHistSearch()" aria-label="Search history" aria-expanded="${_aqHistSearchOpen}">${AQ_SVG_SEARCH}</button>
+        <button class="aq-icon-btn aq-hist-tool${_aqHistSearchOpen ? ' on' : ''}" onclick="aqToggleHistSearch()" title="Search history" aria-label="Search history" aria-expanded="${_aqHistSearchOpen}">${AQ_SVG_SEARCH}</button>
         <button class="aq-icon-btn aq-hist-tool aq-hist-wrapped" onclick="aqOpenWrapped()" aria-label="${aqWrappedYear()} in review" title="${aqWrappedYear()} Tank Wrapped">🎁</button>
         <button class="aq-icon-btn aq-hist-tool" onclick="aqExportHistory()" aria-label="Export history as a spreadsheet" title="Export as a spreadsheet">${AQ_SVG_EXPORT}</button>
       </div>
@@ -666,6 +666,27 @@ function aqSimpleClean(taskId) {
   aqUpdateTank(tank.id, { simpleKeep: [...wc, taskId] });
 }
 
+/** Setup: the water the tank really holds (optional) — water changes and doses use it. */
+function _aqWaterVolHtml(tank) {
+  const real = Number(tank.waterLitres) > 0;
+  return `
+      <label class="aq-setting aq-water-vol">
+        <span><b>Water it holds</b><span class="aq-setting-hint">${real
+          ? `Water changes and doses use ${aqVolTxt(aqVolumeLitres(tank))}`
+          : `Sand, wood and the gap at the top take up room. If you know the real amount, add it here`}</span></span>
+        <span class="aq-water-vol-in"><input type="number" inputmode="decimal" min="0" step="0.1" placeholder="${aqVolNum(aqTankSizeLitres(tank))}"
+          value="${real ? aqVolNum(tank.waterLitres) : ''}" onchange="aqSetWaterLitres('${tank.id}', this.value)" aria-label="Water it holds, in ${aqVolWord()}"><em>${aqVolUnit()}</em></span>
+      </label>`;
+}
+
+function aqSetWaterLitres(tankId, v) {
+  const n = Number(String(v).replace(',', '.'));
+  const litres = n > 0 ? Math.round(aqVolToL(n) * 10) / 10 : 0;
+  aqUpdateTank(tankId, { waterLitres: litres || AQ_HOST.deleteField() })
+    .then(() => AQ_HOST.toast(litres ? `💧 Using ${aqVolTxt(litres)} for water changes and doses` : '💧 Back to the size estimate'))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
+}
+
 function _aqSetupHtml(tank) {
   const vol = aqVolumeLitres(tank), target = aqFeedTarget(tank);
   const toggle = (key, on, label, hint) => `
@@ -700,7 +721,8 @@ function _aqSetupHtml(tank) {
         <span class="aq-link" onclick="aqOpenTankSheet('${tank.id}')">Edit</span>
       </div>
       <div class="aq-dims">${aqLenNum(tank.lengthCm)} × ${aqLenNum(tank.widthCm)} × ${aqLenNum(tank.heightCm)} ${aqLenUnit()} <span>(L × W × H)</span></div>
-      ${vol ? `<div class="aq-hint">≈ ${aqVolNum(vol)} ${aqVolWord()}</div>` : ''}
+      ${aqTankSizeLitres(tank) ? `<div class="aq-hint">≈ ${aqVolNum(aqTankSizeLitres(tank))} ${aqVolWord()} from the outside measurements</div>` : ''}
+      ${aqTankSizeLitres(tank) ? _aqWaterVolHtml(tank) : ''}
       ${aqTankSinceHtml(tank)}
       ${aqQuarantineSettingHtml(tank)}
       <label class="aq-setting">

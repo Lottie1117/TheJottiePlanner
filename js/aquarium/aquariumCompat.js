@@ -209,7 +209,7 @@ function _aqTankPlants(tank) {
  */
 function aqCompatIssues(tank) {
   const stock = _aqStock(tank), out = [];
-  const vol = aqVolumeLitres(tank);
+  const vol = aqTankSizeLitres(tank);
   for (let i = 0; i < stock.length; i++) {
     for (let j = i + 1; j < stock.length; j++) {
       aqPairIssues(stock[i].sp, stock[j].sp).forEach(text =>
@@ -240,7 +240,7 @@ function aqCompatIssues(tank) {
  * { pct, label, level } or null when there's no volume or no known fish. A guide only.
  */
 function aqStocking(tank) {
-  const vol = aqVolumeLitres(tank), stock = _aqStock(tank);
+  const vol = aqTankSizeLitres(tank), stock = _aqStock(tank);
   if (!vol || !stock.length) return null;
   const load = stock.reduce((s, { info, qty }) => {
     if (!info) return s;
@@ -254,7 +254,7 @@ function aqStocking(tank) {
 
 /** Issues a species would bring to a tank (for the guide card): pair issues with what's there, plus size and group. */
 function aqIssuesIfAdded(tank, sp) {
-  const info = aqFishInfo(sp), vol = aqVolumeLitres(tank), out = [];
+  const info = aqFishInfo(sp), vol = aqTankSizeLitres(tank), out = [];
   if (!tank) return out;
   _aqStock(tank).forEach(s => { if (s.sp !== sp) out.push(...aqPairIssues(sp, s.sp)); });
   if (info && vol && vol < info.tank) out.push(`Needs at least ${aqMinTankTxt(info.tank)} — ${tank.name} is ${aqVolTxt(Math.round(vol))}`);
