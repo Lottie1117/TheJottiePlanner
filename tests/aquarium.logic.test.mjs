@@ -642,6 +642,29 @@ test('supplies: foods and products used in all tanks or only picked ones', () =>
   }
 });
 
+test('supplies: food types and how much per feed reach the sitter sheet', () => {
+  const { aq } = load();
+  aq.aqTankIcon = t => t.icon || '🐠';
+  const info = { 'Betta pellets': { type: 'dry', amount: { b: '3 pellets' } }, 'Mystery mix': { type: 'live' } };
+  const a = tank60({ id: 'a', foods: ['Flakes', 'Frozen bloodworms', 'Betta pellets', 'Live daphnia', 'Mystery mix'], foodInfo: info });
+  const b = tank60({ id: 'b', foods: ['Flakes', 'Frozen bloodworms', 'Betta pellets', 'Live daphnia', 'Mystery mix'], foodInfo: info });
+  aq.AQ_STATE.tanks = [a, b];
+  assert.equal(aq.aqFoodType('Flakes'), 'dry');
+  assert.equal(aq.aqFoodType('Frozen bloodworms'), 'fresh', 'guessed from the name');
+  assert.equal(aq.aqFoodType('Live daphnia'), 'live');
+  assert.equal(aq.aqFoodType('Mystery mix'), 'live', 'saved type wins');
+  assert.equal(aq.aqFoodAmount('Betta pellets', b), '3 pellets');
+  assert.equal(aq.aqFoodAmount('Betta pellets', a), '', 'amounts are per tank');
+  const cube = tank60({ id: 'b', foods: ['Betta pellets'], foodInfo: info });
+  aq.AQ_STATE.tanks = [cube];
+  const f = aq.aqSitterFeeding(cube, aq.aqSitterDays('2026-12-14', '2026-12-15'), 'same', []);
+  assert.equal(f.lines[0], 'Once a day: Betta pellets (3 pellets)');
+  // Holiday with no one feeding them: those days count as fast days
+  const away = tank60({ awayUntil: '2999-01-01', holidayFeeding: 'fast' });
+  assert.equal(aq.aqIsFastDay(away), true);
+  assert.equal(aq.aqIsFastDay(tank60({ awayUntil: '2999-01-01', holidayFeeding: 'sitter' })), false);
+});
+
 // ── Fin cards ─────────────────────────────────────────────────────
 test('care days add up once a day and never reset', async () => {
   const { aq, patches } = load();

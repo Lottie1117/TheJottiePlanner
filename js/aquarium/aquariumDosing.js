@@ -162,7 +162,7 @@ function aqOpenProductSheet(editId, presetType) {
   _aqProductEditId = editId || null;
   const p = editId && aqProductById(editId);
   const tank = aqTankById(_aqOpenTankId), cond = aqConditioner(tank);
-  _aqOpenSheet('aquarium-product', p ? 'Edit Product' : 'Add Product');
+  _aqOpenSheet('aquarium-product', p ? 'Edit care product' : 'Add a care product');
   document.getElementById('aq-pr-type').innerHTML = AQ_PRODUCT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
   document.getElementById('aq-pr-unit').innerHTML = AQ_DOSE_UNITS.map(u => `<option value="${u.id}">${u.many}</option>`).join('');
   document.getElementById('aq-pr-name').value = p ? p.name : '';
@@ -172,8 +172,11 @@ function aqOpenProductSheet(editId, presetType) {
   document.getElementById('aq-pr-litres').value = p ? (aqUS() ? Math.round(p.perLitres / AQ_GAL * 1000) / 1000 : p.perLitres) : '';
   document.getElementById('aq-pr-vol-unit').textContent = aqVolUnit();
   document.getElementById('aq-pr-note').value = p ? (p.note || '') : '';
+  const op = document.getElementById('aq-pr-opened');
+  op.value = p ? (p.openedOn || '') : _aqKey(new Date()); op.max = _aqKey(new Date());
   document.getElementById('aq-pr-delete').style.display = p ? '' : 'none';
-  _aqPr.tanks = p && Array.isArray(p.tankIds) ? [...p.tankIds] : null;
+  _aqPr.tanks = p && Array.isArray(p.tankIds) ? [...p.tankIds]
+    : !p && AQ_STATE.tanks.length > 1 && typeof _aqSupFilter !== 'undefined' && _aqSupFilter && !_aqOpenTankId ? [_aqSupFilter] : null;
   _aqPr.cond = p ? AQ_STATE.tanks.filter(t => { const c = aqConditioner(t); return c && c.id === p.id; }).map(t => t.id)
     : _aqPrCondSuggest();
   _aqPrRender();
@@ -189,21 +192,29 @@ function _aqPrCondSuggest() {
 function _aqPrRender() {
   const el = document.getElementById('aq-pr-tanks'); if (!el) return;
   const isCond = document.getElementById('aq-pr-type').value === 'conditioner';
-  const used = AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t));
+  const used = AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t)), many = AQ_STATE.tanks.length > 1;
+  const condAll = used.length > 0 && used.every(t => _aqPr.cond.includes(t.id));
   el.innerHTML = `
-    ${aqTankChipsHtml(_aqPr.tanks, k => `aqPrTank('${k}')`)}
+    ${many ? `<div class="aq-form-label">Used in</div>${aqTankChipsHtml(_aqPr.tanks, k => `aqPrTank('${k}')`, ' ')}` : ''}
     ${isCond && used.length ? `
-    <div class="aq-form-label">💧 Water conditioner for</div>
-    <div class="aq-chips">${used.map(t => { const on = _aqPr.cond.includes(t.id); return `
-      <button class="aq-chip${on ? ' active' : ''}" aria-pressed="${on}" onclick="aqPrCond('${t.id}')">${on ? '✓ ' : ''}${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</button>`; }).join('')}</div>
-    <div class="aq-hint">Suggested after every water change in ${used.length > 1 ? 'those tanks' : 'that tank'}, worked out for the water you changed. Each tank can use a different one.</div>` : ''}`;
+    <div class="aq-form-label">💧 Default water conditioner for</div>
+    ${many ? `<div class="aq-used-in">
+      ${used.length > 1 ? `<button class="aq-chip${condAll ? ' active' : ''}" aria-pressed="${condAll}" onclick="aqPrCond('all')">All tanks</button>` : ''}
+      ${used.map(t => { const on = _aqPr.cond.includes(t.id) && !(condAll && used.length > 1); return `
+      <button class="aq-chip${on ? ' active' : ''}${condAll && used.length > 1 ? ' dim' : ''}" aria-pressed="${_aqPr.cond.includes(t.id)}" onclick="aqPrCond('${t.id}')">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</button>`; }).join('')}
+    </div>` : `<label class="aq-check-row"><input type="checkbox"${_aqPr.cond.includes(used[0].id) ? ' checked' : ''} onchange="aqPrCond('${used[0].id}')"><span>Use it for ${aqEsc(used[0].name || 'this tank')}</span></label>`}
+    <div class="aq-hint">Suggested after every water change, worked out for the water you changed. Each tank has one default, and picking this one replaces the old one. Others stay on the shelf.</div>` : ''}`;
 }
 function aqPrTank(key) {
   _aqPr.tanks = aqToggleTankIn(_aqPr.tanks, key, AQ_STATE.tanks.map(t => t.id));
   _aqPrRender();
 }
 function aqPrCond(id) {
-  _aqPr.cond = _aqPr.cond.includes(id) ? _aqPr.cond.filter(x => x !== id) : [..._aqPr.cond, id];
+  const used = AQ_STATE.tanks.filter(t => aqUsedIn(_aqPr.tanks, t)).map(t => t.id);
+  const all = used.every(x => _aqPr.cond.includes(x));
+  if (id === 'all') _aqPr.cond = all ? [] : used;
+  else if (all && used.length > 1) _aqPr.cond = [id];   // from "All tanks", a tank picks just that one
+  else _aqPr.cond = _aqPr.cond.includes(id) ? _aqPr.cond.filter(x => x !== id) : [..._aqPr.cond, id];
   _aqPrRender();
 }
 
@@ -221,6 +232,7 @@ function aqSubmitProduct() {
     unit: document.getElementById('aq-pr-unit').value,
     perLitres: aqVolToL(document.getElementById('aq-pr-litres').value),
     note: document.getElementById('aq-pr-note').value.trim(),
+    openedOn: document.getElementById('aq-pr-opened').value || null,
     tankIds: _aqPr.tanks ? [..._aqPr.tanks] : null,
   };
   const condFor = data.type === 'conditioner' ? _aqPr.cond.filter(id => aqUsedIn(data.tankIds, { id })) : [];

@@ -79,8 +79,10 @@
     <input type="number" inputmode="decimal" min="0" step="any" id="aq-pr-litres" placeholder="1" aria-label="Volume">
     <span id="aq-pr-vol-unit">L</span>
   </div>
-  <textarea id="aq-pr-note" placeholder="Notes (optional) — e.g. double dose for new tanks"></textarea>
+  <div class="aq-form-label">Opened on <span class="aq-opt">(optional)</span></div>
+  <input type="date" id="aq-pr-opened" class="aq-since-input" aria-label="Opened on">
   <div id="aq-pr-tanks"></div>
+  <textarea id="aq-pr-note" placeholder="Notes (optional) — e.g. double dose for new tanks"></textarea>
   <button class="aq-btn-primary" onclick="aqSubmitProduct()">Save</button>
   <button class="aq-btn-ghost" id="aq-pr-delete" onclick="aqDeleteProductFromSheet()" style="width:100%;height:44px;margin-top:8px;color:#C62828">Delete product</button>
 </template>
@@ -96,6 +98,9 @@
   <div id="aq-fish-sheet"></div>
 </template>
 
+<template id="bs-tpl-aquarium-food">
+  <div id="aq-food-sheet"></div>
+</template>
 <template id="bs-tpl-aquarium-foods">
   <div id="aq-foods-sheet-body"></div>
 </template>

@@ -10,6 +10,7 @@
 let _aqRoomOpen = false;      // ⚙ Settings
 let _aqRoomView = null;       // null | 'supplies' | 'tap'
 let _aqSupTab = 'food';       // Supplies: 'food' | 'products'
+let _aqSupFilter = null;      // Supplies: only what one tank uses (tank id), or null for everything
 
 function aqOpenRoomSettings() {
   if (_aqOpenTankId && typeof aqCloseTank === 'function') aqCloseTank();
@@ -33,6 +34,7 @@ function aqCloseRoomView() {
   window.scrollTo(0, 0);
 }
 function aqSupTab(tab) { _aqSupTab = tab; aqRenderList(); }
+function aqSupFilter(id) { _aqSupFilter = id === 'all' ? null : id; aqRenderList(); }
 
 // ── 🧺 Supplies ─────────────────────────────────────────────────
 function aqSuppliesLineHtml() {
@@ -45,6 +47,8 @@ function aqSuppliesLineHtml() {
 }
 function aqSuppliesHtml() {
   const tab = _aqSupTab === 'products' && AQ_HOST.has('dosing') ? 'products' : 'food';
+  if (_aqSupFilter && !aqTankById(_aqSupFilter)) _aqSupFilter = null;
+  const many = AQ_STATE.tanks.length > 1;
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
@@ -55,32 +59,29 @@ function aqSuppliesHtml() {
       <button role="tab" aria-selected="${tab === 'food'}" class="${tab === 'food' ? 'active' : ''}" onclick="aqSupTab('food')">🍤 Food</button>
       <button role="tab" aria-selected="${tab === 'products'}" class="${tab === 'products' ? 'active' : ''}" onclick="aqSupTab('products')">🧴 Care products</button>
     </div>` : ''}
-    ${tab === 'food' ? _aqFoodsCardHtml() : _aqSupProductsHtml()}`;
+    ${many ? `<div class="aq-fc-tabs aq-sup-filter">${[['all', 'All'], ...AQ_STATE.tanks.map(t => [t.id, `${aqTankIcon(t)} ${t.name || 'Tank'}`])].map(([id, l]) =>
+      `<button class="${(_aqSupFilter || 'all') === id ? 'active' : ''}" onclick="aqSupFilter('${id}')">${aqEsc(l)}</button>`).join('')}</div>` : ''}
+    <button class="aq-btn-ghost aq-wide-btn aq-sup-add" onclick="${tab === 'food' ? 'aqOpenFoodSheet(null)' : 'aqOpenProductSheet()'}">＋ Add ${tab === 'food' ? 'food' : 'a care product'}</button>
+    ${tab === 'food' ? _aqFoodsCardHtml({ filter: _aqSupFilter }) : _aqSupProductsHtml()}`;
 }
+/** Care products grouped by type. Water conditioners: each tank's default first, then any on the shelf. */
 function _aqSupProductsHtml() {
-  const rows = AQ_STATE.products.map(p => {
-    const condFor = AQ_STATE.tanks.filter(t => { const c = aqConditioner(t); return c && c.id === p.id; });
-    const used = aqUsedInTxt(p.tankIds);
-    const meta = [aqFmtLabel(p), used ? `for ${used}` : (AQ_STATE.tanks.length > 1 ? 'all tanks' : '')].filter(Boolean).join(' · ');
-    return `
-      <div class="aq-prod-row" onclick="aqOpenProductSheet('${p.id}')">
-        <div class="aq-prod-body">
-          <div class="aq-prod-name">${aqProductType(p).icon} ${aqEsc(p.name)}</div>
-          <div class="aq-prod-meta">${aqEsc(meta)}</div>
-          ${condFor.length ? `<div class="aq-prod-meta">💧 Conditioner for ${aqEsc(AQ_STATE.tanks.length > 1 && condFor.length === AQ_STATE.tanks.length ? 'every tank' : condFor.map(t => t.name || 'Tank').join(', '))}</div>` : ''}
-        </div>
-        <button class="aq-icon-btn" onclick="event.stopPropagation(); aqOpenProductSheet('${p.id}')" title="Edit ${aqEsc(p.name)}" aria-label="Edit ${aqEsc(p.name)}">✏️</button>
-      </div>`;
+  const filter = _aqSupFilter ? aqTankById(_aqSupFilter) : null, many = AQ_STATE.tanks.length > 1;
+  const list = AQ_STATE.products.filter(p => aqUsedIn(p.tankIds, filter));
+  const defaultFor = p => AQ_STATE.tanks.filter(t => { const c = aqConditioner(t); return c && c.id === p.id && (!filter || t.id === filter.id); });
+  const row = p => {
+    const def = p.type === 'conditioner' ? defaultFor(p) : [];
+    const used = many && !filter ? aqUsedInTxt(p.tankIds) : '';
+    const opened = p.openedOn ? `Opened ${_aqOpenedTxt(p.openedOn)}` : '';
+    const tags = p.type !== 'conditioner' ? [] : def.length ? [many && !filter ? (def.length === AQ_STATE.tanks.length ? 'Default for all tanks' : `Default for ${def.map(t => t.name || 'Tank').join(', ')}`) : 'Default'] : ['On the shelf'];
+    return aqSupRowHtml({ icon: aqProductType(p).icon, name: p.name, tags, meta: [aqFmtLabel(p), opened, used ? `Only ${used}` : ''], onEdit: `aqOpenProductSheet('${p.id}')` });
+  };
+  const groups = AQ_PRODUCT_TYPES.map(type => {
+    let items = list.filter(p => aqProductType(p).id === type.id);
+    if (type.id === 'conditioner') items = [...items.filter(p => defaultFor(p).length), ...items.filter(p => !defaultFor(p).length)];
+    return items.length ? `<div class="aq-card aq-sup-group"><div class="aq-card-title">${type.icon} ${type.label}</div>${items.map(row).join('')}</div>` : '';
   }).join('');
-  return `
-    <div class="aq-card">
-      <div class="aq-card-hdr">
-        <div class="aq-card-title">🧴 Care products</div>
-        <span class="aq-link" onclick="aqOpenProductSheet()">+ Add product</span>
-      </div>
-      ${rows ? `<div class="aq-hint" style="margin-top:0">${AQ_STATE.tanks.length > 1 ? 'Each tank only lists the products picked for it. ' : ''}Dose them from inside a tank.</div>${rows}`
-        : '<div class="aq-feed-line">Add your conditioner, fertiliser or medication with the dose from its label. The app works out how much to add for any amount of water.</div>'}
-    </div>`;
+  return groups || `<div class="aq-card"><div class="aq-feed-line">${AQ_STATE.products.length ? 'Nothing here for this tank yet.' : 'Add your conditioner, fertiliser or medication with the dose from its label. The app works out how much to add for any amount of water.'}</div></div>`;
 }
 
 // ── 🚰 My tap water ─────────────────────────────────────────────
@@ -189,22 +190,52 @@ function aqOpenHolidaySheet() {
   _aqOpenSheet('aquarium-holiday', '🏖 Holiday mode');
   aqRenderHolidaySheet();
 }
+/**
+ * Who's feeding them while you're away? (tank.holidayFeeding, the same on every tank)
+ *   'sitter' → the fish-sitter sheet · 'fast' → no one: holiday days count as fast days
+ *   'feeder' → an auto feeder or holiday block: one gentle line of common hobby practice
+ */
+const AQ_HOLIDAY_FEEDING = [
+  ['sitter', '👋', 'A friend or neighbour'],
+  ['fast', '🌙', 'No one: a few days off'],
+  ['feeder', '⚙️', 'An auto feeder or holiday block'],
+];
+function aqHolidayFeeding() { const t = AQ_STATE.tanks.find(x => x.holidayFeeding); return t ? t.holidayFeeding : null; }
+function aqSetHolidayFeeding(v) {
+  const cur = aqHolidayFeeding();
+  return Promise.all(AQ_STATE.tanks.map(t => aqUpdateTank(t.id, { holidayFeeding: cur === v ? null : v }))).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+}
+function _aqHolidayFeedingHtml() {
+  const who = aqHolidayFeeding();
+  const note = who === 'sitter' ? `
+      <div class="aq-hint">Make them a simple one-page guide: what to feed each day, a quick look at the tank and when to call you.</div>
+      <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Make their fish-sitter sheet</button>`
+    : who === 'fast' ? `
+      <div class="aq-hint">While you're away, feeding counts as a fast day in every tank, so nothing shows as missed.</div>`
+    : who === 'feeder' ? `
+      <div class="aq-hint aq-holiday-tip">💡 Common hobby practice: many keepers find a few days without food safer than a holiday block or auto feeder, which can leave too much food in the water. If you use a feeder, a trial run on its lowest setting for a week before you go helps.</div>` : '';
+  return `
+    <div class="aq-form-label">Who's feeding them?</div>
+    <div class="aq-holiday-who">${AQ_HOLIDAY_FEEDING.map(([id, icon, l]) => `<button class="aq-course-where-opt${who === id ? ' active' : ''}" aria-pressed="${who === id}" onclick="aqSetHolidayFeeding('${id}')">${icon} ${l}</button>`).join('')}</div>
+    ${note}`;
+}
 function aqRenderHolidaySheet() {
   const el = document.getElementById('aq-holiday-sheet'); if (!el) return;
   const away = AQ_STATE.tanks.map(aqAway).find(Boolean);
+  const typed = (document.getElementById('aq-away-until') || {}).value || '';   // keep the date while it redraws
   el.innerHTML = away ? `
     <div class="aq-feed-line">Away until <b>${_aqDayTxt(away)}</b>. Reminders are paused and nothing shows as due for any of your tanks.</div>
-    <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Fish-sitter sheet</button>
-    <button class="aq-btn-primary" onclick="AQ_HOST.closeSheet(); aqEndHolidayAsk()">I'm back — end holiday mode</button>` : `
+    ${_aqHolidayFeedingHtml()}
+    <button class="aq-btn-primary aq-holiday-end" onclick="AQ_HOST.closeSheet(); aqEndHolidayAsk()">I'm back — end holiday mode</button>` : `
     <div class="aq-feed-line">Going away? Pause reminders for all your tanks until you're back. It switches off by itself after that day.</div>
     <div class="aq-form-label">Back on</div>
-    <input type="date" id="aq-away-until" min="${AQ_HOST.todayKey()}" aria-label="Away until">
-    <button class="aq-btn-primary" onclick="aqStartHolidayFromSetup()">🏖 Start holiday mode</button>
-    <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">📋 Make a fish-sitter sheet</button>`;
+    <input type="date" id="aq-away-until" min="${AQ_HOST.todayKey()}" value="${aqEsc(typed)}" aria-label="Away until">
+    ${_aqHolidayFeedingHtml()}
+    <button class="aq-btn-primary aq-holiday-end" onclick="aqStartHolidayFromSetup()">🏖 Start holiday mode</button>`;
 }
 aqOnUpdate(() => aqRenderHolidaySheet());
 
 Object.assign(window, {
-  aqOpenRoomSettings, aqCloseRoomSettings, aqOpenRoomView, aqCloseRoomView, aqSupTab, aqSuppliesLineHtml, aqSuppliesHtml, aqTapLineHtml, aqRoomTapHtml, aqRemindersMode, aqSetRemindersMode, aqSetReminders, aqRoomSettingsHtml,
-  aqOpenHolidaySheet, aqRenderHolidaySheet,
+  aqOpenRoomSettings, aqCloseRoomSettings, aqOpenRoomView, aqCloseRoomView, aqSupTab, aqSupFilter, aqSuppliesLineHtml, aqSuppliesHtml, aqTapLineHtml, aqRoomTapHtml, aqRemindersMode, aqSetRemindersMode, aqSetReminders, aqRoomSettingsHtml,
+  aqOpenHolidaySheet, aqRenderHolidaySheet, aqHolidayFeeding, aqSetHolidayFeeding,
 });
