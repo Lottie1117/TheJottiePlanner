@@ -411,20 +411,35 @@ function aqUseByTxt(u) {
 }
 const _aqOpenedTxt = k => new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(k + 'T12:00:00').getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 
-/** One row in 🧺 Supplies (foods and care products look the same). */
-function aqSupRowHtml({ icon, name, meta, tags, onOpen, useBy }) {
+/** One item in 🧺 Supplies (foods and care products look the same): a row, or a tile in grid view. */
+function aqSupRowHtml({ icon, name, meta, tags, pills, onOpen, useBy, grid }) {
   const due = aqUseByTxt(useBy);
+  const extras = `
+        ${(tags || []).length || (pills || []).length ? `<div class="aq-sup-tags">${(tags || []).map(t => `<span class="aq-prod-tag">${aqEsc(t)}</span>`).join('')}${(pills || []).map(t => `<span class="aq-tank-pill">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</span>`).join('')}</div>` : ''}
+        ${(meta || []).filter(Boolean).map(m => `<div class="aq-sup-meta">${aqEsc(m)}</div>`).join('')}
+        ${due ? `<div class="aq-sup-due${useBy.past ? ' past' : ''}">${useBy.past ? '⚠️' : '🛒'} ${aqEsc(due)}</div>` : ''}`;
+  const tap = `role="button" tabindex="0" onclick="${onOpen}" onkeydown="if (event.key === 'Enter') { ${onOpen} }"`;
+  if (grid) return `
+    <div class="aq-sup-tile" ${tap}>
+      <span class="aq-sup-tile-icon">${icon}</span>
+      <div class="aq-sup-name">${aqEsc(name)}</div>${extras}
+    </div>`;
   return `
-    <div class="aq-sup-row" role="button" tabindex="0" onclick="${onOpen}" onkeydown="if (event.key === 'Enter') { ${onOpen} }">
+    <div class="aq-sup-row" ${tap}>
       <span class="aq-sup-icon">${icon}</span>
       <div class="aq-sup-main">
-        <div class="aq-sup-name">${aqEsc(name)}</div>
-        ${(tags || []).length ? `<div class="aq-sup-tags">${tags.map(t => `<span class="aq-prod-tag">${aqEsc(t)}</span>`).join('')}</div>` : ''}
-        ${(meta || []).filter(Boolean).map(m => `<div class="aq-sup-meta">${aqEsc(m)}</div>`).join('')}
-        ${due ? `<div class="aq-sup-due${useBy.past ? ' past' : ''}">${useBy.past ? '⚠️' : '🛒'} ${aqEsc(due)}</div>` : ''}
+        <div class="aq-sup-name">${aqEsc(name)}</div>${extras}
       </div>
       <span class="aq-sup-chev" aria-hidden="true">›</span>
     </div>`;
+}
+/** A Supplies group card: rows, or tiles two to a row. */
+function aqSupGroupHtml(title, items, grid) {
+  return items.length ? `<div class="aq-card aq-sup-group"><div class="aq-card-title">${title}</div>${grid ? `<div class="aq-sup-tiles">${items.join('')}</div>` : items.join('')}</div>` : '';
+}
+/** The tanks to show as pills: only when it's some tanks, not all (and "All" is the filter). */
+function aqSupPills(tankIds, filter) {
+  return AQ_STATE.tanks.length > 1 && !filter && Array.isArray(tankIds) ? AQ_STATE.tanks.filter(t => tankIds.includes(t.id)) : [];
 }
 
 /**
@@ -442,13 +457,10 @@ function _aqFoodsCardHtml(opts) {
     if (!many || filter || amts.length === 1 && tanks.length === 1) return amts[0][1];
     return amts.map(([t, a]) => `${t.name || 'Tank'}: ${a}`).join(' · ');
   };
-  const groups = AQ_FOOD_TYPES.map(([type, icon, label]) => {
-    const rows = shown.filter(x => aqFoodType(x.f) === type).map(({ f, i }) => {
-      const used = many && !filter ? aqUsedInTxt(tanksMap[f]) : '';
-      return aqSupRowHtml({ icon: _aqFoodIcon(f), name: f, meta: [amountTxt(f), used ? `Only ${used}` : ''], useBy: aqFoodUseBy(f), onOpen: `aqViewFood(${i})` });
-    });
-    return rows.length ? `<div class="aq-card aq-sup-group"><div class="aq-card-title">${icon} ${label}</div>${rows.join('')}</div>` : '';
-  }).join('');
+  const grid = !(opts && opts.inSheet) && aqView('supplies') === 'grid';
+  const groups = AQ_FOOD_TYPES.map(([type, icon, label]) => aqSupGroupHtml(`${icon} ${label}`,
+    shown.filter(x => aqFoodType(x.f) === type).map(({ f, i }) =>
+      aqSupRowHtml({ icon: _aqFoodIcon(f), name: f, meta: [amountTxt(f)], pills: aqSupPills(tanksMap[f], filter), useBy: aqFoodUseBy(f), onOpen: `aqViewFood(${i})`, grid })), grid)).join('');
   return `
     ${groups || `<div class="aq-card"><div class="aq-feed-line">${all.length ? 'Nothing here for this tank yet.' : 'Add the foods you use. Feed asks which ones you gave, and the fish-sitter sheet uses them too.'}</div></div>`}
     ${all.length && !(opts && opts.inSheet) ? `
