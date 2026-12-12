@@ -34,6 +34,42 @@ function _aqSaveFish(patch) {
 
 function aqFishSetNotes(v) { _aqSaveFish({ notes: v.trim() || null }); }
 
+// Sex: one fish picks Male / Female / Not sure; a group counts males and females, the rest not sure
+/** Show the change straight away, then save it (the saved copy catches up a moment later). */
+function _aqFishSexSave(patch) {
+  const f = _aqFishEntry(); if (!f) return;
+  Object.assign(f, patch);
+  aqRenderFishSheet();
+  _aqSaveFish(patch);
+}
+function aqFishSetSex(v) { _aqFishSexSave({ sex: v || null }); }
+function aqFishSexStep(key, d) {
+  const f = _aqFishEntry(); if (!f) return;
+  const s = aqFishSex(f);
+  const next = Math.max(0, s[key] + d);
+  if (d > 0 && !s.unsure) return;   // everyone's already counted
+  _aqFishSexSave({ [key]: next || null });
+}
+function _aqFishSexHtml(f) {
+  const s = aqFishSex(f);
+  if (s.qty === 1) return `
+      <div class="aq-form-label">Sex <span class="aq-opt">(optional)</span></div>
+      ${aqSegHtml([['m', 'Male'], ['f', 'Female'], ['', 'Not sure']], f.sex === 'm' || f.sex === 'f' ? f.sex : '', v => `aqFishSetSex('${v}')`)}`;
+  const row = (key, label) => `
+      <div class="aq-stock-row aq-sex-row">
+        <div class="aq-stock-name">${label}</div>
+        <div class="aq-stepper">
+          <button onclick="aqFishSexStep('${key}', -1)" aria-label="Fewer ${label.toLowerCase()}"${s[key] ? '' : ' disabled'}>−</button>
+          <span>${s[key]}</span>
+          <button onclick="aqFishSexStep('${key}', 1)" aria-label="More ${label.toLowerCase()}"${s.unsure ? '' : ' disabled'}>+</button>
+        </div>
+      </div>`;
+  return `
+      <div class="aq-form-label">Sex <span class="aq-opt">(optional)</span></div>
+      <div class="aq-sex-box">${row('male', 'Male')}${row('female', 'Female')}
+        <div class="aq-hint">${s.unsure ? `${s.unsure} not sure` : 'Everyone counted'}</div></div>`;
+}
+
 // ── The sheet ────────────────────────────────────────────────────
 function aqOpenFishSheet(idx) {
   _aqFishIdx = idx;
@@ -81,13 +117,13 @@ function aqRenderFishSheet() {
       </div>
     </div>
     ${nameBlock}
+    ${_aqFishSexHtml(f)}
     <div class="aq-form-label">With you since</div>
     <input type="date" class="aq-since-input" value="${f.since && f.since.toDate ? _aqKey(f.since.toDate()) : ''}" max="${_aqKey(new Date())}" onchange="aqFishSetSince(this.value)" aria-label="With you since">
     <div class="aq-form-label">Notes <span class="aq-opt">(optional)</span></div>
     <textarea id="aq-fs-notes" class="aq-fs-notes" maxlength="1000" placeholder="Personality, quirks, where they came from…" onchange="aqFishSetNotes(this.value)">${aqEsc(f.notes || '')}</textarea>
     <div class="aq-fs-actions">
       ${sp ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowSpecies(${AQ_SPECIES.indexOf(sp)}, { fromTank: true })">Guide card</button>` : ''}
-      ${aqFishCardKey(tank, f) ? `<button class="aq-btn-ghost" onclick="AQ_HOST.closeSheet(); aqShowCard('${tank.id}', '${aqEsc(aqFishCardKey(tank, f)).replace(/'/g, '&#39;')}')">🃏 Their card</button>` : ''}
       ${others.length ? `<button class="aq-btn-ghost" onclick="aqFishMoveStart()">Move to another tank</button>` : ''}
       <button class="aq-btn-ghost" onclick="aqFishGoodbyeStart()">Say goodbye</button>
     </div>
@@ -358,7 +394,7 @@ async function aqFameDelete() {
 }
 
 Object.assign(window, {
-  aqFishTitle, aqOpenFishSheet, aqFishSetNotes, aqFishVariant, aqFishSplit, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
+  aqFishSetSex, aqFishSexStep, aqFishTitle, aqOpenFishSheet, aqFishSetNotes, aqFishVariant, aqFishSplit, aqRenderFishSheet, aqFishSetNick, aqFishRename, aqFishUnname, aqFishAddName,
   aqFishGoodbyeStart, aqFishGoodbye, aqFishMoveStart, aqFishMove, aqToggleFame, aqFameCardHtml,
   aqOpenFameEdit, aqRenderFameEdit, aqFameSet, aqFameSetSpecies, aqFameVariant, aqFameDelete,
 });

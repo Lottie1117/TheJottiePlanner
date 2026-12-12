@@ -873,3 +873,14 @@ test('every fish picture in the app can be redrawn by the image script', () => {
   const files = JSON.parse(vm.runInContext('JSON.stringify(Object.values(AQ_FISH_ART))', aq));
   assert.deepEqual(files.filter(f => !drawn.has(f)), []);
 });
+
+test('fish sex: one fish, a group, and counts kept within the group', () => {
+  const { aq } = load();
+  assert.deepEqual(JSON.parse(vm.runInContext(`JSON.stringify(aqFishSex({ qty: 1, sex: 'f' }))`, aq)), { qty: 1, male: 0, female: 1, unsure: 0, label: '♀' });
+  assert.equal(vm.runInContext(`aqFishSex({ qty: 1 }).label`, aq), '');
+  const g = JSON.parse(vm.runInContext(`JSON.stringify(aqFishSex({ qty: 6, male: 2, female: 3 }))`, aq));
+  assert.deepEqual(g, { qty: 6, male: 2, female: 3, unsure: 1, label: '♂2 ♀3' });
+  // the group shrank after counts were set: never more than the group
+  const s = JSON.parse(vm.runInContext(`JSON.stringify(aqFishSex({ qty: 3, male: 2, female: 3 }))`, aq));
+  assert.deepEqual([s.male, s.female, s.unsure], [2, 1, 0]);
+});

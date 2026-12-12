@@ -641,7 +641,24 @@ window.aqCreateTank = aqCreateTank;
 window.aqUpdateTank = aqUpdateTank;
 window.aqDeleteTank = aqDeleteTank;
 window.aqSetLivestock = aqSetLivestock;
-Object.assign(window, { aqMarimoTaskPatch, aqEnsureMarimoTask, aqFoodTanksMap, aqFoodInfoMap, aqFoodType, aqFoodAmount, AQ_FOOD_TYPES, aqUsedIn, aqToggleTankIn, aqTankChipsHtml, aqUsedInTxt });
+/**
+ * Sex of a resident (optional; lots of shrimp, snails and young fish can't be told apart).
+ * One fish: f.sex 'm' | 'f'. A group: f.male / f.female counts, the rest "not sure".
+ * Returns the counts clamped to the group size, and a short label for tiles: "♂" / "♀" / "♂2 ♀3" / "".
+ */
+function aqFishSex(f) {
+  const qty = Math.max(1, Number(f && f.qty) || 1);
+  if (qty === 1) {
+    const s = f && (f.sex === 'm' || f.sex === 'f') ? f.sex : null;
+    return { qty, male: s === 'm' ? 1 : 0, female: s === 'f' ? 1 : 0, unsure: s ? 0 : 1, label: s === 'm' ? '♂' : s === 'f' ? '♀' : '' };
+  }
+  const male = Math.min(qty, Math.max(0, Number(f.male) || 0));
+  const female = Math.min(qty - male, Math.max(0, Number(f.female) || 0));
+  const label = [male ? `♂${male}` : '', female ? `♀${female}` : ''].filter(Boolean).join(' ');
+  return { qty, male, female, unsure: qty - male - female, label };
+}
+
+Object.assign(window, { aqFishSex, aqMarimoTaskPatch, aqEnsureMarimoTask, aqFoodTanksMap, aqFoodInfoMap, aqFoodType, aqFoodAmount, AQ_FOOD_TYPES, aqUsedIn, aqToggleTankIn, aqTankChipsHtml, aqUsedInTxt });
 window.aqSetTaskField = aqSetTaskField;
 window.aqCompleteTask = aqCompleteTask;
 window.aqAddTask = aqAddTask;

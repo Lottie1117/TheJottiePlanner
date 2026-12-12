@@ -260,7 +260,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
     const sp = isFish ? aqMatchSpecies(s.name) : null, pm = isFish ? null : aqMatchPlant(s.name);
     const art = isFish ? sp && aqSpeciesArt(sp, s.variant) : aqPlantArt(pm);
     const vLabel = sp && aqSpeciesVariants(sp).length ? aqVariantLabel(sp, s.variant) : '';
-    const sub = [vLabel, s.nick ? s.name : ''].filter(Boolean).join(' · ');
+    const sub = [vLabel, s.nick ? s.name : '', isFish ? aqFishSex(s).label : ''].filter(Boolean).join(' · ');
     const tap = isFish ? `aqOpenFishSheet(${i})` : pm ? `aqShowPlant(${AQ_PLANTS.indexOf(pm)}, { fromTank: true })` : '';
     const none = `<span class="aq-fish-tile-none">${isFish ? '🐟' : '🌿'}</span>`;
     if (_aqResView(kind) === 'grid') return `

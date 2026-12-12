@@ -643,9 +643,8 @@ function aqPlayAnim(kind, tankId) {
 function _aqResidentsTabHtml(tank) {
   return `
     ${_aqStockCardHtml(tank, 'fish', 'Fish', 'No fish added yet')}
-    ${aqSettleCardHtml(tank)}
-    ${aqCardsLineHtml(tank)}
     ${_aqStockCardHtml(tank, 'plants', 'Plants', 'No plants added yet')}
+    ${_aqEquipCardHtml(tank)}
     ${aqWishlistCardHtml(tank)}
     ${aqStockingCardHtml(tank)}
     ${aqFameCardHtml(tank)}`;
@@ -786,6 +785,49 @@ const AQ_EQUIP_TYPES = [
   ['filter', '🌀', 'Filter'], ['heater', '🔥', 'Heater'], ['light', '💡', 'Light'], ['co2', '🫧', 'CO₂'],
   ['air', '💨', 'Air pump'], ['thermo', '🌡️', 'Thermometer'], ['other', '🔧', 'Other'],
 ];
+const AQ_EQUIP_LINE_ICON = { filter: 'filter', heater: 'heater', light: 'light', co2: 'bubbles', air: 'air', thermo: 'thermo', other: 'wrench' };
+
+/** Residents: the tank's equipment, in the same card and tiles as fish and plants. Tap one to see or change it. */
+function _aqEquipCardHtml(tank) {
+  const list = tank.equipment || [], grid = _aqResView('equipment') === 'grid';
+  const items = list.map((e, i) => {
+    const [id, , label] = _aqEquipType(e.type);
+    const filterTask = e.type === 'filter' && aqTaskList(tank).find(t => t.id === 'filter');
+    const since = e.since ? new Date(e.since + 'T12:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+    const icon = aqIcon(AQ_EQUIP_LINE_ICON[id] || 'wrench');
+    const meta = [e.name ? label : '', e.type === 'light' && e.strength ? AQ_PLANT_LIGHT[e.strength] : '', since ? 'since ' + since : '', filterTask && filterTask.lastDone ? `rinsed ${aqDaysAgo(filterTask.lastDone)}` : ''].filter(Boolean);
+    const tap = `onclick="aqOpenEquipSheet(${i})" role="button" tabindex="0" onkeydown="if (event.key === 'Enter') aqOpenEquipSheet(${i})"`;
+    return grid ? `
+      <div class="aq-fish-tile aq-equip-tile" ${tap}>
+        <div class="aq-fish-tile-art">${icon}</div>
+        <div class="aq-fish-tile-name">${aqEsc(e.name || label)}</div>
+        ${meta.length ? `<div class="aq-fish-tile-species">${aqEsc(meta[0])}</div>` : ''}
+      </div>` : `
+      <div class="aq-equip-row" ${tap}>
+        <span class="aq-equip-icon">${icon}</span>
+        <div class="aq-equip-main">
+          <div class="aq-equip-name">${aqEsc(e.name || label)}</div>
+          ${meta.length ? `<div class="aq-equip-meta">${aqEsc(meta.join(' · '))}</div>` : ''}
+          ${e.notes ? `<div class="aq-equip-notes">${aqEsc(e.notes)}</div>` : ''}
+        </div>
+        <span class="aq-sup-chev" aria-hidden="true">›</span>
+      </div>`;
+  }).join('');
+  const l = grid ? 'Show as a list' : 'Show as tiles';
+  return `
+    <div class="aq-card">
+      <div class="aq-card-hdr">
+        <div class="aq-card-title">Equipment</div>
+        <div class="aq-card-actions">
+          <button class="aq-icon-btn" onclick="aqOpenEquipSheet()" title="Add equipment" aria-label="Add equipment">＋</button>
+          ${list.length ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('equipment')" title="${l}" aria-label="${l}">${grid ? '☰' : '▦'}</button>` : ''}
+        </div>
+      </div>
+      ${!items ? '<div class="aq-empty-line">Keep a note of your filter, heater, light and so on: make, model, when you got it, and what\'s inside.</div>'
+        : grid ? `<div class="aq-fish-tiles">${items}</div>` : items}
+      ${items ? `<button class="aq-link-btn aq-equip-scape" onclick="aqOpenAquascape('gear')">Show it in your living tank</button>` : ''}
+    </div>`;
+}
 const _aqEquipType = id => AQ_EQUIP_TYPES.find(t => t[0] === id) || AQ_EQUIP_TYPES[AQ_EQUIP_TYPES.length - 1];
 
 /** Setup: Keep it simple, and how reminders arrive. */
@@ -849,21 +891,6 @@ function _aqSetupHtml(tank) {
         <span><b>${label}</b><span class="aq-setting-hint">${hint}</span></span>
         <input type="checkbox" ${on ? 'checked' : ''} onchange="aqSetSetting('${key}', this.checked)">
       </label>`;
-  const equip = (tank.equipment || []).map((e, i) => {
-    const [, icon, label] = _aqEquipType(e.type);
-    const filterTask = e.type === 'filter' && aqTaskList(tank).find(t => t.id === 'filter');
-    const since = e.since ? new Date(e.since + 'T12:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
-    return `
-      <div class="aq-equip-row" onclick="aqOpenEquipSheet(${i})" role="button">
-        <span class="aq-equip-icon">${icon}</span>
-        <div class="aq-equip-main">
-          <div class="aq-equip-name">${aqEsc(e.name || label)}</div>
-          <div class="aq-equip-meta">${[label, e.type === 'light' && e.strength ? AQ_PLANT_LIGHT[e.strength] : '', since ? 'since ' + since : '', filterTask && filterTask.lastDone ? `rinsed ${aqDaysAgo(filterTask.lastDone)}` : ''].filter(Boolean).join(' · ')}</div>
-          ${e.notes ? `<div class="aq-equip-notes">${aqEsc(e.notes)}</div>` : ''}
-        </div>
-        <span class="aq-sup-chev" aria-hidden="true">›</span>
-      </div>`;
-  }).join('');
   return `
     <div class="aq-setup-hdr">
       <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Tank</button>
@@ -886,14 +913,6 @@ function _aqSetupHtml(tank) {
       </label>
     </div>
     ${_aqEaseCardHtml(tank)}
-    <div class="aq-card">
-      <div class="aq-card-hdr">
-        <div class="aq-card-title">Equipment</div>
-        <span class="aq-link" onclick="aqOpenEquipSheet()">+ Add</span>
-      </div>
-      ${equip || '<div class="aq-feed-line">Keep a note of your filter, heater, light and so on — make, model, when you got it, and what\'s inside.</div>'}
-      ${equip ? `<button class="aq-link-btn aq-equip-scape" onclick="aqOpenAquascape('gear')">Show it in your living tank</button>` : ''}
-    </div>
     <div class="aq-card">
       <div class="aq-card-title">Notes</div>
       <textarea id="aq-notes" placeholder="Anything worth remembering about this tank…"
