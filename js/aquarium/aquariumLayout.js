@@ -185,8 +185,8 @@ function _aqTankTabHtml(tank) {
     ${ed ? '' : _aqNotesHtml(tank)}
     ${aqCourseCardsHtml(tank)}
     <div class="aq-acts-head">
-      <div><div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
-      <button class="aq-icon-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" title="${ed ? 'Done editing' : 'Edit tasks'}" aria-label="${ed ? 'Done editing' : 'Edit tasks'}">${ed ? 'Done' : aqIcon('pencil')}</button>
+      <div><div class="aq-acts-title">${ed ? 'Arrange tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
+      <button class="aq-icon-btn aq-text-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" title="${ed ? 'Done arranging' : 'Arrange tasks'}" aria-label="${ed ? 'Done arranging' : 'Arrange tasks'}">${ed ? 'Done' : 'Arrange'}</button>
     </div>
     <div class="aq-acts">${today.join('')}</div>
     ${!ed && later.length ? `
@@ -659,7 +659,7 @@ function _aqHistoryEntries(tank) {
     } else {
       out.push({ t: ms(e.at), kind: e.kind === 'settle' ? 'residents' : e.kind === 'course' ? 'dose' : 'task', icon: e.icon || '✅', title: aqEsc(e.label || 'Task'),
         sub: e.kind === 'settle' && e.routine ? `${aqEsc(e.routine)}${e.minutes ? ` · ${aqSettleTimeTxt(e.minutes)}` : ''}` : e.kind === 'course' && e.note ? aqEsc(e.note) : '',
-        action: `<button class="aq-log-edit" onclick="aqDeleteActivity('${e.id}')" aria-label="Remove entry">✕</button>` });
+        action: `<button class="aq-log-edit" onclick="aqAskDeleteActivity('${e.id}')" aria-label="Remove entry">✕</button>` });
     }
   });
   Object.values(feedDays).forEach(f => { f.title = `Fed ${f.n}×`; f.sub = aqEsc(f.foods.join(', ')); });
@@ -730,16 +730,24 @@ function _aqHistListHtml(tank) {
   const rows = shown.map(e => {
     const day = dayLabel(e.t), head = day !== lastDay ? `<div class="aq-hist-day">${day}</div>` : '';
     lastDay = day;
+    // Like Supplies: the whole row opens it (edit, the card, or "remove?"), with a › — no little buttons
+    const open = ((e.action || '').match(/onclick="([^"]*)"/) || [])[1];
     return `${head}
-      <div class="aq-hist-row">
+      <div class="aq-hist-row${open ? ' aq-row-tap' : ''}"${open ? ` role="button" tabindex="0" onclick="${open}" onkeydown="if (event.key === 'Enter') { ${open} }"` : ''}>
         <span class="aq-hist-icon">${aqIco(e.icon)}</span>
         <div class="aq-hist-main"><div class="aq-hist-title">${e.title}</div>${e.sub ? `<div class="aq-hist-sub">${e.sub}</div>` : ''}</div>
-        ${e.action || ''}
+        ${open ? '<span class="aq-sup-chev" aria-hidden="true">›</span>' : ''}
       </div>`;
   }).join('');
   return `
       ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : _aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : _aqHistFilter === 'moments' ? 'Your glimmers live here, with milestones and new arrivals. Add one any time ✨' : 'Nothing here yet'}</div>`}
       ${list.length > shown.length ? `<button class="aq-link-btn aq-log-more" onclick="aqHistoryMore()">Show more</button>` : ''}`;
+}
+
+/** A ticked-off job in the journal: nothing to edit, so tapping it offers to remove it. */
+async function aqAskDeleteActivity(id) {
+  const ok = await AQ_HOST.confirm('Remove this from the journal? It will count as not done.', { title: 'Remove entry', confirmLabel: 'Remove', danger: true });
+  if (ok) aqDeleteActivity(id);
 }
 
 function aqDeleteActivity(id) {
@@ -830,7 +838,7 @@ function _aqSetupHtml(tank) {
           <div class="aq-equip-meta">${[label, e.type === 'light' && e.strength ? AQ_PLANT_LIGHT[e.strength] : '', since ? 'since ' + since : '', filterTask && filterTask.lastDone ? `rinsed ${aqDaysAgo(filterTask.lastDone)}` : ''].filter(Boolean).join(' · ')}</div>
           ${e.notes ? `<div class="aq-equip-notes">${aqEsc(e.notes)}</div>` : ''}
         </div>
-        <span class="aq-pencil">✎</span>
+        <span class="aq-sup-chev" aria-hidden="true">›</span>
       </div>`;
   }).join('');
   return `
@@ -942,6 +950,6 @@ function aqNoSceneHtml(tank) {
 Object.assign(window, {
   aqSaveFoods, aqSetFoodNudge, aqOpenFoodsSheet, aqRenderFoodsSheet, aqOpenFoodSheet, aqFoodSheetPick, aqFoodSheetSet, aqFoodSheetTank, aqSaveFoodSheet, aqDeleteFoodSheet, aqSupRowHtml,
   AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqOpenFeedSheet, aqToggleFood, aqFeedSelected, aqSetFastDay, aqEndHolidayAsk, aqStartHolidayFromSetup, aqAddFood, aqRemoveFood, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
-  aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqFoodAge, aqUseByTxt, aqDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
+  aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqFoodAge, aqUseByTxt, aqDeleteActivity, aqAskDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
   _aqTankTabHtml, _aqResidentsTabHtml, _aqHistoryTabHtml, _aqSetupHtml,
 });

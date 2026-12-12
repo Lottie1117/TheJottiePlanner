@@ -291,7 +291,7 @@ function _aqStockCardHtml(tank, kind, title, emptyText) {
         <div class="aq-card-actions">
           <button class="aq-icon-btn" onclick="aqOpenGuide('${kind}')" title="Add ${kind === 'fish' ? 'fish' : 'a plant'}" aria-label="Add ${kind === 'fish' ? 'fish' : 'a plant'}">＋</button>
           ${list.length && !editing ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('${kind}')" title="${_aqResView(kind) === 'grid' ? 'Show as a list' : 'Show as tiles'}" aria-label="${_aqResView(kind) === 'grid' ? 'Show as a list' : 'Show as tiles'}">${_aqResView(kind) === 'grid' ? '☰' : '▦'}</button>` : ''}
-          ${list.length || editing ? `<button class="aq-icon-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" title="${editing ? 'Done editing' : 'Edit'}" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : '<span class="aq-pencil">✎</span>'}</button>` : ''}
+          ${list.length || editing ? `<button class="aq-icon-btn aq-text-btn${editing ? ' active' : ''}" onclick="aqToggleStockEdit('${kind}')" title="${editing ? 'Done editing' : 'Edit'}" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : 'Edit'}</button>` : ''}
         </div>
       </div>
       ${!rows ? `<div class="aq-empty-line">${emptyText}</div>`

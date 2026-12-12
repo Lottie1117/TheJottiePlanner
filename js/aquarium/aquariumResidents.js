@@ -262,13 +262,13 @@ function aqFameCardHtml(tank) {
     const art = aqSpeciesArt(p.species, p.variant), i = (tank.pastFish || []).indexOf(p);
     const colour = p.variant ? ' · ' + aqEsc(aqVariantLabel(aqMatchSpecies(p.species), p.variant)) : '';
     return `
-      <div class="aq-fame-row">
+      <div class="aq-fame-row aq-row-tap" role="button" tabindex="0" onclick="aqOpenFameEdit(${i})" onkeydown="if (event.key === 'Enter') aqOpenFameEdit(${i})">
         <div class="aq-fame-art">${art ? `<img src="${art}" alt="" loading="lazy">` : '🐟'}</div>
         <div class="aq-fame-body">
           <div class="aq-fame-name">${p.name ? aqEsc(p.name) : `${p.count > 1 ? p.count + ' × ' : ''}${aqEsc(p.species)}`}</div>
           <div class="aq-fame-meta">${p.name ? aqEsc(p.species) + colour + (p.count > 1 ? ` ×${p.count}` : '') + ' · ' : colour ? colour.slice(3) + ' · ' : ''}${p.from ? `${when(p.from)} – ${when(p.to)}` : `Until ${when(p.to)}`} · ${why(p)}</div>
         </div>
-        <button class="aq-log-edit" onclick="aqOpenFameEdit(${i})" aria-label="Edit"><span class="aq-pencil">✎</span></button>
+        <span class="aq-sup-chev" aria-hidden="true">›</span>
       </div>`;
   }).join('');
   return `
