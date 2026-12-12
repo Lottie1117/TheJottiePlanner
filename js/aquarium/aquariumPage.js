@@ -117,7 +117,7 @@ function aqToggleView(key, dflt) {
 }
 function aqViewBtnHtml(key, dflt) {
   const g = aqView(key, dflt) === 'grid', l = g ? 'Show as a list' : 'Show as tiles';
-  return `<button class="aq-icon-btn aq-view-btn" onclick="aqToggleView('${key}', '${dflt || 'list'}')" title="${l}" aria-label="${l}">${aqIcon(g ? 'list' : 'grid')}</button>`;
+  return `<button class="aq-icon-btn aq-view-btn" onclick="aqToggleView('${key}', '${dflt || 'list'}')" title="${l}" aria-label="${l}">${g ? '☰' : '▦'}</button>`;
 }
 
 function aqRenderList() {
@@ -141,7 +141,7 @@ function aqRenderList() {
   if (!has) {
     el.innerHTML = `${switcher}
       <div class="aq-empty"><div class="aq-empty-emo">🐠</div><p>No tanks yet — add your first one!</p></div>
-      <button class="aq-btn-primary" onclick="aqOpenTankSheet()">+ Add a tank</button>`;
+      <button class="aq-btn-primary" onclick="aqOpenTankSheet()">＋ Add a tank</button>`;
     return;
   }
   // Each tank: its living tank (or latest photo) and its name. The busy bits live on Today and in the tank.
@@ -149,22 +149,32 @@ function aqRenderList() {
   el.querySelectorAll('.aq-list-card').forEach(c => { const sc = c.querySelector('.aq-scene'); if (sc) old[c.dataset.tank] = sc; });
   const tankList = has > 1 && aqView('tanks', 'grid') === 'list';
   const count = (t, k) => (t[k] || []).reduce((n, x) => n + (Number(x.qty) || 1), 0);
+  const tankMeta = t => [aqVolumeLitres(t) ? aqVolTxt(aqVolumeLitres(t)) : '', count(t, 'fish') ? `${count(t, 'fish')} fish` : '', count(t, 'plants') ? `${count(t, 'plants')} plant${count(t, 'plants') === 1 ? '' : 's'}` : '', t.quarantine ? 'Hospital' : ''].filter(Boolean);
+  // Same card as Residents: a title with ＋ and ☰ / ▦, then tiles or a list
   el.innerHTML = `${switcher}
-    ${has > 1 ? `<div class="aq-room-sec aq-room-sec-row"><span>Your tanks</span>${aqViewBtnHtml('tanks', 'grid')}</div>` : ''}
-    ${tankList ? `<div class="aq-card aq-room-tank-list">${AQ_STATE.tanks.map(t => `
+    <div class="aq-card aq-room-tanks-card">
+      <div class="aq-card-hdr">
+        <div class="aq-card-title">Your tanks</div>
+        <div class="aq-card-actions">
+          <button class="aq-icon-btn" onclick="aqOpenTankSheet()" title="Add a tank" aria-label="Add a tank">＋</button>
+          ${has > 1 ? aqViewBtnHtml('tanks', 'grid') : ''}
+        </div>
+      </div>
+    ${tankList ? AQ_STATE.tanks.map(t => `
       <div class="aq-sup-row" role="button" tabindex="0" onclick="aqDashOpenTank('${t.id}')" onkeydown="if(event.key==='Enter') aqDashOpenTank('${t.id}')">
         <span class="aq-sup-icon">${aqEsc(aqTankIcon(t))}</span>
         <div class="aq-sup-main"><div class="aq-sup-name">${aqEsc(t.name || 'Tank')}</div>
-          <div class="aq-sup-meta">${[aqVolumeLitres(t) ? aqVolTxt(aqVolumeLitres(t)) : '', count(t, 'fish') ? `${count(t, 'fish')} fish` : '', count(t, 'plants') ? `${count(t, 'plants')} plant${count(t, 'plants') === 1 ? '' : 's'}` : '', t.quarantine ? 'Hospital' : ''].filter(Boolean).join(' · ')}</div></div>
+          <div class="aq-sup-meta">${tankMeta(t).join(' · ')}</div></div>
         <span class="aq-sup-chev" aria-hidden="true">›</span>
-      </div>`).join('')}</div>` : `
-    <div class="aq-room-tanks${has > 1 ? ' two' : ''}">${AQ_STATE.tanks.map(t => `
-      <div class="aq-list-card aq-room-tank" data-tank="${t.id}" role="button" tabindex="0" onclick="aqDashOpenTank('${t.id}')" onkeydown="if(event.key==='Enter') aqDashOpenTank('${t.id}')">
-        <div class="aq-room-tank-view">${aqSceneOn() ? aqSceneHtml(t, { compact: true }) : aqTankPhotoHtml(t)}</div>
-        <div class="aq-room-tank-name">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</div>
-      </div>`).join('')}
-    </div>`}
-    <button class="aq-btn-ghost aq-add-tank" onclick="aqOpenTankSheet()">+ Add a tank</button>
+      </div>`).join('') : `
+      <div class="aq-fish-tiles aq-tank-tiles${has > 1 ? '' : ' one'}">${AQ_STATE.tanks.map(t => `
+        <div class="aq-fish-tile aq-tank-tile aq-list-card" data-tank="${t.id}" role="button" tabindex="0" onclick="aqDashOpenTank('${t.id}')" onkeydown="if(event.key==='Enter') aqDashOpenTank('${t.id}')">
+          <div class="aq-fish-tile-art aq-room-tank-view">${aqSceneOn() ? aqSceneHtml(t, { compact: true }) : aqTankPhotoHtml(t)}</div>
+          <div class="aq-fish-tile-name">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</div>
+          ${tankMeta(t).length ? `<div class="aq-fish-tile-species">${aqEsc(tankMeta(t).slice(0, 2).join(' · '))}</div>` : ''}
+        </div>`).join('')}
+      </div>`}
+    </div>
     <div class="aq-room-sec" id="aq-toolbox">Toolbox</div>
     ${_aqToolTilesHtml(null)}
     ${aqSuppliesLineHtml()}
@@ -381,7 +391,8 @@ function _aqWaterHtml(tank) {
 function _aqOpenSheet(section, title) {
   AQ_HOST.openSheet(section);
   const t = document.getElementById('bs-title');
-  if (t && title) t.textContent = title;
+  // Titles are plain words: drop a leading emoji if one slips in (e.g. from a product's type)
+  if (t && title) t.textContent = String(title).replace(/^(?:[\u2600-\u27BF\u{1F300}-\u{1FAFF}]\uFE0F?\s*)+/u, '');
 }
 
 const AQ_TANK_ICONS = ['🐠', '🐟', '🐡', '🦐', '🦞', '🐌', '🦀', '🐢', '🐸', '🌿', '🪸', '🫧', '💧', '🌊', '🪨', '✨'];
@@ -394,7 +405,7 @@ function aqPickTankIcon(icon) {
 function aqOpenTankSheet(editId) {
   if (!editId) { aqStartSetup(); return; }   // new tanks: the step-by-step setup (aquariumSetup.js)
   window._aqEditingTankSheet = true;
-  _aqOpenSheet('aquarium', 'Edit Tank');
+  _aqOpenSheet('aquarium', 'Edit tank');
   window._aqEditingTankSheet = false;
   const tank = editId && aqTankById(editId);
   document.getElementById('aq-f-icons').innerHTML = AQ_TANK_ICONS.map(i =>
@@ -406,7 +417,7 @@ function aqOpenTankSheet(editId) {
     document.getElementById('aq-f-width').value = tank.widthCm ? aqLenNum(tank.widthCm) : '';
     document.getElementById('aq-f-height').value = tank.heightCm ? aqLenNum(tank.heightCm) : '';
     const save = document.getElementById('aq-f-save');
-    save.textContent = 'Save Changes';
+    save.textContent = 'Save changes';
     save.dataset.editId = editId; // a fresh sheet (e.g. from the FAB) never has this
     document.getElementById('aq-f-cycle-row').style.display = 'none';
   }

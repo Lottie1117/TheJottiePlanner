@@ -64,7 +64,7 @@ function aqRenderFishSheet() {
           <input type="text" value="${aqEsc(n)}" maxlength="40" onchange="aqFishRename(${i}, this.value)" aria-label="Name">
           <button class="aq-remove" onclick="aqFishUnname(${i})" aria-label="Remove name">✕</button>
         </div>`).join('')}
-      ${names.length < qty ? `<button class="aq-link-btn" onclick="aqFishAddName()">+ Name one</button>` : ''}`;
+      ${names.length < qty ? `<button class="aq-link-btn" onclick="aqFishAddName()">＋ Name one</button>` : ''}`;
   el.innerHTML = `
     ${variants.length ? `
     <div class="aq-fs-variant">

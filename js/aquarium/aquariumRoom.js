@@ -51,7 +51,7 @@ function aqSuppliesHtml() {
   const many = AQ_STATE.tanks.length > 1;
   return `
     <div class="aq-setup-hdr">
-      <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
+      <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ Fish Room</button>
       <div class="aq-setup-title">Supplies</div>
     </div>
     ${AQ_HOST.has('dosing') ? `
@@ -215,7 +215,7 @@ function aqTapLineHtml() {
 function aqRoomTapHtml() {
   return `
     <div class="aq-setup-hdr">
-      <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ My Fish Room</button>
+      <button class="aq-link-btn" onclick="aqCloseRoomView()">‹ Fish Room</button>
       <div class="aq-setup-title">My tap water</div>
     </div>
     ${aqTapCardHtml(null)}`;
@@ -227,7 +227,10 @@ function aqCloseRoomSettings() {
 }
 
 // ── Reminders: one choice for all tanks, or one per tank ─────────
-const AQ_REMINDER_STYLES = [['each', 'As each job comes up'], ['weekly', 'One summary on Sundays']];
+const AQ_REMINDER_STYLES = [
+  ['each', 'As each job comes up', 'A reminder when each job falls due'],
+  ['weekly', 'One summary on Sundays', 'Sunday morning, one note with the week\'s jobs, e.g. "This week: water change and clean glass". Nothing in between.'],
+];
 const _aqRemStyle = t => t.reminders === 'weekly' ? 'weekly' : 'each';
 /** 'all' or 'per': what the user picked, else 'per' only when their tanks already differ. */
 function aqRemindersMode() {
@@ -249,19 +252,15 @@ function aqSetReminders(tankId, style) {
 
 function _aqRemindersCardHtml() {
   const tanks = AQ_STATE.tanks, mode = aqRemindersMode();
-  const seg = (cur, onclick) => `<div class="aq-seg">${AQ_REMINDER_STYLES.map(([id, l]) => `<button class="${cur === id ? 'active' : ''}" onclick="${onclick(id)}">${l}</button>`).join('')}</div>`;
+  const seg = (cur, onclick) => aqSegHtml(AQ_REMINDER_STYLES.map(([id, l]) => [id, l]), cur, onclick);
   const allStyle = tanks.length ? _aqRemStyle(tanks[0]) : 'each';
   return `
     <div class="aq-card">
-      <div class="aq-card-title">⏰ Reminders</div>
+      <div class="aq-card-title">Reminders</div>
       ${tanks.length > 1 ? `
-      <div class="aq-chart-pills aq-rem-mode">
-        <button class="aq-chart-pill${mode === 'all' ? ' active' : ''}" onclick="aqSetRemindersMode('all')">Same for every tank</button>
-        <button class="aq-chart-pill${mode === 'per' ? ' active' : ''}" onclick="aqSetRemindersMode('per')">Set each tank</button>
-      </div>` : ''}
+      ${aqSegHtml([['all', 'Same for every tank'], ['per', 'Set each tank']], mode, m => `aqSetRemindersMode('${m}')`, 'aq-rem-mode')}` : ''}
       ${mode === 'all' || tanks.length < 2 ? `
-      ${seg(allStyle, id => `aqSetReminders(null, '${id}')`)}
-      <div class="aq-hint">${allStyle === 'weekly' ? 'Sunday morning, one note with the week\'s jobs, e.g. "This week: water change and clean glass". Nothing in between.' : 'A reminder when each job falls due.'}</div>` : `
+      ${aqRadioRowsHtml(AQ_REMINDER_STYLES, allStyle, id => `aqSetReminders(null, '${id}')`)}` : `
       ${tanks.map(t => `
       <div class="aq-rem-tank">
         <div class="aq-rem-name">${aqEsc(aqTankIcon(t))} ${aqEsc(t.name || 'Tank')}</div>
@@ -280,16 +279,16 @@ function aqRoomSettingsHtml() {
   const scene = aqSceneOn();
   return `
     <div class="aq-setup-hdr">
-      <button class="aq-link-btn" onclick="aqCloseRoomSettings()">‹ My Fish Room</button>
+      <button class="aq-link-btn" onclick="aqCloseRoomSettings()">‹ Fish Room</button>
       <div class="aq-setup-title">Settings</div>
     </div>
     <div class="aq-hint aq-room-intro">These apply to all your tanks. Things about one tank live in its own Tank setup.</div>
     <div class="aq-card">
       <div class="aq-card-title">Units</div>
       <div class="aq-setting aq-setting-seg"><span><b>Volume and size</b></span>
-        <div class="aq-feed-sched">${[['L', 'Litres, cm'], ['gal', 'Gallons, in']].map(([v, l]) => `<button class="${(aqUS() ? 'gal' : 'L') === v ? 'active' : ''}" onclick="aqSetUnit('unitVol','${v}')">${l}</button>`).join('')}</div></div>
+        ${aqSegHtml([['L', 'Litres, cm'], ['gal', 'Gallons, in']], aqUS() ? 'gal' : 'L', v => `aqSetUnit('unitVol','${v}')`)}</div>
       <div class="aq-setting aq-setting-seg"><span><b>Temperature</b></span>
-        <div class="aq-feed-sched">${[['C', '°C'], ['F', '°F']].map(([v, l]) => `<button class="${(aqFahr() ? 'F' : 'C') === v ? 'active' : ''}" onclick="aqSetUnit('unitTemp','${v}')">${l}</button>`).join('')}</div></div>
+        ${aqSegHtml([['C', '°C'], ['F', '°F']], aqFahr() ? 'F' : 'C', v => `aqSetUnit('unitTemp','${v}')`)}</div>
     </div>
     <div class="aq-card">
       <div class="aq-card-title">Living tank</div>
@@ -315,9 +314,9 @@ function aqOpenHolidaySheet() {
  *   'feeder' → an auto feeder or holiday block: one gentle line of common hobby practice
  */
 const AQ_HOLIDAY_FEEDING = [
-  ['sitter', '👋', 'A friend or neighbour'],
-  ['fast', '🌙', 'No one: a few days off'],
-  ['feeder', '⚙️', 'An auto feeder or holiday block'],
+  ['sitter', 'A friend or neighbour', 'Make them a simple sheet: what to feed each day and when to call you'],
+  ['fast', 'No one: a few days off', 'Feeding counts as a fast day while you\'re away, so nothing shows as missed'],
+  ['feeder', 'An auto feeder or holiday block', 'Feeding happens on its own while you\'re away'],
 ];
 function aqHolidayFeeding() { const t = AQ_STATE.tanks.find(x => x.holidayFeeding); return t ? t.holidayFeeding : null; }
 function aqSetHolidayFeeding(v) {
@@ -327,15 +326,12 @@ function aqSetHolidayFeeding(v) {
 function _aqHolidayFeedingHtml() {
   const who = aqHolidayFeeding();
   const note = who === 'sitter' ? `
-      <div class="aq-hint">Make them a simple one-page guide: what to feed each day, a quick look at the tank and when to call you.</div>
       <button class="aq-btn-ghost aq-wide-btn" onclick="aqOpenSitterSheet()">${(aqSitterSaved() || {}).current ? 'Open' : 'Make'} their fish-sitter sheet</button>`
-    : who === 'fast' ? `
-      <div class="aq-hint">While you're away, feeding counts as a fast day in every tank, so nothing shows as missed.</div>`
     : who === 'feeder' ? `
       <div class="aq-hint aq-holiday-tip">Common hobby practice: many keepers find a few days without food safer than a holiday block or auto feeder, which can leave too much food in the water. If you use a feeder, a trial run on its lowest setting for a week before you go helps.</div>` : '';
   return `
     <div class="aq-form-label">Who's feeding them?</div>
-    <div class="aq-holiday-who">${AQ_HOLIDAY_FEEDING.map(([id, icon, l]) => `<button class="aq-course-where-opt${who === id ? ' active' : ''}" aria-pressed="${who === id}" onclick="aqSetHolidayFeeding('${id}')">${icon} ${l}</button>`).join('')}</div>
+    ${aqRadioRowsHtml(AQ_HOLIDAY_FEEDING, who, id => `aqSetHolidayFeeding('${id}')`)}
     ${note}`;
 }
 function aqRenderHolidaySheet() {

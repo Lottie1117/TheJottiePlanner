@@ -348,7 +348,7 @@ function _aqSettleRunHtml(run) {
       <div class="aq-settle-done-icon">🎉</div>
       <div class="aq-settle-done-title">All settled in!</div>
       <div class="aq-hint">${aqEsc(run.who.length ? run.who.join(', ') : 'Your new arrivals')} · ${(m => m < 1 ? 'under a minute' : aqSettleTimeTxt(m))(Math.round((Date.now() - run.startedAt) / 60000))}</div>
-      <button class="aq-btn-primary aq-wide-btn" onclick="aqSettleLog()">Log it in History</button>
+      <button class="aq-btn-primary aq-wide-btn" onclick="aqSettleLog()">Log it in the journal</button>
       <button class="aq-btn-ghost aq-wide-btn" onclick="aqSettleStop()">Close without logging</button>
     </div>`;
   const s = run.steps[run.i], up = run.endsAt && Date.now() >= run.endsAt;

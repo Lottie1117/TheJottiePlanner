@@ -59,7 +59,7 @@ function _aqIdealRowsHtml(tank) {
       return `
         <div class="aq-ideal-row off">
           <div class="aq-ideal-head"><b>${p.label}</b>${aqParamUnit(p) ? ` <span>${aqParamUnit(p)}</span>` : ''}
-            <button class="aq-link-btn" onclick="aqSetIdeal('${tank.id}','${p.id}',[${smin},${smax}])">+ Set range</button></div>
+            <button class="aq-link-btn" onclick="aqSetIdeal('${tank.id}','${p.id}',[${smin},${smax}])">＋ Set range</button></div>
         </div>`;
     }
     const pct = v => ((v - smin) / (smax - smin) * 100).toFixed(1);

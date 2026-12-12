@@ -143,12 +143,13 @@ function aqRenderGuide() {
   chips.classList.add('aq-guide-groups');
   const grid = _aqGuideGridNow();
   const tileHtml = sp => `
-      <button type="button" class="aq-guide-tile" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
-        <span class="aq-guide-tile-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}${inTank[sp[0]] ? `<span class="aq-count-badge">${inTank[sp[0]]}</span>` : ''}</span>
-        <span class="aq-guide-tile-name">${aqEsc(sp[0])}</span>
+      <div class="aq-fish-tile aq-guide-tile" role="button" tabindex="0" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
+        ${inTank[sp[0]] ? `<span class="aq-fish-tile-count">${inTank[sp[0]]}</span>` : ''}
+        <div class="aq-fish-tile-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🐟</span>'}</div>
+        <div class="aq-fish-tile-name">${aqEsc(sp[0])}</div>
         ${_aqTempPill(sp[5])}
-      </button>`;
-  el.innerHTML = (list.length ? (grid ? `<div class="aq-guide-grid">${list.map(tileHtml).join('')}</div>` : list.map(sp => `
+      </div>`;
+  el.innerHTML = (list.length ? (grid ? `<div class="aq-fish-tiles aq-guide-grid">${list.map(tileHtml).join('')}</div>` : list.map(sp => `
       <div class="aq-guide-row" onclick="aqShowSpecies(${AQ_SPECIES.indexOf(sp)})">
         <div class="aq-guide-art">${aqSpeciesArt(sp) ? `<img src="${aqSpeciesArt(sp)}" alt="" loading="lazy">` : ''}</div>
         <div class="aq-guide-main">
@@ -231,11 +232,12 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
   if (_aqPlantFiltersOpen) { el.innerHTML = ''; return; }
   const grid = _aqGuideGridNow();
   const tileHtml = p => `
-      <button type="button" class="aq-guide-tile" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
-        <span class="aq-guide-tile-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : aqIcon('leaf')}${have[p[0]] ? `<span class="aq-count-badge">${have[p[0]]}</span>` : ''}</span>
-        <span class="aq-guide-tile-name">${aqEsc(p[0])}</span>
+      <div class="aq-fish-tile aq-plant-tile aq-guide-tile" role="button" tabindex="0" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
+        ${have[p[0]] ? `<span class="aq-fish-tile-count">${have[p[0]]}</span>` : ''}
+        <div class="aq-fish-tile-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : '<span class="aq-fish-tile-none">🌿</span>'}</div>
+        <div class="aq-fish-tile-name">${aqEsc(p[0])}</div>
         ${_aqLevelPill(p[2].level)}
-      </button>`;
+      </div>`;
   const row = p => grid ? tileHtml(p) : `
       <div class="aq-guide-row" onclick="aqShowPlant(${AQ_PLANTS.indexOf(p)})">
         <div class="aq-guide-art aq-plant-art">${aqPlantArt(p) ? `<img src="${aqPlantArt(p)}" alt="" loading="lazy">` : aqIcon('leaf')}</div>
@@ -247,7 +249,7 @@ function _aqRenderPlantList(el, chips, tank, q, raw) {
       </div>`;
   const groups = by === 'az' || q ? [[null, list]] : aqPlantGroupBy(list, by);
   el.innerHTML = `${list.length ? `<div class="aq-pl-count">${list.length} of ${AQ_PLANTS.length} plants</div>` : ''}`
-    + (list.length ? groups.map(([label, items]) => `${label ? `<div class="aq-pl-group">${aqEsc(label)} <span>${items.length}</span></div>` : ''}${grid ? `<div class="aq-guide-grid">${items.map(row).join('')}</div>` : items.map(row).join('')}`).join('')
+    + (list.length ? groups.map(([label, items]) => `${label ? `<div class="aq-pl-group">${aqEsc(label)} <span>${items.length}</span></div>` : ''}${grid ? `<div class="aq-fish-tiles aq-guide-grid">${items.map(row).join('')}</div>` : items.map(row).join('')}`).join('')
       : (tank && q ? '' : `<div class="aq-empty-line" style="padding:14px 2px">No plants match${active.length ? ' — <span class="aq-link" onclick="aqClearPlantFilters()">clear filters</span>' : ''}</div>`))
     + _aqAddAnywayHtml('plants', tank, q, raw, AQ_PLANTS.flatMap(p => [p[0], ...p[1]]));
 }

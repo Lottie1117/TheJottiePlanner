@@ -162,7 +162,7 @@ function aqOpenProductSheet(editId, presetType) {
   _aqProductEditId = editId || null;
   const p = editId && aqProductById(editId);
   const tank = aqTankById(_aqOpenTankId), cond = aqConditioner(tank);
-  _aqOpenSheet('aquarium-product', p ? 'Edit care product' : 'Add a care product');
+  _aqOpenSheet('aquarium-product', p ? 'Edit care product' : 'Add care product');
   document.getElementById('aq-pr-type').innerHTML = AQ_PRODUCT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${t.label}</option>`).join('');
   document.getElementById('aq-pr-unit').innerHTML = AQ_DOSE_UNITS.map(u => `<option value="${u.id}">${u.many}</option>`).join('');
   document.getElementById('aq-pr-name').value = p ? p.name : '';
@@ -290,7 +290,7 @@ function aqOpenDoseSheet(productId, wcLitres) {
   if (!p) return;
   const tank = aqTankById(_aqOpenTankId);
   Object.assign(_aqDose, { productId, wcLitres: wcLitres || 0, choice: wcLitres ? 'wc' : _aqDoseDefault(tank ? aqVolumeLitres(tank) : 0) });
-  _aqOpenSheet('aquarium-dose', `${aqProductType(p).icon} ${p.name}`);
+  _aqOpenSheet('aquarium-dose', p.name);
   aqRenderDose();
 }
 

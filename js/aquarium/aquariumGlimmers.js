@@ -26,7 +26,7 @@ function aqOpenGlimmerSheet(opts) {
   const entry = opts && opts.id ? (_aqLogs.glimmers || []).find(g => g.id === opts.id) : null;
   _aqGlim = { id: entry ? entry.id : null, entry, blob: null, previewUrl: null, removePhoto: false,
               fish: new Set(entry ? entry.fish || [] : opts && opts.fish ? [opts.fish] : []) };
-  _aqOpenSheet('aquarium-glimmer', entry ? '✨ Edit glimmer' : '✨ New glimmer');
+  _aqOpenSheet('aquarium-glimmer', entry ? 'Edit glimmer' : 'New glimmer');
   _aqRenderGlimmerSheet();
 }
 

@@ -44,7 +44,7 @@ function aqToolsHtml(tank) {
   }
   return `
     <div class="aq-setup-hdr">
-      <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Back to tank</button>
+      <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Tank</button>
       <div class="aq-setup-title">Tools</div>
     </div>
     ${_aqToolTilesHtml(tank)}`;
@@ -116,7 +116,7 @@ function aqRoomToolsHtml() {
   if (_aqToolPicking) {
     return `
       <div class="aq-setup-hdr">
-        <button class="aq-link-btn" onclick="aqCloseRoomTools()">‹ My Fish Room</button>
+        <button class="aq-link-btn" onclick="aqCloseRoomTools()">‹ Fish Room</button>
         <div class="aq-setup-title">${AQ_TOOL_NAMES[_aqToolPicking] || 'Tools'}</div>
       </div>
       <div class="aq-card">
@@ -132,7 +132,7 @@ function aqRoomToolsHtml() {
   }
   return `
     <div class="aq-setup-hdr">
-      <button class="aq-link-btn" onclick="aqCloseRoomTools()">‹ My Fish Room</button>
+      <button class="aq-link-btn" onclick="aqCloseRoomTools()">‹ Fish Room</button>
       <div class="aq-setup-title">Toolbox</div>
     </div>
     ${_aqToolTilesHtml(null)}`;
