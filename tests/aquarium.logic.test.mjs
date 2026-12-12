@@ -793,21 +793,39 @@ test('card stats are just for fun but always the same for the same fish', () => 
 });
 
 // ── Water summary ─────────────────────────────────────────────────
-test("how's the water: calm when in range, gentle for nitrate, alert only for ammonia/nitrite", () => {
+test("how's the water: the states, in order, using only the user's ranges", () => {
   const { aq } = load();
   const ideal = { nitrate: [0, 20], ammonia: [0, 0], ph: [6.5, 7.5] };
-  const now = ts(Date.now());
-  assert.equal(aq.aqWaterSummary(tank60({})).title, 'No tests yet');
-  assert.equal(aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 10, ph: 7 } })).tone, 'calm');
+  const now = ts(Date.now()), day = 86400000;
+  const first = aq.aqWaterSummary(tank60({}));
+  assert.equal(first.title, 'No tests yet');
+  assert.equal(first.action, 'test');
+  const calm = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 10, ph: 7 } }));
+  assert.equal(calm.tone, 'calm');
+  assert.equal(calm.title, 'All in your range');
+  assert.equal(calm.action, null);
+  // nitrate above range: says the value against the range, and how big a water change
   const n = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 40 } }));
   assert.equal(n.tone, 'gentle');
-  assert.match(n.title, /Nitrate's a little high/);
-  assert.ok(n.wc && n.wc.percent > 0);
-  const am = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, ammonia: 0.5 } }));
-  assert.equal(am.tone, 'alert');
+  assert.equal(n.title, 'Nitrate is outside your range');
+  assert.match(n.lines[0], /Nitrate is 40 ppm · your range is up to 20 ppm/);
+  assert.equal(n.action, 'wc');
+  assert.match(n.sub, new RegExp(`about ${n.wc.percent}%`));
+  assert.equal(aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, ammonia: 0.5 } })).tone, 'alert');
+  // pH: just says so, no water change
   const ph = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, ph: 8.4, nitrate: 5 } }));
-  assert.equal(ph.tone, 'gentle');
-  assert.match(ph.title, /pH is a little outside your range/);
+  assert.equal(ph.title, 'pH is outside your range');
+  assert.match(ph.lines[0], /pH is 8.4 · your range is 6.5–7.5/);
+  assert.equal(ph.action, null);
+  // a water change after that test: test again tomorrow
+  const after = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: ts(Date.now() - 3600000), nitrate: 40 }, lastWaterChange: { at: now } }));
+  assert.equal(after.title, 'You did a water change today');
+  assert.match(after.sub, /Test again tomorrow/);
+  assert.equal(after.action, 'test');
+  // off, over a week old and no water change since: test again first
+  const old = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: ts(Date.now() - 9 * day), nitrate: 40 } }));
+  assert.match(old.title, /Your last test was/);
+  assert.equal(old.action, 'test');
   assert.equal(aq.aqWaterSummary(tank60({ lastParams: { at: now, nitrate: 5 } })).setRanges, true);
 });
 

@@ -105,12 +105,12 @@ function aqCompleteTask(tankId, taskId, at) {
 }
 
 
-function aqAddTask(tankId, label) {
+function aqAddTask(tankId, label, freqDays) {
   const tank = aqTankById(tankId);
   const order = tank ? Object.keys(tank.tasks || {}).length : 0;
   const id = 't' + Date.now().toString(36);
   return aqUpdateTank(tankId, {
-    [`tasks.${id}`]: { icon: '🔧', label, link: null, order, freqDays: null,
+    [`tasks.${id}`]: { icon: '🔧', label, link: null, order, freqDays: Number(freqDays) > 0 ? Math.round(Number(freqDays)) : null,
                        lastDone: null, lastDoneBy: null, remindedFor: null },
   });
 }
@@ -528,36 +528,76 @@ function aqWaterHealth(tank) {
 }
 
 /**
- * "How's the water?" in plain words, for the top of the Water tab:
- *   { tone: 'calm' | 'gentle' | 'alert' | 'none', icon, title, sub, wc: advice|null, setRanges }
- * Only ammonia or nitrite above range is 'alert'; everything else stays gentle.
+ * "How's the water?" in plain words — the Water tab card and the Tank tab note both use this,
+ * so they never disagree. Checked in this order:
+ *   cycling · no tests · water change since an off test ("test again") · off and over a week old
+ *   ("test again") · ammonia / nitrite / nitrate above range (water change, with amount) ·
+ *   anything else outside range (just says so) · test due · no ranges · all in range.
+ * Returns { tone: 'calm'|'gentle'|'alert'|'none', title, sub, lines: [string], action: 'test'|'wc'|null,
+ *           wc: advice|null, off: [{ param, value, range }], setRanges }
+ * The app never advises beyond the user's own ranges and tap water.
  */
+const _aqWsN = v => Math.round(Number(v) * 100) / 100;
+function _aqWsUnit(p) { const u = aqParamUnit(p); return !u ? '' : u[0] === '°' ? u : ' ' + u; }
+function _aqWsVal(p, v) { return `${_aqWsN(aqParamVal(p, v))}${_aqWsUnit(p)}`; }
+function _aqWsRange(p, r) {
+  return r[0] <= 0 ? `up to ${_aqWsVal(p, r[1])}` : `${_aqWsN(aqParamVal(p, r[0]))}–${_aqWsVal(p, r[1])}`;
+}
+function _aqWsList(names) { return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0]; }
+
+/** Readings in the latest test outside the tank's ranges (ammonia / nitrite count above 0 with no range set). */
+function aqWaterOff(tank) {
+  const lp = tank && tank.lastParams;
+  if (!lp) return [];
+  return AQ_PARAMS.map(param => {
+    const raw = lp[param.id], v = Number(raw);
+    if (raw == null || raw === '' || isNaN(v)) return null;
+    const range = aqIdeal(tank, param.id) || (param.toxic ? [0, 0] : null);
+    if (!range || (v >= range[0] && v <= range[1])) return null;
+    return { param, value: v, range, above: v > range[1] };
+  }).filter(Boolean);
+}
+
 function aqWaterSummary(tank) {
   const lp = tank && tank.lastParams;
   const ago = lp && lp.at && typeof aqDaysAgo === 'function' ? aqDaysAgo(lp.at) : '';
-  const tested = ago ? `Tested ${ago}` : '';
   const hasRanges = !!(tank && tank.ideal && Object.keys(tank.ideal).length);
-  const base = { wc: null, setRanges: !hasRanges };
+  const base = { wc: null, setRanges: !hasRanges, lines: [], action: null, off: [] };
   if (typeof aqIsCycling === 'function' && aqIsCycling(tank))
-    return { ...base, tone: 'gentle', icon: '🔄', title: `Cycling · day ${aqCycleDay(tank)}`, sub: 'The cycle card below shows how it\'s going' };
-  if (!lp || !lp.at) return { ...base, tone: 'none', icon: '🧪', title: 'No tests yet', sub: 'Log a test whenever you\'re ready' };
-  const a = aqWaterChangeAdvice(tank);
-  if (a) {
-    const toxic = a.reasons.filter(r => r.param.toxic), names = a.reasons.map(r => r.param.label);
-    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
-    const how = a.percent ? `A water change of about ${a.percent}% would help` : 'Your tap water is about the same, so a water change won\'t bring it down much';
-    if (toxic.length) return { ...base, tone: 'alert', icon: '💧', title: `${list} ${names.length > 1 ? 'are' : 'is'} showing`, sub: `${how} · ${tested.toLowerCase()}`, wc: a };
-    return { ...base, tone: 'gentle', icon: '💧', title: `${list}'s a little high`, sub: `${how} · ${tested.toLowerCase()}`, wc: a };
+    return { ...base, tone: 'gentle', title: `Cycling · day ${aqCycleDay(tank)}`, sub: 'The cycle card below shows how it\'s going' };
+  if (!lp || !lp.at) return { ...base, tone: 'none', title: 'No tests yet', sub: 'Log your first test whenever you\'re ready', action: 'test' };
+  const off = aqWaterOff(tank);
+  const names = off.map(o => o.param.label), list = off.length ? _aqWsList(names) : '';
+  const isAre = names.length > 1 ? 'were' : 'was';
+  const toxic = off.some(o => o.param.toxic && o.above);
+  const wcAt = tank.lastWaterChange && tank.lastWaterChange.at;
+  if (off.length && wcAt && wcAt.toMillis() >= lp.at.toMillis()) {
+    const today = new Date(wcAt.toMillis()).toDateString() === new Date().toDateString();
+    const wcAgo = typeof aqDaysAgo === 'function' ? aqDaysAgo(wcAt) : '';
+    return { ...base, off, tone: 'gentle', action: 'test',
+      title: today ? 'You did a water change today' : `You did a water change ${wcAgo}`.trim(),
+      sub: today ? 'Test again tomorrow to see if it helped' : 'Test again to see if it helped' };
   }
-  const off = hasRanges ? AQ_PARAMS.filter(p => ['warn', 'bad'].includes(aqParamStatus(tank, p, lp[p.id]))) : [];
+  if (off.length && Date.now() - lp.at.toMillis() >= 7 * 86400000)
+    return { ...base, off, tone: 'gentle', action: 'test', title: `Your last test was ${ago}`,
+      sub: `${list} ${isAre} outside your range then. Test again to see where it is now` };
   if (off.length) {
-    const names = off.map(p => p.label);
-    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
-    return { ...base, tone: off.some(p => p.toxic) ? 'alert' : 'gentle', icon: '🌊', title: `${list} ${names.length > 1 ? 'are' : 'is'} a little outside your range`, sub: tested };
+    const a = aqWaterChangeAdvice(tank);
+    const lines = off.map(o => {
+      const line = `${o.param.label} is ${_aqWsVal(o.param, o.value)} · your range is ${_aqWsRange(o.param, o.range)}`;
+      const stuck = a && a.reasons.find(r => r.param.id === o.param.id && r.stuck);
+      if (stuck) return `${line}. Your tap water is ${_aqWsVal(o.param, stuck.tap)}, so a water change won't bring it down`;
+      const tap = !o.param.toxic && !AQ_WC_ADVICE_PARAMS.includes(o.param.id) && typeof aqTapValue === 'function' ? aqTapValue(o.param.id) : null;
+      return tap != null ? `${line} · your tap water is ${_aqWsVal(o.param, tap)}` : line;
+    });
+    const title = `${list} ${names.length > 1 ? 'are' : 'is'} outside your range`;
+    if (a && a.percent) return { ...base, off, lines, wc: a, tone: toxic ? 'alert' : 'gentle', action: 'wc', title,
+      sub: `A water change of about ${a.percent}% (${aqVolTxt(a.litres)}) should bring it back · tested ${ago}` };
+    return { ...base, off, lines, wc: a, tone: toxic ? 'alert' : 'gentle', title, sub: `Tested ${ago}` };
   }
-  if (aqTestDue(tank)) return { ...base, tone: 'gentle', icon: '🧪', title: 'Time for a test, when you\'re ready', sub: tested ? `Last ${tested.toLowerCase()}` : '' };
-  if (!hasRanges) return { ...base, tone: 'none', icon: '🧪', title: tested || 'Tested', sub: 'Set your ideal ranges so the app can keep an eye on things' };
-  return { ...base, tone: 'calm', icon: '✨', title: 'Looking good', sub: `All in range · ${tested.toLowerCase()}` };
+  if (aqTestDue(tank)) return { ...base, tone: 'gentle', action: 'test', title: 'Time for a test, when you\'re ready', sub: `Last tested ${ago}` };
+  if (!hasRanges) return { ...base, tone: 'none', title: `Tested ${ago}`, sub: 'Set your ideal ranges so the app can keep an eye on things' };
+  return { ...base, tone: 'calm', title: 'All in your range', sub: `Tested ${ago}` };
 }
 
 // ── Water change advice (from the latest test) ───────────────────
@@ -681,6 +721,7 @@ window._aqAdaptTestTask = _aqAdaptTestTask;
 window._aqCompleteLinked = _aqCompleteLinked;
 window.aqWaterHealth = aqWaterHealth;
 window.aqWaterSummary = aqWaterSummary;
+window.aqWaterOff = aqWaterOff;
 Object.assign(window, { aqSimpleDefaultKeep, aqTaskQuiet, aqCareTasks, aqSetSimple, aqWeekAhead });
 window.aqLogFeed = aqLogFeed;
 window.aqUndoFeed = aqUndoFeed;

@@ -163,12 +163,32 @@ function aqTaskMenuHide(hide) {
   AQ_HOST.toast(hide ? `${task.label} hidden — tap Arrange to bring it back` : `${task.label} is back`);
 }
 
-async function aqAddTaskPrompt() {
-  const label = await AQ_HOST.prompt('What needs doing?', { title: 'New maintenance task', placeholder: 'e.g. Clean heater' });
-  if (label && _aqOpenTankId) aqAddTask(_aqOpenTankId, label);
+/** New task: a name, and how often it comes round (optional — left blank, it never sends reminders). */
+const AQ_TASK_FREQ_QUICK = [[7, 'Weekly'], [14, 'Every 2 weeks'], [30, 'Monthly']];
+function aqAddTaskPrompt() {
+  if (!_aqOpenTankId) return;
+  _aqOpenSheet('aquarium-task', 'New task');
+  document.getElementById('aq-task-sheet').innerHTML = `
+    <div class="aq-form-label">What needs doing?</div>
+    <input type="text" id="aq-nt-label" placeholder="e.g. Clean heater" maxlength="40">
+    <div class="aq-form-label">How often? <span class="aq-opt">(optional)</span></div>
+    <div class="aq-nt-freq">Every <input type="number" id="aq-nt-days" min="1" max="365" inputmode="numeric" placeholder="–" aria-label="Every how many days"> days</div>
+    <div class="aq-chart-pills aq-nt-quick">${AQ_TASK_FREQ_QUICK.map(([d, l]) => `<button type="button" class="aq-chart-pill" onclick="aqNewTaskFreq(${d})">${l}</button>`).join('')}</div>
+    <div class="aq-hint">Leave it blank and the task won't send reminders. You can set it later by holding the task.</div>
+    <button class="aq-btn-primary aq-wide-btn" onclick="aqSaveNewTask()">Add task</button>`;
+  setTimeout(() => { const i = document.getElementById('aq-nt-label'); if (i) i.focus(); }, 250);
 }
-
-
+function aqNewTaskFreq(d) {
+  const i = document.getElementById('aq-nt-days'); if (i) i.value = d;
+  document.querySelectorAll('.aq-nt-quick .aq-chart-pill').forEach(b => b.classList.toggle('active', b.getAttribute('onclick') === `aqNewTaskFreq(${d})`));
+}
+function aqSaveNewTask() {
+  const label = (document.getElementById('aq-nt-label').value || '').trim();
+  if (!label) { AQ_HOST.toast('Give the task a name'); return; }
+  const days = parseInt(document.getElementById('aq-nt-days').value, 10);
+  AQ_HOST.closeSheet();
+  aqAddTask(_aqOpenTankId, label, days > 0 ? Math.min(days, 365) : null);
+}
 
 function aqTankMenuCycle() {
   const tank = aqTankById(_aqOpenTankId);
@@ -190,5 +210,5 @@ async function aqTankMenuDelete() {
 }
 
 Object.assign(window, {
-  aqTickTask, aqTaskPress, aqTaskDragStart, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuMove, aqTaskMenuHide, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt, aqTankMenuDelete, aqTankMenuCycle,
+  aqTickTask, aqTaskPress, aqTaskDragStart, aqOpenTaskMenu, aqCloseTaskMenu, aqTaskMenuMove, aqTaskMenuHide, aqTaskMenuFrequency, aqTaskMenuRename, aqTaskMenuDelete, aqAddTaskPrompt, aqNewTaskFreq, aqSaveNewTask, aqTankMenuDelete, aqTankMenuCycle,
 });
