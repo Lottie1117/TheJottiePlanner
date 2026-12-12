@@ -2140,3 +2140,9 @@ html.dark { --aq-box: rgba(110, 200, 200, 0.1); --aq-box-b: rgba(130, 210, 210, 
 .aq-line-link-i .aq-ico { width: 20px; height: 20px; color: var(--sg-aqua-t, var(--aq-blue)); vertical-align: middle; }
 .aq-line-link-t { flex: 1; }
 .aq-line-link-t b { font-weight: 700; }
+/* Fish drawer: male / female counts */
+.aq-sex-box { margin-bottom: 4px; }
+.aq-sex-row { padding: 6px 0; }
+.aq-stepper button:disabled { opacity: .35; cursor: default; }
+.aq-equip-tile .aq-fish-tile-art .aq-ico { width: 30px; height: 30px; color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-equip-icon .aq-ico { width: 22px; height: 22px; color: var(--sg-aqua-t, var(--aq-blue)); }
