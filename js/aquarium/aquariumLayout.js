@@ -835,7 +835,7 @@ function _aqSetupHtml(tank) {
   }).join('');
   return `
     <div class="aq-setup-hdr">
-      <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Back to tank</button>
+      <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Tank</button>
       <div class="aq-setup-title">Tank setup</div>
     </div>
 
@@ -887,7 +887,7 @@ function aqOpenEquipSheet(i) {
   document.getElementById('aq-equip-sheet').innerHTML = `
     <div class="aq-form-label">Type</div>
     <div class="aq-equip-types">${AQ_EQUIP_TYPES.map(([id, icon, l]) => `
-      <button class="aq-chart-pill${(e.type || 'filter') === id ? ' active' : ''}" data-type="${id}" onclick="aqPickEquipType(this)">${icon} ${l}</button>`).join('')}</div>
+      <button class="aq-chart-pill${(e.type || 'filter') === id ? ' active' : ''}" data-type="${id}" onclick="aqPickEquipType(this)">${l}</button>`).join('')}</div>
     <div id="aq-eq-strength-wrap"${(e.type || 'filter') === 'light' ? '' : ' style="display:none"'}>
       <div class="aq-form-label">How strong is it?</div>
       <div class="aq-equip-strength">${[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([id, l]) => `

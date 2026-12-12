@@ -2068,21 +2068,43 @@ html.dark { --aq-box: rgba(110, 200, 200, 0.1); --aq-box-b: rgba(130, 210, 210, 
 .aq-sup-due .aq-ico { width: 14px; height: 14px; }
 .aq-ico-emoji { line-height: 1; }
 
-/* Guides: tiles view (☰ / ▦ next to the search) */
+/* Guides: tiles view (☰ / ▦ next to the search) — the Residents tiles */
 .aq-guide-bar .aq-view-btn { flex: none; width: 46px; height: 46px; border-radius: var(--aq-r-md); border: 1px solid var(--sg-glass-b, var(--border)); background: var(--sg-glass, transparent); color: var(--sg-aqua-t, var(--text)); }
-.aq-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
-.aq-guide-tile {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 12px; text-align: center; cursor: pointer; font-family: inherit; color: var(--text);
-  border-radius: var(--aq-r-lg); background: var(--sg-glass, var(--card)); border: 1px solid var(--sg-glass-b, var(--border)); box-shadow: var(--sg-glow, none);
-}
-.aq-guide-tile-art {
-  position: relative; width: 100%; height: 112px; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden;
-  border-radius: var(--aq-r-md); background: var(--aq-box, var(--sg-foam, rgba(120, 180, 190, .12)));
-}
-.aq-guide-tile-art img { width: 100%; height: 100%; object-fit: contain; }
-.aq-guide-tile-art .aq-ico { width: 40px; height: 40px; color: var(--sg-aqua-t, var(--muted)); }
-.aq-guide-tile-art .aq-count-badge { position: absolute; top: 6px; right: 6px; }
-.aq-guide-tile-name { font-size: var(--aq-t-body); font-weight: 700; line-height: 1.25; }
+.aq-guide-grid { margin: 6px 0 10px; }
+.aq-guide-tile .aq-temp-pill, .aq-guide-tile .aq-level { margin-top: 2px; }
 .aq-guide-art .aq-ico { width: 26px; height: 26px; color: var(--sg-aqua-t, var(--muted)); }
-.aq-guide-tile-art.aq-plant-art img { max-height: 100%; }
 .aq-pl-filter-btn .aq-ico { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* One segmented bar: older .aq-feed-sched bars look the same as .aq-seg */
+#aquarium-section .aq-feed-sched, .aq-sheet .aq-feed-sched {
+  display: flex; gap: 4px; padding: 4px; border-radius: var(--aq-r-md);
+  background: var(--sg-glass, var(--bg)); border: 1px solid var(--sg-glass-b, var(--border));
+}
+#aquarium-section .aq-feed-sched button, .aq-sheet .aq-feed-sched button {
+  flex: 1; border: 0; background: transparent; border-radius: var(--aq-r-sm); min-height: 34px; padding: 6px 10px;
+  font: inherit; font-size: var(--aq-t-hint); font-weight: 600; color: var(--muted); cursor: pointer;
+}
+#aquarium-section .aq-feed-sched button.active, .aq-sheet .aq-feed-sched button.active { background: var(--sg-btn, var(--primary)); color: var(--sg-btn-t, #fff); }
+#aquarium-section .aq-period button { min-height: 28px; padding: 3px 8px; font-size: var(--aq-t-label); }
+.aq-setting-seg .aq-seg { flex-shrink: 0; min-width: 150px; }
+.aq-rem-mode { margin-bottom: 10px; }
+.aq-course-where .aq-sit-opt-txt b { margin-bottom: 0; }
+
+/* Fish Room tanks: the Residents card and tiles, two to a row so the living tank has room */
+.aq-room-tanks-card { padding-bottom: 12px; }
+.aq-tank-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aq-tank-tiles.one { grid-template-columns: 1fr; }
+.aq-tank-tile { padding: 8px 8px 10px; }
+.aq-tank-tile .aq-fish-tile-art { height: 116px; }
+.aq-tank-tiles.one .aq-tank-tile .aq-fish-tile-art { height: 180px; }
+.aq-tank-tile .aq-room-tank-view .aq-scene { width: min(100%, calc(116px * var(--ar, 1.6))); height: auto; aspect-ratio: var(--ar, 1.6); min-height: 0; border-radius: var(--aq-r-sm); }
+.aq-tank-tiles.one .aq-room-tank-view .aq-scene { width: min(100%, calc(180px * var(--ar, 1.6))); }
+.aq-tank-tile .aq-room-tank-view { flex: none; }
+.aq-tank-tile .aq-room-tank-view > *:not(.aq-scene) { max-height: 100%; }
+.aq-tank-tile .aq-fish-tile-name { font-size: var(--aq-t-body); }
+.aq-room-tanks-card .aq-sup-row:last-child { border-bottom: 0; }
+.aq-guide-tile .aq-temp-pill { font-size: var(--aq-t-label); padding: 2px 8px; }
+/* Supplies tiles: the Residents tile look (centred, same card and border) */
+.aq-sup-tile { align-items: center; text-align: center; background: var(--bg); border: 1px solid var(--border); padding: 12px 8px 10px; }
+.aq-sup-tile .aq-sup-tags { justify-content: center; }
+.aq-sup-tile-icon { font-size: 30px; }

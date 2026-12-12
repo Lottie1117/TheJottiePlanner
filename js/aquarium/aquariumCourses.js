@@ -66,13 +66,10 @@ const _aqCourseAmt = { vary: false, list: [] };
 function _aqCourseWhereHtml() {
   const here = aqTankById(_aqOpenTankId); if (!here) return '';
   const hospitals = AQ_STATE.tanks.filter(t => t.quarantine && t.id !== here.id);
-  const opt = (t, label) => `<button role="radio" aria-checked="${_aqCourseTank === t.id}" class="aq-course-where-opt${_aqCourseTank === t.id ? ' active' : ''}" onclick="aqCourseWhere('${t.id}')">${label}</button>`;
+  const opts = [[here.id, 'This tank', aqEsc(here.name || 'Tank')], ...hospitals.map(t => [t.id, aqEsc(t.name || 'Hospital tank'), 'Hospital tank'])];
   return `
     <div class="aq-form-label">Where are you treating?</div>
-    <div class="aq-course-where" role="radiogroup">
-      ${opt(here, `${aqEsc(aqTankIcon(here))} This tank · ${aqEsc(here.name || 'Tank')}`)}
-      ${hospitals.map(t => opt(t, `${aqEsc(t.name || 'Hospital tank')}`)).join('')}
-    </div>
+    ${aqRadioRowsHtml(opts, _aqCourseTank, id => `aqCourseWhere('${id}')`, 'aq-course-where')}
     ${hospitals.length ? '' : `<button class="aq-link-btn aq-course-hospital" onclick="aqCourseNewHospital()">＋ Set up a hospital tank</button>`}`;
 }
 

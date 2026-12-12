@@ -47,7 +47,7 @@
     <input type="checkbox" id="aq-f-cycle">
     <span>It's a new tank — track its cycle<small>Guides you from setup to safe-for-fish, step by step, from your test results.</small></span>
   </label>
-  <button class="aq-btn-primary" id="aq-f-save" onclick="aqSubmitTankForm()">Save Tank</button>
+  <button class="aq-btn-primary" id="aq-f-save" onclick="aqSubmitTankForm()">Save</button>
 </template>
 
 <template id="bs-tpl-aquarium-glimmer">
@@ -64,7 +64,7 @@
   <div class="aq-form-preview" id="aq-wc-litres"></div>
   <div id="aq-wc-cond"></div>
   <textarea id="aq-wc-notes" placeholder="Notes (optional)"></textarea>
-  <button class="aq-btn-primary" id="aq-wc-save" onclick="aqSubmitWaterChange()">Save Water Change</button>
+  <button class="aq-btn-primary" id="aq-wc-save" onclick="aqSubmitWaterChange()">Log water change</button>
   <button class="aq-btn-ghost aq-delete-entry" id="aq-wc-delete" onclick="aqDeleteEditing()" style="display:none">Delete entry</button>
 </template>
 
@@ -154,7 +154,7 @@
   <input type="date" id="aq-p-date">
   <div class="aq-p-grid" id="aq-p-fields"></div>
   <textarea id="aq-p-notes" placeholder="Notes (optional)"></textarea>
-  <button class="aq-btn-primary" id="aq-p-save" onclick="aqSubmitParams()">Save Results</button>
+  <button class="aq-btn-primary" id="aq-p-save" onclick="aqSubmitParams()">Log test</button>
   <button class="aq-btn-ghost aq-delete-entry" id="aq-p-delete" onclick="aqDeleteEditing()" style="display:none">Delete entry</button>
 </template>
 
@@ -167,7 +167,7 @@
   </div>
   <div class="aq-form-label" id="aq-de-litres-label">For how many litres</div>
   <input type="number" inputmode="decimal" min="0" step="any" id="aq-de-litres" aria-label="Litres">
-  <button class="aq-btn-primary" onclick="aqSubmitDoseEdit()">Save Changes</button>
+  <button class="aq-btn-primary" onclick="aqSubmitDoseEdit()">Save changes</button>
   <button class="aq-btn-ghost aq-delete-entry" onclick="aqDeleteEditing()">Delete entry</button>
 </template>
 

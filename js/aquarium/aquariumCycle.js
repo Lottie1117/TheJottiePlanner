@@ -113,7 +113,7 @@ function aqCycleCardHtml(tank, readings) {
       <div class="aq-row">
         ${info.stage === 4
           ? `<button class="aq-btn-primary" onclick="aqCycleFinish('${tank.id}')">Mark as cycled</button>`
-          : `<button class="aq-btn-primary" onclick="aqOpenParamsSheet()">+ Log test results</button>`}
+          : `<button class="aq-btn-primary" onclick="aqOpenParamsSheet()">＋ Log a test</button>`}
       </div>
       <div class="aq-hint">Usually takes 4–8 weeks. Test every ${AQ_CYCLE_TEST_EVERY_DAYS} days — the dashboard will nudge you.
         <span class="aq-link" onclick="aqCycleStop('${tank.id}')">Stop tracking</span></div>

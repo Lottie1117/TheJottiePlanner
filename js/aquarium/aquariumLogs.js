@@ -70,7 +70,7 @@ const _aqWcVols = () => aqUS() ? [1, 2, 3, 5, 10] : [5, 10, 15, 20, 30];   // in
 
 function aqOpenWaterChangeSheet(percent, editing) {
   if (!editing) _aqEdit = null;
-  _aqOpenSheet('aquarium-wc', 'Log Water Change');
+  _aqOpenSheet('aquarium-wc', 'Log a water change');
   const e = _aqEdit && _aqEdit.entry;
   document.getElementById('aq-wc-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
   document.getElementById('aq-wc-notes').value = e ? (e.notes || '') : '';
@@ -218,7 +218,7 @@ let _aqParamsForTap = false;
 function aqOpenParamsSheet(opts) {
   if (!(opts && opts.edit)) _aqEdit = null;
   _aqParamsForTap = !!(opts && opts.tap);
-  _aqOpenSheet('aquarium-params', _aqParamsForTap ? 'Log Tap Water Test' : 'Log Test Results');
+  _aqOpenSheet('aquarium-params', _aqParamsForTap ? 'Log a tap water test' : 'Log a test');
   const e = _aqEdit && _aqEdit.entry;
   document.getElementById('aq-p-date').value = e ? _aqDateKey(e.at) : AQ_HOST.todayKey();
   document.getElementById('aq-p-fields').innerHTML = (_aqParamsForTap ? AQ_TAP_PARAMS : AQ_PARAMS).map(p => `
@@ -227,7 +227,7 @@ function aqOpenParamsSheet(opts) {
       <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}" value="${e && e[p.id] != null && e[p.id] !== '' ? aqEsc(aqParamVal(p, e[p.id])) : ''}">
     </label>`).join('');
   document.getElementById('aq-p-notes').value = e ? (e.notes || '') : '';
-  _aqFormMode('aq-p', e ? (_aqParamsForTap ? 'Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? 'Log Tap Water Test' : 'Log Test Results'),
+  _aqFormMode('aq-p', e ? (_aqParamsForTap ? 'Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? 'Log a tap water test' : 'Log a test'),
     e ? 'Save Changes' : 'Save Results');
 }
 
