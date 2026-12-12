@@ -197,8 +197,7 @@ function aqRenderTank() {
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) { aqCloseTank(); return; } // deleted elsewhere
   document.getElementById('aq-tank-title').textContent = `${aqTankIcon(tank)} ${tank.name || 'Tank'}`;
-  const vol = aqVolumeLitres(tank);
-  document.getElementById('aq-tank-volume').textContent = vol ? aqVolTxt(vol) : '';
+
   document.querySelectorAll('.aq-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === _aqTab));
 
   const body = document.getElementById('aq-tank-body');

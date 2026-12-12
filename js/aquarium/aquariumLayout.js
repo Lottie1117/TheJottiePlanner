@@ -136,8 +136,7 @@ const _AQ_COUNT_WORD = ['No', 'One', 'Two', 'Three'];
 function _aqTankTabHtml(tank) {
   const feeds = aqFeedsToday(tank), target = aqFeedTarget(tank);
   const tile = (onclick, icon, label, sub, cls, taskId) => `
-      <button class="aq-act${cls ? ' ' + cls : ''}" onclick="${onclick}"${taskId && _aqTasksEditing ? ` data-task-id="${taskId}" onpointerdown="aqTaskDragStart(event, this)"` : ' onpointerdown="aqTaskPress(event)"'}>
-        ${taskId && _aqTasksEditing ? '<span class="aq-act-grip" aria-hidden="true">⠿</span>' : ''}
+      <button class="aq-act${cls ? ' ' + cls : ''}" onclick="${onclick}"${_aqTasksEditing ? '' : ' onpointerdown="aqTaskPress(event)"'}>
         <span class="aq-act-icon">${aqIco(icon)}</span>
         <span class="aq-act-label">${aqEsc(label)}</span>
         <span class="aq-act-sub">${sub}</span>
@@ -150,53 +149,76 @@ function _aqTankTabHtml(tank) {
     : away && !feeds.count ? tile(`aqTankAction('feed')`, '🍤', 'Feed', 'Away', '')
     : fast ? tile(`aqTankAction('feed')`, '🍤', 'Feed', 'Fast day', 'done')
     : tile(`aqTankAction('feed')`, '🍤', 'Feed', (fed ? `Fed ${feeds.count} of ${target} ✓` : `${feeds.count} of ${target}`) + foods, fed ? 'done' : feeds.count ? 'done part' : 'due');
-  const today = [feedTile], later = [];
+  const today = [feedTile], later = [];   // later: [dueAt, tile] — shown after today's, soonest first
   let waiting = fed || fast || (away && !feeds.count) ? 0 : 1;
   aqTaskList(tank).forEach(t => {
     if (ed) { today.push(tile(`aqOpenTaskMenu('${t.id}')`, t.icon, t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing', t.id)); return; }
     if (aqTaskQuiet(tank, t)) return;
     const done = aqDoneToday(t), s = aqTaskStatus(t);
-    if (away && !done) { later.push(tile(`aqTankAction('${t.id}')`, t.icon, t.label, 'Paused', '')); return; }
+    if (away && !done) { later.push([Infinity, tile(`aqTankAction('${t.id}')`, t.icon, t.label, 'Paused', 'aq-act-later')]); return; }
     const isToday = done || s.state === 'due';
     if (isToday && !done) waiting++;
-    (isToday && s.state !== 'unscheduled' ? today : later).push(
-      tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), done ? 'done' : s.state === 'due' && t.lastDone ? 'due' : ''));
+    if (isToday && s.state !== 'unscheduled') today.push(tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), done ? 'done' : s.state === 'due' && t.lastDone ? 'due' : ''));
+    else later.push([s.dueAt || Infinity, tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), 'aq-act-later')]);
   });
   const dose = AQ_HOST.has('dosing') && !tank.hideDose && !tank.simple;
   if (ed) {
     if (AQ_HOST.has('dosing')) today.push(tile(`aqUpdateTank('${tank.id}', { hideDose: ${!tank.hideDose} })`, '🧴', 'Dose', tank.hideDose ? 'Hidden · tap to show' : 'Tap to hide', tank.hideDose ? 'editing aq-act-hidden' : 'editing'));
     today.push(tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'editing aq-act-add'));
-  } else if (dose) later.push(tile(`aqTankAction('dose')`, '🧴', 'Dose', aqProductsFor(tank).length ? 'When you need it' : 'Add a product', ''));
+  } else if (dose) later.push([Infinity, tile(`aqTankAction('dose')`, '🧴', 'Dose', aqProductsFor(tank).length ? 'When you need it' : 'Add a product', 'aq-act-later')]);
 
   const welcome = !ed && aqWelcomeBackDue(tank);
   const summary = ed ? '' : away ? 'Reminders are paused while you\'re away'
     : welcome || waiting > 3 ? 'Pick one, there\'s no rush'
     : waiting ? `${_AQ_COUNT_WORD[waiting]} small job${waiting === 1 ? '' : 's'} today`
     : today.length > 1 || fed ? 'All done. Enjoy your tank' : 'Nothing due today. Enjoy your tank';
-  // Coming up: the soonest scheduled job, then everything else on tap
-  const next = ed ? null : aqCareTasks(tank).filter(t => !aqDoneToday(t) && ['soon', 'ok'].includes(aqTaskStatus(t).state))
-    .sort((a, b) => aqTaskStatus(a).dueAt - aqTaskStatus(b).dueAt)[0];
-  const nextTxt = next ? `${aqEsc(next.label.charAt(0).toLowerCase() + next.label.slice(1))} ${aqTaskWord(next).replace(/^On /, 'on ').replace(/^In /, 'in ').replace('Tomorrow', 'tomorrow')}` : 'other jobs, whenever you like';
-
+  // One row: today's jobs first (as they are), then what's coming up, soonest first, on a plainer tile
+  const row = ed ? today : [...today, ...later.sort((x, y) => x[0] - y[0]).map(x => x[1]), tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'aq-act-later aq-act-add')];
   const timeline = typeof aqTimelineCardHtml === 'function' ? aqTimelineCardHtml(tank) : '';
   return `
     ${aqSceneOn() ? aqSceneHtml(tank) : timeline}
-    ${ed ? '' : _aqTogetherHtml(tank)}
+    ${ed ? '' : _aqTankInfoHtml(tank)}
     ${ed ? '' : _aqNotesHtml(tank)}
     ${aqCourseCardsHtml(tank)}
     <div class="aq-acts-head">
-      <div><div class="aq-acts-title">${ed ? 'Arrange tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
-      <button class="aq-icon-btn aq-text-btn${ed ? ' active' : ''}" onclick="aqToggleTasksEdit()" title="${ed ? 'Done arranging' : 'Arrange tasks'}" aria-label="${ed ? 'Done arranging' : 'Arrange tasks'}">${ed ? 'Done' : 'Arrange'}</button>
+      <div><div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
+      ${ed ? `<button class="aq-icon-btn aq-text-btn active" onclick="aqToggleTasksEdit()" title="Done editing" aria-label="Done editing">Done</button>` : ''}
     </div>
-    <div class="aq-acts">${today.join('')}</div>
-    ${!ed && later.length ? `
-    <button class="aq-coming-up" onclick="aqToggleComingUp()" aria-expanded="${_aqUpOpen}">
-      <span class="aq-coming-up-i">${aqIcon('calendar')}</span><span class="aq-coming-up-t"><b>Coming up</b> · ${nextTxt}</span>
-      <span class="aq-coming-up-n">${_aqUpOpen ? 'Hide' : `${later.length} ›`}</span>
-    </button>
-    ${_aqUpOpen ? `<div class="aq-acts aq-acts-later">${later.join('')}</div>` : ''}` : ''}
-    <div class="aq-hint aq-acts-hint">${ed ? 'Drag a task to move it. Tap it to set how often it\'s due, rename, hide or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to tick off · tap again to undo · hold to edit'}</div>
-    ${aqSceneOn() && !ed ? timeline : ''}`;
+    <div class="aq-acts${ed ? '' : ' aq-acts-row'}">${row.join('')}</div>
+    <div class="aq-hint aq-acts-hint">${ed ? 'Tap a task to set how often it\'s due, rename, hide or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to tick off · tap again to undo · hold to edit'}</div>
+    ${ed ? '' : `
+    <div class="aq-room-sec aq-tank-tools-h">Tools</div>
+    ${typeof _aqToolTilesHtml === 'function' ? _aqToolTilesHtml(tank) : ''}
+    ${aqSceneOn() ? _aqTimelineLinkHtml() : ''}`}`;
+}
+
+/** One thin line of the tank's key facts. Tap it for Tank setup. */
+function _aqTankInfoHtml(tank) {
+  const vol = aqVolumeLitres(tank);
+  const count = k => (tank[k] || []).reduce((n, x) => n + (Number(x.qty) || 1), 0);
+  const fish = count('fish'), plants = count('plants');
+  const since = typeof aqTankSince === 'function' && aqTankSince(tank);
+  const bits = [
+    tank.lengthCm && tank.widthCm && tank.heightCm ? `${aqLenNum(tank.lengthCm)}×${aqLenNum(tank.widthCm)}×${aqLenNum(tank.heightCm)} ${aqLenUnit()}` : '',
+    vol ? aqVolTxt(vol) : '',
+    fish ? `${fish} fish` : '', plants ? `${plants} plant${plants === 1 ? '' : 's'}` : '',
+    since ? aqAgeTxt(since) : '',
+  ].filter(Boolean);
+  if (!bits.length) return '';
+  return `<button class="aq-tank-info" onclick="aqSetTab('setup')" aria-label="Tank details: ${aqEsc(bits.join(', '))}">
+      <span>${bits.map(b => `<span class="aq-tank-info-bit">${aqEsc(b)}</span>`).join('<i aria-hidden="true">·</i>')}</span><span class="aq-sup-chev" aria-hidden="true">›</span></button>`;
+}
+
+/** The photo timeline lives in the Journal; a quick way there from the Tank tab. */
+function _aqTimelineLinkHtml() {
+  const n = typeof aqTlPhotos === 'function' ? aqTlPhotos().length : 0;
+  return `<button class="aq-line-link" onclick="aqOpenTimelineInJournal()">
+      <span class="aq-line-link-i">${aqIcon('camera')}</span><span class="aq-line-link-t"><b>My tank timeline</b>${n ? ` · ${n} photo${n === 1 ? '' : 's'}` : ' · add the first photo'}</span><span class="aq-sup-chev" aria-hidden="true">›</span></button>`;
+}
+function aqOpenTimelineInJournal() {
+  aqSetTab('history');
+  // The timeline is the first thing in the Journal: land on the tabs, with it just below
+  window.scrollTo(0, 0);
 }
 
 /** At most one prompt under the tank: the most useful thing to do next, in gentle words. */
@@ -702,6 +724,7 @@ function aqHistorySearch(v) {
 function _aqHistoryTabHtml(tank) {
   const pills = AQ_HISTORY_FILTERS.map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
   return `
+    ${aqSceneOn() && typeof aqTimelineCardHtml === 'function' ? aqTimelineCardHtml(tank) : ''}
     <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
     <div class="aq-hist-bar">
       <div class="aq-chart-pills aq-hist-pills">${pills}</div>
@@ -947,7 +970,7 @@ function aqNoSceneHtml(tank) {
   return `<div class="aq-noscene"><span class="aq-noscene-icon">${aqEsc(aqTankIcon(tank))}</span><span>${n ? `${n} fish` : 'No fish yet'}</span></div>`;
 }
 
-Object.assign(window, {
+Object.assign(window, { aqOpenTimelineInJournal,
   aqSaveFoods, aqSetFoodNudge, aqOpenFoodsSheet, aqRenderFoodsSheet, aqOpenFoodSheet, aqFoodSheetPick, aqFoodSheetSet, aqFoodSheetTank, aqSaveFoodSheet, aqDeleteFoodSheet, aqSupRowHtml,
   AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqOpenFeedSheet, aqToggleFood, aqFeedSelected, aqSetFastDay, aqEndHolidayAsk, aqStartHolidayFromSetup, aqAddFood, aqRemoveFood, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
   aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqFoodAge, aqUseByTxt, aqDeleteActivity, aqAskDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,

@@ -37,7 +37,7 @@ function aqToolsHtml(tank) {
   if (_aqToolView === 'courses' || _aqToolView === 'dosing') {
     return `
       <div class="aq-setup-hdr">
-        <button class="aq-link-btn" onclick="aqToolOpen(null)">‹ Tools</button>
+        <button class="aq-link-btn" onclick="aqSetTab('tank')">‹ Tank</button>
         <div class="aq-setup-title">${_aqToolView === 'courses' ? 'Medication courses' : 'Dose calculator'}</div>
       </div>
       ${_aqToolView === 'courses' ? _aqToolsCoursesHtml(tank) : aqDosingCardHtml(tank, _aqLogs.doses, '', '')}`;
@@ -68,8 +68,8 @@ function _aqToolTilesHtml(tank) {
   return `
     <div class="aq-tools aq-toolbox">
       ${tile(go('aqOpenSettle()', 'settle'), 'bubbles', 'Settling-in timer', 'Settling in', 'Bringing fish home', run ? 'Running' : '')}
-      ${AQ_HOST.has('dosing') ? tile(go("aqToolOpen('dosing')", 'dosing'), 'bottle', 'Dose calculator', 'Dosing', 'Any product, any amount of water', '') : ''}
-      ${AQ_HOST.has('dosing') ? tile(go("aqToolOpen('courses')", 'courses'), 'pill', 'Medication courses', 'Medication', 'Track a treatment', courses ? `${courses} running` : '') : ''}
+      ${AQ_HOST.has('dosing') ? tile(go("aqSetTab('tools', 'dosing')", 'dosing'), 'bottle', 'Dose calculator', 'Dosing', 'Any product, any amount of water', '') : ''}
+      ${AQ_HOST.has('dosing') ? tile(go("aqSetTab('tools', 'courses')", 'courses'), 'pill', 'Medication courses', 'Medication', 'Track a treatment', courses ? `${courses} running` : '') : ''}
       ${tile(go('aqOpenWaterChangeSheet()', 'wc'), 'drop', 'Water change', 'Water change', 'How much to take out', '')}
       ${tile('aqOpenHolidaySheet()', 'sun', 'Holiday mode', 'Holiday', 'Pause reminders while away', away ? `Until ${_aqDayTxt(away)}` : '')}
       ${tile(tank ? `aqOpenSitterSheet(['${tank.id}'])` : 'aqOpenSitterSheet()', 'clipboard', 'Fish-sitter sheet', 'Sitter sheet', 'For when you\'re away', sheet && sheet.current ? 'Saved' : '')}
