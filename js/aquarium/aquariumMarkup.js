@@ -132,6 +132,10 @@
   <div id="aq-course-sheet"></div>
 </template>
 
+<template id="bs-tpl-aquarium-task">
+  <div id="aq-task-sheet"></div>
+</template>
+
 <template id="bs-tpl-aquarium-equip">
   <div id="aq-equip-sheet"></div>
 </template>

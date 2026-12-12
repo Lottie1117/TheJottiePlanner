@@ -184,7 +184,7 @@ function _aqTankTabHtml(tank) {
       <div><div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
       ${ed ? `<button class="aq-icon-btn aq-text-btn active" onclick="aqToggleTasksEdit()" title="Done editing" aria-label="Done editing">Done</button>` : ''}
     </div>
-    <div class="aq-acts${ed ? '' : ' aq-acts-row'}">${row.join('')}</div>
+    <div class="aq-acts aq-acts-row">${row.join('')}</div>
     <div class="aq-hint aq-acts-hint">${ed ? 'Tap a task to set how often it\'s due, rename, hide or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to tick off · tap again to undo · hold to edit'}</div>
     ${ed ? '' : `
     <div class="aq-room-sec aq-tank-tools-h">Tools</div>
@@ -192,21 +192,24 @@ function _aqTankTabHtml(tank) {
     ${aqSceneOn() ? _aqTimelineLinkHtml() : ''}`}`;
 }
 
-/** One thin line of the tank's key facts. Tap it for Tank setup. */
+/** Tank info: the key facts as labelled pills. Tap for Tank setup. */
 function _aqTankInfoHtml(tank) {
   const vol = aqVolumeLitres(tank);
   const count = k => (tank[k] || []).reduce((n, x) => n + (Number(x.qty) || 1), 0);
   const fish = count('fish'), plants = count('plants');
   const since = typeof aqTankSince === 'function' && aqTankSince(tank);
   const bits = [
-    tank.lengthCm && tank.widthCm && tank.heightCm ? `${aqLenNum(tank.lengthCm)}×${aqLenNum(tank.widthCm)}×${aqLenNum(tank.heightCm)} ${aqLenUnit()}` : '',
-    vol ? aqVolTxt(vol) : '',
-    fish ? `${fish} fish` : '', plants ? `${plants} plant${plants === 1 ? '' : 's'}` : '',
-    since ? aqAgeTxt(since) : '',
-  ].filter(Boolean);
+    ['Size', tank.lengthCm && tank.widthCm && tank.heightCm ? `${aqLenNum(tank.lengthCm)}×${aqLenNum(tank.widthCm)}×${aqLenNum(tank.heightCm)} ${aqLenUnit()}` : ''],
+    ['Volume', vol ? aqVolTxt(vol) : ''],
+    ['Fish', fish ? String(fish) : ''], ['Plants', plants ? String(plants) : ''],
+    ['Age', since ? aqAgeTxt(since) : ''],
+  ].filter(b => b[1]);
   if (!bits.length) return '';
-  return `<button class="aq-tank-info" onclick="aqSetTab('setup')" aria-label="Tank details: ${aqEsc(bits.join(', '))}">
-      <span>${bits.map(b => `<span class="aq-tank-info-bit">${aqEsc(b)}</span>`).join('<i aria-hidden="true">·</i>')}</span><span class="aq-sup-chev" aria-hidden="true">›</span></button>`;
+  return `
+    <div class="aq-room-sec aq-tank-info-h">Tank info</div>
+    <button class="aq-tank-info" onclick="aqSetTab('setup')" aria-label="Tank info: ${aqEsc(bits.map(b => b.join(' ')).join(', '))}. Open tank setup">
+      ${bits.map(([l, v]) => `<span class="aq-tank-info-bit"><small>${l}</small>${aqEsc(v)}</span>`).join('')}
+    </button>`;
 }
 
 /** The photo timeline lives in the Journal; a quick way there from the Tank tab. */
@@ -229,17 +232,15 @@ function _aqNudgeHtml(tank) {
     </div>`;
   if (aqAway(tank)) return n('🏖', `<b>Away until ${_aqDayTxt(aqAway(tank))}</b><span class="aq-nudge-sub">Reminders are paused</span>`, 'aqEndHolidayAsk()', "I'm back");
   if (aqIsCycling(tank)) return n('🔄', `<b>Cycling · day ${aqCycleDay(tank)}</b><span class="aq-nudge-sub">See how it's going</span>`, "aqSetTab('water')");
-  const a = aqWaterChangeAdvice(tank);
-  const toxic = a && a.reasons.some(r => r.param.toxic);
-  const names = a ? a.reasons.map(r => r.param.label).join(' and ') : '';
-  if (a && a.percent) return toxic
-    ? n('💧', `<b>${aqEsc(names)} is showing</b><span class="aq-nudge-sub">A water change of about ${a.percent}% (${aqVolTxt(a.litres)}) would help your fish</span>`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it', 'aq-note-alert')
-    : n('💧', `<b>${aqEsc(names)} ${a.reasons.length > 1 ? 'are' : 'is'} a little above your range</b><span class="aq-nudge-sub">A water change of about ${a.percent}% would help, whenever suits you</span>`, `aqOpenWaterChangeSheet(${a.percent})`, 'Log it');
-  if (a) return n('💧', `<b>${aqEsc(names)} ${a.reasons.length > 1 ? 'are' : 'is'} a little above your range</b><span class="aq-nudge-sub">Have a look on the Water tab</span>`, "aqSetTab('water')", '', toxic ? 'aq-note-alert' : '');
-  if (aqTestDue(tank)) {
-    return n('🧪', !tank.lastParams ? '<b>Log your first water test</b><span class="aq-nudge-sub">Whenever you\'re ready</span>'
+  // Same words as "How's the water?" on the Water tab, so the two never disagree
+  const w = aqWaterSummary(tank), cls = w.tone === 'alert' ? 'aq-note-alert' : '';
+  const sub = w.action === 'wc' ? `A water change of about ${w.wc.percent}% (${aqVolTxt(w.wc.litres)}) should bring it back` : w.sub;
+  const txt = `<b>${aqEsc(w.title)}</b><span class="aq-nudge-sub">${aqEsc(sub)}</span>`;
+  if (w.action === 'wc') return n('💧', txt, `aqOpenWaterChangeSheet(${w.wc.percent})`, 'Log it', cls);
+  if (w.off.length && w.action === 'test') return n('🧪', txt, 'aqOpenParamsSheet()', 'Test', cls);
+  if (w.off.length) return n('💧', `<b>${aqEsc(w.title)}</b><span class="aq-nudge-sub">Have a look on the Water tab</span>`, "aqSetTab('water')", '', cls);
+  if (aqTestDue(tank)) return n('🧪', !tank.lastParams ? '<b>Log your first water test</b><span class="aq-nudge-sub">Whenever you\'re ready</span>'
       : `<b>A water test would be nice</b><span class="aq-nudge-sub">The last one was ${aqDaysAgo(tank.lastParams.at)}</span>`, 'aqOpenParamsSheet()', 'Test');
-  }
   if (!tank.simple && (!tank.ideal || !Object.keys(tank.ideal).length)) return n('🎯', '<b>Set your ideal ranges</b><span class="aq-nudge-sub">So the app can keep an eye on the water for you</span>', "aqSetTab('water')");
   return '';
 }

@@ -10,6 +10,8 @@ let _aqChartParam = null;
 let _aqChartPeriod = 90;            // days shown; 0 = all
 const AQ_CHART_PERIODS = [[30, '1M'], [90, '3M'], [180, '6M'], [0, 'All']];
 
+let _aqChartOpen = false;           // folded away until asked for
+function aqToggleChart() { _aqChartOpen = !_aqChartOpen; aqRenderTank(); }
 function aqSetChartParam(id) { _aqChartParam = id; aqRenderTank(); }
 function aqSetChartPeriod(days) {
   if (days !== 30 && !AQ_HOST.has('fullHistory')) { AQ_HOST.toast('Full history is a paid feature'); return; }
@@ -20,6 +22,10 @@ function _aqChartCardHtml(tank) {
   const has = p => _aqLogs.params.some(e => e[p.id] != null && e[p.id] !== '' && !isNaN(Number(e[p.id])));
   const withData = AQ_PARAMS.filter(has);
   if (!withData.length) return '';
+  if (!_aqChartOpen) return `
+    <button class="aq-card aq-fold-card" onclick="aqToggleChart()" aria-expanded="false">
+      <span class="aq-card-title">Readings over time</span><span class="aq-fold-ch">Show ▾</span>
+    </button>`;
   if (!withData.some(p => p.id === _aqChartParam)) {
     _aqChartParam = (withData.find(p => p.id === 'nitrate') || withData[0]).id;
   }
@@ -41,12 +47,12 @@ function _aqChartCardHtml(tank) {
     : `<div class="aq-empty-line" style="padding:22px 0">No ${param.label} readings in this period</div>`;
   return `
     <div class="aq-card">
-      <div class="aq-card-hdr">
-        <div class="aq-card-title">Readings over time</div>
-        <div class="aq-feed-sched aq-period" role="group" aria-label="Period">${periods}</div>
-      </div>
-      <div class="aq-chart-pills">${pills}</div>
+      <button class="aq-fold-hdr" onclick="aqToggleChart()" aria-expanded="true">
+        <span class="aq-card-title">Readings over time</span><span class="aq-fold-ch">Hide ▴</span>
+      </button>
+      <div class="aq-feed-sched aq-period aq-chart-periods" role="group" aria-label="Period">${periods}</div>
       ${chart}
+      <div class="aq-chart-pills aq-chart-pills-below">${pills}</div>
       <div class="aq-hint">${ideal ? `Shaded band = this tank's ideal range (${aqParamVal(param, ideal[0])}–${aqParamVal(param, ideal[1])}${aqParamUnit(param) ? ' ' + aqParamUnit(param) : ''}). Red dots are out of range.` : `Set an ideal range for ${param.label} below to shade it here.`}</div>
     </div>`;
 }
@@ -95,5 +101,5 @@ function aqLineChart({ series, band, unit, label }) {
 }
 
 Object.assign(window, {
-  aqSetChartParam, aqSetChartPeriod, aqLineChart,
+  aqSetChartParam, aqSetChartPeriod, aqToggleChart, aqLineChart,
 });
