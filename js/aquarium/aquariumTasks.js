@@ -162,7 +162,7 @@ function aqTaskMenuHide(hide) {
   aqSetTaskField(tank.id, _aqMenuTaskId, hide
     ? { hidden: true, freqDays: null, parkedFreq: task.baseFreq || task.freqDays || null, baseFreq: AQ_HOST.deleteField() }
     : { hidden: AQ_HOST.deleteField(), freqDays: task.parkedFreq || null, parkedFreq: AQ_HOST.deleteField() });
-  AQ_HOST.toast(hide ? `${task.label} hidden — tap ✎ to bring it back` : `${task.label} is back`);
+  AQ_HOST.toast(hide ? `${task.label} hidden — tap Arrange to bring it back` : `${task.label} is back`);
 }
 
 async function aqAddTaskPrompt() {
@@ -183,7 +183,7 @@ function aqTankMenuCycle() {
 async function aqTankMenuDelete() {
   const tank = aqTankById(_aqOpenTankId);
   if (!tank) return;
-  const ok = await AQ_HOST.confirm(`Delete ${tank.name} and all of its logs?`, { title: 'Delete Tank', confirmLabel: 'Delete', danger: true });
+  const ok = await AQ_HOST.confirm(`Delete ${tank.name} and all of its logs?`, { title: 'Delete tank', confirmLabel: 'Delete', danger: true });
   if (!ok) return;
   aqCloseTank();
   aqDeleteTank(tank.id)

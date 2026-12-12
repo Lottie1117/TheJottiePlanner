@@ -2108,3 +2108,10 @@ html.dark { --aq-box: rgba(110, 200, 200, 0.1); --aq-box-b: rgba(130, 210, 210, 
 .aq-sup-tile { align-items: center; text-align: center; background: var(--bg); border: 1px solid var(--border); padding: 12px 8px 10px; }
 .aq-sup-tile .aq-sup-tags { justify-content: center; }
 .aq-sup-tile-icon { font-size: 30px; }
+
+/* Lists like Supplies: rows open with a tap and end in › ; words instead of little pencils */
+.aq-row-tap { cursor: pointer; }
+.aq-row-tap:active { opacity: .7; }
+.aq-icon-btn.aq-text-btn { width: auto; min-width: 0; padding: 0 12px; border-radius: var(--aq-r-pill); font-size: var(--aq-t-hint); font-weight: 700; color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-icon-btn.aq-text-btn.active { color: var(--sg-btn-t, #fff); }
+.aq-log-row.aq-row-tap { align-items: center; }

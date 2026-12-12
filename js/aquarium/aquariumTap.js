@@ -104,10 +104,10 @@ function aqTapCardHtml(tank) {
 
   const shown = _aqTapAll ? tests : tests.slice(0, AQ_LOG_PREVIEW);
   const rows = shown.map(e => `
-    <div class="aq-log-row">
+    <div class="aq-log-row aq-row-tap" role="button" tabindex="0" onclick="aqEditLog('tap','${e.id}')" onkeydown="if (event.key === 'Enter') aqEditLog('tap','${e.id}')">
       <div class="aq-log-main"><b>${aqFmtDay(e.at)}</b>
         <div class="aq-log-notes">${AQ_TAP_PARAMS.filter(p => _aqTapNum(e, p.id) != null).map(p => `${p.label} ${aqEsc(e[p.id])}`).join(' · ')}${e.notes ? ' — ' + aqEsc(e.notes) : ''}</div></div>
-      <button class="aq-log-edit" onclick="aqEditLog('tap','${e.id}')" aria-label="Edit entry"><span class="aq-pencil">✎</span></button>
+      <span class="aq-sup-chev" aria-hidden="true">›</span>
     </div>`).join('');
   const more = tests.length > AQ_LOG_PREVIEW
     ? `<button class="aq-link-btn aq-log-more" onclick="aqToggleTapAll()">${_aqTapAll ? 'Show less' : `Show all ${tests.length}`}</button>` : '';

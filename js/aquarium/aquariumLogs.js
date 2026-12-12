@@ -86,7 +86,7 @@ function aqOpenWaterChangeSheet(percent, editing) {
   // The tank's water conditioner: how much to add for this much new water, logged with the change
   const cond = aqConditioner(aqTankById(_aqOpenTankId));
   Object.assign(_aqWc, { dose: true, condId: cond ? cond.id : null });
-  _aqFormMode('aq-wc', e ? 'Edit Water Change' : 'Log Water Change', e ? 'Save Changes' : 'Save Water Change');
+  _aqFormMode('aq-wc', e ? 'Edit water change' : 'Log a water change', e ? 'Save changes' : 'Log water change');
   aqRenderWcAmount();
 }
 
@@ -227,8 +227,8 @@ function aqOpenParamsSheet(opts) {
       <input type="number" inputmode="decimal" step="${p.step}" min="0" id="aq-p-${p.id}" value="${e && e[p.id] != null && e[p.id] !== '' ? aqEsc(aqParamVal(p, e[p.id])) : ''}">
     </label>`).join('');
   document.getElementById('aq-p-notes').value = e ? (e.notes || '') : '';
-  _aqFormMode('aq-p', e ? (_aqParamsForTap ? 'Edit Tap Water Test' : 'Edit Test Results') : (_aqParamsForTap ? 'Log a tap water test' : 'Log a test'),
-    e ? 'Save Changes' : 'Save Results');
+  _aqFormMode('aq-p', e ? (_aqParamsForTap ? 'Edit tap water test' : 'Edit test') : (_aqParamsForTap ? 'Log a tap water test' : 'Log a test'),
+    e ? 'Save changes' : 'Log test');
 }
 
 function aqSubmitParams() {
