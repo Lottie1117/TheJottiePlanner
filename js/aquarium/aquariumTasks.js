@@ -22,13 +22,11 @@ function aqOpenTaskMenu(taskId) {
   const task = list[i]; if (!task) return;
   document.getElementById('aq-task-menu').innerHTML = task.hidden ? `
     <button onclick="aqTaskMenuHide(false)">Show on Tank tab</button>
-    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">Delete Task</button>` : `
-    <button onclick="aqTaskMenuFrequency()">⏰ Set Frequency</button>
-    <button onclick="aqTaskMenuRename()">Rename Task</button>
-    ${i > 0 ? '<button onclick="aqTaskMenuMove(-1)">◀ Move earlier</button>' : ''}
-    ${i < list.length - 1 ? '<button onclick="aqTaskMenuMove(1)">Move later ▶</button>' : ''}
+    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">Delete task</button>` : `
+    <button onclick="aqTaskMenuFrequency()">How often</button>
+    <button onclick="aqTaskMenuRename()">Rename</button>
     <button onclick="aqTaskMenuHide(true)">Hide from Tank tab</button>
-    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">Delete Task</button>`;
+    <button onclick="aqTaskMenuDelete()" class="aq-menu-danger">Delete task</button>`;
   document.getElementById('aq-task-menu-overlay').classList.add('open');
   document.getElementById('aq-task-menu').classList.add('open');
 }

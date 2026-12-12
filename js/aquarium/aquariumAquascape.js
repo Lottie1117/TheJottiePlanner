@@ -127,6 +127,11 @@ function _aqStable(v) {
   if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + _aqStable(v[k])).join(',') + '}';
   return JSON.stringify(v === undefined ? null : v);
 }
+/** Has this tank been designed yet? (anything set in Aquascape or Tank look) → "Edit Aquascape", else "Design Aquascape". */
+function aqHasAquascape(t) {
+  return !!t && (Object.keys(t.look || {}).length > 0 || (t.hardscape || []).length > 0
+    || (t.plants || []).some(p => p.pos || p.flip) || (t.equipment || []).some(e => e.show || e.pos));
+}
 const _aqScapeState = t => ({ look: t.look || {}, plants: t.plants || [], hardscape: t.hardscape || [], equipment: t.equipment || [] });
 
 function aqOpenAquascape(tab) {
@@ -274,7 +279,7 @@ function aqScapeAddPlant(name) {
 }
 
 aqOnUpdate(() => aqRenderAquascape());
-Object.assign(window, {
+Object.assign(window, { aqHasAquascape,
   AQ_SUBSTRATES, aqSubstrate, aqGrainTile, aqGrainUri, aqGrainHtml, aqSetSubstrate, AQ_GEAR_ART, AQ_GEAR_SVG, aqSceneGear, aqGearSet,
   aqOpenAquascape, aqCloseAquascape, aqRenderAquascape, aqScapeTab, aqScapeUndo, aqScapeAddPlant,
 });

@@ -16,9 +16,7 @@
     <div class="aq-detail-header">
       <button class="aq-back-btn" onclick="aqCloseTank()" aria-label="Back to My Fish Room">‹ Fish Room</button>
       <div class="aq-detail-title" id="aq-tank-title"></div>
-      <div class="aq-title-volume" id="aq-tank-volume"></div>
-      <button class="aq-header-btn aq-tools-btn" onclick="aqSetTab('tools')" title="Tools" aria-label="Tools">${aqIcon('toolbox')}</button>
-      <button class="aq-header-btn aq-setup-btn" onclick="aqSetTab('setup')" title="Tank setup" aria-label="Tank setup">${aqIcon('settings')}</button>
+      <button class="aq-room-cog aq-setup-btn" onclick="aqSetTab('setup')" title="Tank setup" aria-label="Tank setup">${aqIcon('settings')}</button>
     </div>
     <div class="aq-tabs">
       <button class="aq-tab active" data-tab="tank" onclick="aqSetTab('tank')">Tank</button>
