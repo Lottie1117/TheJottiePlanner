@@ -2174,3 +2174,12 @@ html.dark { --aq-box: rgba(110, 200, 200, 0.1); --aq-box-b: rgba(130, 210, 210, 
 
 /* Journal: Moments | Log */
 #aquarium-section .aq-journal-side { margin: 0 0 12px; }
+/* Water tab: the tank's conditioner under the latest water change */
+.aq-cond-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sg-glass-b, var(--border)); cursor: pointer; font-size: var(--aq-t-body); }
+.aq-cond-line > div { flex: 1; min-width: 0; }
+.aq-cond-line small { display: block; color: var(--muted); font-size: var(--aq-t-hint); margin-top: 1px; }
+.aq-cond-ico .aq-ico, .aq-cond-ico svg { width: 20px; height: 20px; color: var(--sg-aqua-t, var(--aq-blue)); }
+.aq-cond-swap { margin-top: 8px; }
+#aquarium-section .aq-cond-add { margin: 10px 0 0; }
+.aq-cond-line.aq-cond-pick { display: block; cursor: default; }
+.aq-cond-pick .aq-chips { margin-top: 8px; }
