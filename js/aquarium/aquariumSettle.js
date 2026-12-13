@@ -207,7 +207,7 @@ let _aqSettleWho = [];           // arrivals picked
 let _aqSettleDraft = null;       // { name, steps, own: index|null }
 
 function aqOpenSettle() {
-  _aqOpenSheet('aquarium-settle', 'Settling in');
+  _aqOpenSheet('aquarium-settle', 'Guided acclimation');
   _aqSettleView = aqSettleRun() ? 'run' : 'pick';
   aqRenderSettle();
 }
@@ -384,7 +384,7 @@ function aqSettleBannerHtml(tank) {
 function aqSettleCardHtml(tank) {
   const run = aqSettleRun();
   if (!(run && run.tankId === tank.id)) return `
-    <button class="aq-settle-link" onclick="aqOpenSettle()">Bringing new fish home? <span>Settling-in timer ›</span></button>`;
+    <button class="aq-settle-link" onclick="aqOpenSettle()">Bringing new fish home? <span>Guided acclimation ›</span></button>`;
   return `
     <button class="aq-settle-entry" onclick="aqOpenSettle()">
       <span class="aq-nudge-icon">${aqIcon('bubbles')}</span>

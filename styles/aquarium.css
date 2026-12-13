@@ -1558,8 +1558,10 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
 .aq-ws-line { font-size: var(--aq-t-hint); line-height: 1.4; margin-top: 4px; }
 .aq-ws-sub { font-size: var(--aq-t-hint); color: var(--muted); margin-top: 4px; line-height: 1.4; }
 .aq-ws-more { font-size: var(--aq-t-hint); line-height: 1.45; margin-top: 6px; color: var(--muted); }
-.aq-ws-btns { display: flex; margin-top: 10px; }
-#aquarium-section .aq-ws-btns button { margin: 0; padding: 8px 16px; min-height: 0; font-size: var(--aq-t-hint); width: auto; }
+.aq-ws-main { display: flex; align-items: center; gap: 12px; }
+.aq-ws-text { flex: 1; min-width: 0; }
+.aq-ws-btns { display: flex; flex-shrink: 0; }
+#aquarium-section .aq-ws-btns button { margin: 0; padding: 8px 14px; min-height: 0; font-size: var(--aq-t-hint); width: auto; white-space: nowrap; }
 .aq-ws .aq-link-btn { margin-top: 8px; }
 #aquarium-section .aq-ws-alert { background: var(--sg-alert); border-color: var(--sg-alert-b); }
 #aquarium-section .aq-ws-alert .aq-ws-title { color: var(--sg-alert-t); }
@@ -1571,6 +1573,13 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
 #aquarium-section .aq-fold-card { padding-top: 14px; padding-bottom: 14px; }
 .aq-chart-periods { margin-bottom: 8px; }
 .aq-chart-pills-below { margin: 10px 0 4px; }
+.aq-water-tools-h { margin-top: 4px; }
+.aq-water-tools-h + .aq-toolbox { margin-bottom: 12px; }
+.aq-wc-prev-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--sg-glass-b, var(--border)); font-size: var(--aq-t-body); }
+.aq-wc-prev-row:first-of-type { border-top: none; }
+.aq-wc-prev-row span:last-child { color: var(--muted); }
+.aq-wc-all { display: inline-block; margin-top: 8px; }
+.aq-equip-edit-row .aq-equip-icon { margin-right: 4px; }
 .aq-water-more {
   display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0 14px; padding: 12px 16px;
   border-radius: var(--aq-r-md); border: 1px dashed var(--sg-aqua-b, var(--border)); background: transparent; color: var(--text); font: inherit; font-weight: 700; font-size: var(--aq-t-body); cursor: pointer;
