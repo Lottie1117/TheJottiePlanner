@@ -149,23 +149,23 @@ function _aqTankTabHtml(tank) {
     : away && !feeds.count ? tile(`aqTankAction('feed')`, '🍤', 'Feed', 'Away', '')
     : fast ? tile(`aqTankAction('feed')`, '🍤', 'Feed', 'Fast day', 'done')
     : tile(`aqTankAction('feed')`, '🍤', 'Feed', (fed ? `Fed ${feeds.count} of ${target} ✓` : `${feeds.count} of ${target}`) + foods, fed ? 'done' : feeds.count ? 'done part' : 'due');
-  const today = [feedTile], later = [];   // later: [dueAt, tile] — shown after today's, soonest first
+  // The same order in both modes, so holding a task to edit doesn't shuffle the row:
+  // today's jobs, then coming up (soonest first), then (editing only) quiet / hidden tasks
+  const today = [feedTile], later = [], quiet = [];   // later: [dueAt, tile]
   let waiting = fed || fast || (away && !feeds.count) ? 0 : 1;
   aqTaskList(tank).forEach(t => {
-    if (ed) { today.push(tile(`aqOpenTaskMenu('${t.id}')`, t.icon, t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing', t.id)); return; }
-    if (aqTaskQuiet(tank, t)) return;
+    const edTile = () => tile(`aqOpenTaskMenu('${t.id}')`, t.icon, t.label, t.hidden ? 'Hidden' : t.freqDays ? `Every ${t.freqDays} day${t.freqDays === 1 ? '' : 's'}${t.baseFreq && t.baseFreq !== t.freqDays ? ` · usually ${t.baseFreq}` : ''}` : 'No schedule', t.hidden ? 'editing aq-act-hidden' : 'editing', t.id);
+    if (aqTaskQuiet(tank, t)) { if (ed) quiet.push(edTile()); return; }
     const done = aqDoneToday(t), s = aqTaskStatus(t);
-    if (away && !done) { later.push([Infinity, tile(`aqTankAction('${t.id}')`, t.icon, t.label, 'Paused', 'aq-act-later')]); return; }
+    if (away && !done) { later.push([Infinity, ed ? edTile() : tile(`aqTankAction('${t.id}')`, t.icon, t.label, 'Paused', 'aq-act-later')]); return; }
     const isToday = done || s.state === 'due';
     if (isToday && !done) waiting++;
-    if (isToday && s.state !== 'unscheduled') today.push(tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), done ? 'done' : s.state === 'due' && t.lastDone ? 'due' : ''));
-    else later.push([s.dueAt || Infinity, tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), 'aq-act-later')]);
+    if (isToday && s.state !== 'unscheduled') today.push(ed ? edTile() : tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), done ? 'done' : s.state === 'due' && t.lastDone ? 'due' : ''));
+    else later.push([s.dueAt || Infinity, ed ? edTile() : tile(`aqTankAction('${t.id}')`, t.icon, t.label, aqTaskWord(t), 'aq-act-later')]);
   });
   const dose = AQ_HOST.has('dosing') && !tank.hideDose && !tank.simple;
-  if (ed) {
-    if (AQ_HOST.has('dosing')) today.push(tile(`aqUpdateTank('${tank.id}', { hideDose: ${!tank.hideDose} })`, '🧴', 'Dose', tank.hideDose ? 'Hidden · tap to show' : 'Tap to hide', tank.hideDose ? 'editing aq-act-hidden' : 'editing'));
-    today.push(tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'editing aq-act-add'));
-  } else if (dose) later.push([Infinity, tile(`aqTankAction('dose')`, '🧴', 'Dose', aqProductsFor(tank).length ? 'When you need it' : 'Add a product', 'aq-act-later')]);
+  if (ed && AQ_HOST.has('dosing')) later.push([Infinity, tile(`aqUpdateTank('${tank.id}', { hideDose: ${!tank.hideDose} })`, '🧴', 'Dose', tank.hideDose ? 'Hidden · tap to show' : 'Tap to hide', tank.hideDose ? 'editing aq-act-hidden' : 'editing')]);
+  else if (!ed && dose) later.push([Infinity, tile(`aqTankAction('dose')`, '🧴', 'Dose', aqProductsFor(tank).length ? 'When you need it' : 'Add a product', 'aq-act-later')]);
 
   const welcome = !ed && aqWelcomeBackDue(tank);
   const summary = ed ? '' : away ? 'Reminders are paused while you\'re away'
@@ -173,12 +173,12 @@ function _aqTankTabHtml(tank) {
     : waiting ? `${_AQ_COUNT_WORD[waiting]} small job${waiting === 1 ? '' : 's'} today`
     : today.length > 1 || fed ? 'All done. Enjoy your tank' : 'Nothing due today. Enjoy your tank';
   // One row: today's jobs first (as they are), then what's coming up, soonest first, on a plainer tile
-  const row = ed ? today : [...today, ...later.sort((x, y) => x[0] - y[0]).map(x => x[1]), tile('aqAddTaskPrompt()', '＋', 'Add task', '', 'aq-act-later aq-act-add')];
+  const row = [...today, ...later.sort((x, y) => x[0] - y[0]).map(x => x[1]), ...quiet, tile('aqAddTaskPrompt()', '＋', 'Add task', '', ed ? 'editing aq-act-add' : 'aq-act-later aq-act-add')];
   const timeline = typeof aqTimelineCardHtml === 'function' ? aqTimelineCardHtml(tank) : '';
   return `
     ${aqSceneOn() ? aqSceneHtml(tank) : timeline}
-    ${ed ? '' : _aqTankInfoHtml(tank)}
-    ${ed ? '' : _aqNotesHtml(tank)}
+    ${_aqTankInfoHtml(tank)}
+    ${_aqNotesHtml(tank)}
     ${aqCourseCardsHtml(tank)}
     <div class="aq-acts-head">
       <div><div class="aq-acts-title">${ed ? 'Edit tasks' : 'Today\'s care'}</div>${summary ? `<div class="aq-acts-sum">${summary}</div>` : ''}</div>
@@ -186,10 +186,9 @@ function _aqTankTabHtml(tank) {
     </div>
     <div class="aq-acts aq-acts-row">${row.join('')}</div>
     <div class="aq-hint aq-acts-hint">${ed ? 'Tap a task to set how often it\'s due, rename, hide or remove it. Tap Feed to switch between once and twice a day.' : 'Tap to tick off · tap again to undo · hold to edit'}</div>
-    ${ed ? '' : `
     <div class="aq-room-sec aq-tank-tools-h">Tools</div>
     ${typeof _aqToolTilesHtml === 'function' ? _aqToolTilesHtml(tank) : ''}
-    ${aqSceneOn() ? _aqTimelineLinkHtml() : ''}`}`;
+    ${aqSceneOn() ? _aqTimelineLinkHtml() : ''}`;
 }
 
 /** Tank info: the key facts as labelled pills. Tap for Tank setup. */
@@ -246,7 +245,16 @@ function _aqNudgeHtml(tank) {
 }
 
 let _aqTasksEditing = false;
-function aqToggleTasksEdit() { _aqTasksEditing = !_aqTasksEditing; aqRenderTank(); }
+function aqToggleTasksEdit() {
+  // Keep the task row where it was on screen (and scrolled to the same tile) as it switches mode
+  const before = document.querySelector('.aq-acts-row');
+  const left = before ? before.scrollLeft : 0, top = before ? before.getBoundingClientRect().top : null;
+  _aqTasksEditing = !_aqTasksEditing; aqRenderTank();
+  const after = document.querySelector('.aq-acts-row');
+  if (!after) return;
+  after.scrollLeft = left;
+  if (top != null) window.scrollBy(0, after.getBoundingClientRect().top - top);
+}
 
 const _aqIsToday = ts => ts && ts.toDate && aqDaysAgo(ts) === 'today';
 const _aqActRef = id => AQ_HOST.db().collection('aquariumTanks').doc(_aqOpenTankId).collection('activity').doc(id);
@@ -789,8 +797,25 @@ const AQ_EQUIP_TYPES = [
 const AQ_EQUIP_LINE_ICON = { filter: 'filter', heater: 'heater', light: 'light', co2: 'bubbles', air: 'air', thermo: 'thermo', other: 'wrench' };
 
 /** Residents: the tank's equipment, in the same card and tiles as fish and plants. Tap one to see or change it. */
+/** Equipment → Edit: move items up or down, or remove them (Undo in the toast). */
+let _aqEquipEditing = false;
+function aqToggleEquipEdit() { _aqEquipEditing = !_aqEquipEditing; aqRenderTank(); }
+function aqEquipMove(i, d) {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const list = [...(tank.equipment || [])], j = i + d;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  aqUpdateTank(tank.id, { equipment: list });
+}
+function aqEquipRemove(i) {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const prev = tank.equipment || [], item = prev[i];
+  aqUpdateTank(tank.id, { equipment: prev.filter((_, j) => j !== i) })
+    .then(() => AQ_HOST.toast(`${item && (item.name || _aqEquipType(item.type)[2]) || 'Equipment'} removed`, { label: 'Undo', onClick: () => aqUpdateTank(tank.id, { equipment: prev }) }));
+}
+
 function _aqEquipCardHtml(tank) {
-  const list = tank.equipment || [], grid = _aqResView('equipment') === 'grid';
+  const list = tank.equipment || [], editing = _aqEquipEditing && list.length, grid = !editing && _aqResView('equipment') === 'grid';
   const items = list.map((e, i) => {
     const [id, , label] = _aqEquipType(e.type);
     const filterTask = e.type === 'filter' && aqTaskList(tank).find(t => t.id === 'filter');
@@ -798,6 +823,16 @@ function _aqEquipCardHtml(tank) {
     const icon = aqIcon(AQ_EQUIP_LINE_ICON[id] || 'wrench');
     const meta = [e.name ? label : '', e.type === 'light' && e.strength ? AQ_PLANT_LIGHT[e.strength] : '', since ? 'since ' + since : '', filterTask && filterTask.lastDone ? `rinsed ${aqDaysAgo(filterTask.lastDone)}` : ''].filter(Boolean);
     const tap = `onclick="aqOpenEquipSheet(${i})" role="button" tabindex="0" onkeydown="if (event.key === 'Enter') aqOpenEquipSheet(${i})"`;
+    if (editing) return `
+      <div class="aq-stock-row aq-equip-edit-row">
+        <span class="aq-equip-icon">${icon}</span>
+        <div class="aq-stock-name">${aqEsc(e.name || label)}</div>
+        <div class="aq-stepper">
+          <button onclick="aqEquipMove(${i}, -1)" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button>
+          <button onclick="aqEquipMove(${i}, 1)" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button>
+          <button onclick="aqEquipRemove(${i})" aria-label="Remove">✕</button>
+        </div>
+      </div>`;
     return grid ? `
       <div class="aq-fish-tile aq-equip-tile" ${tap}>
         <div class="aq-fish-tile-art">${icon}</div>
@@ -821,7 +856,8 @@ function _aqEquipCardHtml(tank) {
         <div class="aq-card-title">Equipment</div>
         <div class="aq-card-actions">
           <button class="aq-icon-btn" onclick="aqOpenEquipSheet()" title="Add equipment" aria-label="Add equipment">＋</button>
-          ${list.length ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('equipment')" title="${l}" aria-label="${l}">${grid ? '☰' : '▦'}</button>` : ''}
+          ${list.length && !editing ? `<button class="aq-icon-btn aq-view-btn" onclick="aqResToggleView('equipment')" title="${l}" aria-label="${l}">${grid ? '☰' : '▦'}</button>` : ''}
+          ${list.length ? `<button class="aq-icon-btn aq-text-btn${editing ? ' active' : ''}" onclick="aqToggleEquipEdit()" title="${editing ? 'Done editing' : 'Edit'}" aria-label="${editing ? 'Done editing' : 'Edit'}">${editing ? 'Done' : 'Edit'}</button>` : ''}
         </div>
       </div>
       ${!items ? '<div class="aq-empty-line">Keep a note of your filter, heater, light and so on: make, model, when you got it, and what\'s inside.</div>'
@@ -990,7 +1026,7 @@ function aqNoSceneHtml(tank) {
   return `<div class="aq-noscene"><span class="aq-noscene-icon">${aqEsc(aqTankIcon(tank))}</span><span>${n ? `${n} fish` : 'No fish yet'}</span></div>`;
 }
 
-Object.assign(window, { aqOpenTimelineInJournal,
+Object.assign(window, { aqOpenTimelineInJournal, aqToggleEquipEdit, aqEquipMove, aqEquipRemove,
   aqSaveFoods, aqSetFoodNudge, aqOpenFoodsSheet, aqRenderFoodsSheet, aqOpenFoodSheet, aqFoodSheetPick, aqFoodSheetSet, aqFoodSheetTank, aqSaveFoodSheet, aqDeleteFoodSheet, aqSupRowHtml,
   AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqOpenFeedSheet, aqToggleFood, aqFeedSelected, aqSetFastDay, aqEndHolidayAsk, aqStartHolidayFromSetup, aqAddFood, aqRemoveFood, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
   aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqFoodAge, aqUseByTxt, aqDeleteActivity, aqAskDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
