@@ -116,7 +116,7 @@ function aqGearSet(n, patch) {
 
 // ── The editor ──────────────────────────────────────────────────
 const AQ_SCAPE_TABS = [
-  ['water', '🌊', 'Water & sand'], ['back', '🖼️', 'Background'], ['plants', '🌿', 'Plants'],
+  ['water', '🌊', 'Water & sand'], ['back', '🖼️', 'Background'], ['fish', '🐟', 'Fish'], ['plants', '🌿', 'Plants'],
   ['wood', '🪵', 'Wood'], ['rock', '🪨', 'Rocks'], ['gear', '⚙️', 'Equipment'],
 ];
 let _aqScape = null;   // { tankId, tab, undo: [], redo: [], last, expect }
@@ -234,6 +234,27 @@ function _aqScapeDrawerHtml(tank, tab) {
         <span class="aq-swatch-poster" style="${_aqLookVars(tank)}">${aqPosterSvg(o.id)}</span><em>${o.label}</em></button>`).join('')}
     </div>`;
   }
+  if (tab === 'fish') {
+    const rows = (tank.fish || []).map((f, n) => ({ f, n, sp: aqMatchSpecies(f.name) }))
+      .filter(({ sp, f }) => sp && aqSpeciesArt(sp, f.variant) && typeof AQ_FISH_LIFE !== 'undefined' && AQ_FISH_LIFE[sp[0]])
+      .map(({ f, n, sp }) => {
+        const qty = Math.max(1, Number(f.qty) || 1), max = Math.min(qty, AQ_SCENE_MAX_EACH), shown = aqSceneShowCount(f);
+        const v = aqSpeciesVariants(sp).length ? aqVariantLabel(sp, f.variant) : '';
+        const name = (qty === 1 && f.nick) || sp[0];
+        return `
+        <div class="aq-scape-gear aq-scape-fish">
+          <img src="${aqSpeciesArt(sp, f.variant)}" alt="">
+          <div class="aq-scape-gear-main"><b>${aqEsc(name)}</b><span class="aq-setting-hint">${v ? aqEsc(v) + ' · ' : ''}${qty} in your tank</span></div>
+          <div class="aq-stepper" role="group" aria-label="How many ${aqEsc(name)} swim in the living tank">
+            <button onclick="aqScapeFishStep(${n}, -1, this)" ${shown <= 0 ? 'disabled' : ''} aria-label="Show fewer">−</button>
+            <span aria-live="polite">${shown}</span>
+            <button onclick="aqScapeFishStep(${n}, 1, this)" ${shown >= max ? 'disabled' : ''} aria-label="Show more">+</button>
+          </div>
+        </div>`;
+      }).join('');
+    return `<div class="aq-hint">How many of each swim in your living tank. This only changes the picture, not your Residents.</div>
+      ${rows || '<div class="aq-hint">No fish with a picture in this tank yet.</div>'}`;
+  }
   if (tab === 'plants') {
     const have = {};
     (tank.plants || []).forEach(p => { const m = aqMatchPlant(p.name); if (m) have[m[0]] = (have[m[0]] || 0) + (Number(p.qty) || 1); });
@@ -268,6 +289,23 @@ function _aqScapeDrawerHtml(tank, tab) {
   return '';
 }
 
+/** How many of fish entry n swim in the living tank (just the picture). Taps count up at once and save together. */
+let _aqFishShowPending = {}, _aqFishShowTimer = null;
+function aqScapeFishStep(n, delta, btn) {
+  const tank = aqTankById(_aqOpenTankId), f = tank && (tank.fish || [])[n]; if (!f) return;
+  const max = Math.min(Math.max(1, Number(f.qty) || 1), AQ_SCENE_MAX_EACH);
+  const now = Math.max(0, Math.min(max, (n in _aqFishShowPending ? _aqFishShowPending[n] : aqSceneShowCount(f)) + delta));
+  _aqFishShowPending[n] = now;
+  const box = btn && btn.closest('.aq-stepper');
+  if (box) { box.querySelector('span').textContent = now; box.children[0].disabled = now <= 0; box.children[2].disabled = now >= max; }
+  clearTimeout(_aqFishShowTimer);
+  _aqFishShowTimer = setTimeout(() => {
+    const t = aqTankById(_aqOpenTankId), pend = _aqFishShowPending; _aqFishShowPending = {};
+    if (!t) return;
+    aqSetLivestock(t.id, 'fish', (t.fish || []).map((x, i) => i in pend ? { ...x, show: pend[i] } : x)).catch(() => AQ_HOST.toast('⚠️ Could not save'));
+  }, 450);
+}
+
 function aqScapeAddPlant(name) {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
   const list = tank.plants || [];
@@ -283,5 +321,5 @@ function aqScapeAddPlant(name) {
 aqOnUpdate(() => aqRenderAquascape());
 Object.assign(window, { aqHasAquascape,
   AQ_SUBSTRATES, aqSubstrate, aqGrainTile, aqGrainUri, aqGrainHtml, aqSetSubstrate, AQ_GEAR_ART, AQ_GEAR_SVG, aqSceneGear, aqGearSet,
-  aqOpenAquascape, aqCloseAquascape, aqRenderAquascape, aqScapeTab, aqScapeUndo, aqScapeAddPlant,
+  aqOpenAquascape, aqCloseAquascape, aqRenderAquascape, aqScapeTab, aqScapeUndo, aqScapeAddPlant, aqScapeFishStep,
 });
