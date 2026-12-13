@@ -200,12 +200,15 @@ const AQ_FISH_ART = {
   'Clown loach': 'clown-loach', 'German blue ram': 'german-blue-ram', 'Kuhli loach': 'kuhli-loach',
   'Angelfish': 'angelfish', 'Pea puffer': 'pea-puffer', 'Dwarf gourami': 'dwarf-gourami', 'Honey gourami': 'honey-gourami',
   'Otocinclus': 'otocinclus', 'Chili rasbora': 'chili-rasbora', 'Nerite snail': 'nerite-snail',
+  'Green neon tetra': 'green-neon-tetra', 'Emperor tetra': 'emperor-tetra', 'Buenos Aires tetra': 'buenos-aires-tetra', 'Kubotai rasbora': 'kubotai-rasbora', 'Scissortail rasbora': 'scissortail-rasbora', 'Glowlight danio': 'glowlight-danio', 'Black ruby barb': 'black-ruby-barb', 'Checker barb': 'checker-barb', 'Clown pleco': 'clown-pleco', 'Rubber lip pleco': 'rubber-lip-pleco', 'Yoyo loach': 'yoyo-loach', 'Zebra loach': 'zebra-loach', 'Chinese algae eater': 'chinese-algae-eater', 'Rainbow shark': 'rainbow-shark', 'Electric blue acara': 'electric-blue-acara', 'Bumblebee goby': 'bumblebee-goby', 'Threadfin rainbowfish': 'threadfin-rainbowfish', 'Forktail blue-eye': 'forktail-blue-eye', 'Medaka': 'medaka', 'Bamboo shrimp': 'bamboo-shrimp', 'Malaysian trumpet snail': 'malaysian-trumpet-snail', 'Assassin snail': 'assassin-snail', 'Dwarf orange crayfish': 'dwarf-orange-crayfish',
 
 };
 
 // Colour variants (same drawing, recoloured): [id, label]. The first is the default picture;
 // the others are images/fish/<file>--<id>.webp. Only list ones whose pictures exist.
 const AQ_FISH_VARIANTS = {
+  'Blue gourami': [['opaline', 'Opaline'], ['blue', 'Blue'], ['gold', 'Gold'], ['platinum', 'Platinum'], ['lavender', 'Lavender']],
+  'Zebra danio': [['standard', 'Standard'], ['golden', 'Golden'], ['longfin', 'Longfin'], ['longfin-golden', 'Longfin golden']],
   'Betta': [['red', 'Red'], ['blue', 'Blue'], ['black', 'Black'], ['white', 'White'], ['yellow', 'Yellow'], ['koi', 'Koi'], ['mustard', 'Mustard gas'], ['pink', 'Pastel pink']],
 };
 
