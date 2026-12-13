@@ -245,6 +245,7 @@ FISH.push(
 
 // Colour variants: the same picture recoloured, so they line up when flipping between them.
 // Saved as images/fish/<base>--<variant>.png. Run: --variants betta
+// { reshape: true } also lets the fins change shape (e.g. longfin).
 const VARIANTS = {
   betta: [
     ['blue', 'BLUE with red fins: the body and the big flowing tail, dorsal and anal fins are a rich royal blue with lighter blue highlights on the scales; the HEAD/FACE is darker — a dusky grey-blue; the long pelvic fins hanging underneath are bright RED.'],
@@ -257,6 +258,14 @@ const VARIANTS = {
   ],
   'zebra-danio': [
     ['golden', 'GOLDEN: the same horizontal stripes, but the dark stripes are a soft golden-orange and the light stripes pale cream-gold, so the whole fish looks warm gold all over.'],
+    ['longfin', 'LONGFIN: the same blue and silver-gold stripes, but ALL the fins are much LONGER and flowing: the tail is a long, soft, trailing veil about as long as the body, and the dorsal, anal and pelvic fins are long and drape backwards, striped like the body.', { reshape: true }],
+    ['longfin-golden', 'LONGFIN GOLDEN: the stripes in soft golden-orange and pale cream-gold, so the whole fish looks warm gold, AND all the fins are much LONGER and flowing: the tail is a long, soft, trailing veil about as long as the body, and the dorsal, anal and pelvic fins are long and drape backwards.', { reshape: true }],
+  ],
+  'opaline-gourami': [
+    ['blue', 'BLUE / THREE SPOT: a soft powder-blue to steel-blue body with faint darker wavy bars, and TWO round dark spots on the side (one in the middle of the body, one at the tail base). Blue fins with tiny pale spots.'],
+    ['gold', 'GOLD: a warm golden-yellow body with faint darker gold-brown marbled bars and blotches, and pale golden fins with tiny cream spots.'],
+    ['platinum', 'PLATINUM: a clean pearly silvery-WHITE body and fins with a soft opal shimmer, no dark markings at all.'],
+    ['lavender', 'LAVENDER: a soft lilac-lavender body with a pinkish-purple sheen and faint darker purple marbling, pale lilac fins.'],
   ],
 };
 // ── Plants: --plants (optionally --batch N / --only <file>) → images/plants/ ──
@@ -503,7 +512,7 @@ if (HARDSCAPE_MODE) { FISH.length = 0; FISH.push(...HARDSCAPE.map(h => [...h, { 
 const VARIANT_OF = arg('variants', null);
 if (VARIANT_OF) {
   FISH.length = 0;
-  (VARIANTS[VARIANT_OF] || []).forEach(([id, colours]) => FISH.push([`${VARIANT_OF}--${id}`, VARIANT_OF, colours, { base: VARIANT_OF }]));
+  (VARIANTS[VARIANT_OF] || []).forEach(([id, colours, o]) => FISH.push([`${VARIANT_OF}--${id}`, VARIANT_OF, colours, { base: VARIANT_OF, ...o }]));
   if (!FISH.length) { console.error(`No variants for "${VARIANT_OF}". Options: ${Object.keys(VARIANTS).join(', ')}`); process.exit(1); }
 }
 
@@ -609,7 +618,7 @@ async function draw([file, species, look, opts]) {
     contents: [{ role: 'user', parts: [
       { text: 'Here is an existing illustration of a fish:' },
       { inlineData: { mimeType: basePath.endsWith('.webp') ? 'image/webp' : 'image/png', data: fs.readFileSync(basePath).toString('base64') } },
-      { text: `Redraw EXACTLY this same illustration — the same pose, body shape, every fin shape and position, the same face, big eye, smile and cheek blush, the same outline, coloured-pencil texture and white background — changing ONLY the colours of the body and fins to this colour variety: ${look}\nKeep the eye, blush and outline as they are. Plain pure white background. Reply with the finished image only.` },
+      { text: `Redraw EXACTLY this same illustration — the same pose, body shape, ${opts.reshape ? '' : 'every fin shape and position, '}the same face, big eye, smile and cheek blush, the same outline, coloured-pencil texture and white background — ${opts.reshape ? 'changing the colours and FIN SHAPES as described here (keep the body, head and pose the same): ' : 'changing ONLY the colours of the body and fins to this colour variety: '}${look}\nKeep the eye, blush and outline as they are. Plain pure white background. Reply with the finished image only.` },
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 },
   } : {
