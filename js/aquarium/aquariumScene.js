@@ -80,7 +80,13 @@ const AQ_FISH_LIFE = {
   'Assassin snail':         { zone: 'bottom', w: 6,  crawl: true },
   'Dwarf orange crayfish':  { zone: 'bottom', w: 9,  crawl: true },
 };
-const AQ_SCENE_MAX_EACH = 3;
+// How many of each species swim in the living tank: the number set in Aquascape (fish.show),
+// else all of them up to AQ_SCENE_DEFAULT_EACH. Never more than AQ_SCENE_MAX_EACH, to keep it smooth.
+const AQ_SCENE_DEFAULT_EACH = 20, AQ_SCENE_MAX_EACH = 50;
+function aqSceneShowCount(f) {
+  const qty = Math.max(1, Number(f.qty) || 1), cap = Math.min(qty, AQ_SCENE_MAX_EACH);
+  return Number.isFinite(Number(f.show)) && f.show !== null && f.show !== '' ? Math.max(0, Math.min(cap, Number(f.show))) : Math.min(cap, AQ_SCENE_DEFAULT_EACH);
+}
 
 // Species that sometimes cling to the glass, with their "seen through the glass" picture.
 // Which ones are on the glass changes day to day.
@@ -273,7 +279,7 @@ function aqSceneFish(tank) {
   (tank.fish || []).forEach(f => {
     const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp, f.variant), life = sp && AQ_FISH_LIFE[sp[0]];
     if (!art || !life) return;
-    const n = Math.min(AQ_SCENE_MAX_EACH, Math.max(1, Number(f.qty) || 1));
+    const n = aqSceneShowCount(f);
     // Named fish swim first, so a tap shows their name
     const names = (Number(f.qty) || 1) === 1 && f.nick ? [f.nick] : (f.names || []);
     for (let i = 0; i < n; i++) {
