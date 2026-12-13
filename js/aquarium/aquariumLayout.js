@@ -218,6 +218,7 @@ function _aqTimelineLinkHtml() {
       <span class="aq-line-link-i">${aqIcon('camera')}</span><span class="aq-line-link-t"><b>My tank timeline</b>${n ? ` · ${n} photo${n === 1 ? '' : 's'}` : ' · add the first photo'}</span><span class="aq-sup-chev" aria-hidden="true">›</span></button>`;
 }
 function aqOpenTimelineInJournal() {
+  if (_aqJournalSide() !== 'moments') _aqHistFilter = _aqLastFilter.moments;   // the timeline lives on the Moments side
   aqSetTab('history');
   // The timeline is the first thing in the Journal: land on the tabs, with it just below
   window.scrollTo(0, 0);
@@ -660,12 +661,18 @@ function _aqResidentsTabHtml(tank) {
 }
 
 // ── History tab ──────────────────────────────────────────────────
-// The Journal opens on ✨ Glimmers (glimmers, plus milestones, arrivals and goodbyes); the full log is one tap away.
-const AQ_HISTORY_FILTERS = [['moments', '✨ Glimmers'], ['all', 'Everything'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
+// The Journal has two sides (one switch at the top):
+//   Moments: glimmers, milestones, arrivals and goodbyes, Fin cards, the photo timeline
+//   Log:     the practical record: water changes, tests, doses, tasks, feeding (arrivals and goodbyes too)
+const AQ_MOMENT_FILTERS = [['moments', 'All'], ['glimmer', 'Glimmers'], ['milestone', 'Milestones'], ['arrivals', 'Residents']];
+const AQ_LOG_FILTERS = [['all', 'Everything'], ['wc', 'Water changes'], ['test', 'Tests'], ['dose', 'Doses'], ['task', 'Tasks'], ['feed', 'Feeding'], ['residents', 'Residents']];
 let _aqHistFilter = 'moments';
 let _aqHistShown = 40;
+const _aqLastFilter = { moments: 'moments', log: 'all' };   // each side remembers its own filter
+const _aqJournalSide = () => AQ_MOMENT_FILTERS.some(([id]) => id === _aqHistFilter) ? 'moments' : 'log';
 
-function aqHistoryFilter(f) { _aqHistFilter = f; _aqHistShown = 40; if (_aqTab !== 'history') aqSetTab('history'); else aqRenderTank(); }
+function aqHistoryFilter(f) { _aqHistFilter = f; _aqLastFilter[_aqJournalSide()] = f; _aqHistShown = 40; if (_aqTab !== 'history') aqSetTab('history'); else aqRenderTank(); }
+function aqJournalSide(side) { if (side !== _aqJournalSide()) aqHistoryFilter(_aqLastFilter[side]); }
 function aqHistoryMore() { _aqHistShown += 40; aqRenderTank(); }
 
 function _aqHistoryEntries(tank) {
@@ -694,17 +701,17 @@ function _aqHistoryEntries(tank) {
   });
   Object.values(feedDays).forEach(f => { f.title = `Fed ${f.n}×`; f.sub = aqEsc(f.foods.join(', ')); });
   // Residents: arrivals and goodbyes
-  (tank.fish || []).forEach((f, i) => { if (f.since) out.push({ t: ms(f.since), kind: 'residents', icon: '🐟', title: `${aqEsc(f.qty || 1)} ${aqEsc(f.nick ? `${f.nick} (${f.name})` : f.name)} joined`, sub: '', moment: true, action: `<button class="aq-log-edit" onclick="aqSetTab('residents'); aqOpenFishSheet(${i})" aria-label="Open">›</button>` }); });
+  (tank.fish || []).forEach((f, i) => { if (f.since) out.push({ t: ms(f.since), kind: 'residents', icon: '🐟', title: `${aqEsc(f.qty || 1)} ${aqEsc(f.nick ? `${f.nick} (${f.name})` : f.name)} joined`, sub: '', moment: true, mk: 'residents', both: true, action: `<button class="aq-log-edit" onclick="aqSetTab('residents'); aqOpenFishSheet(${i})" aria-label="Open">›</button>` }); });
   (tank.pastFish || []).forEach((p, i) => {
     const who = p.name ? aqEsc(p.name) : `${p.count > 1 ? p.count + ' ' : ''}${aqEsc(p.species)}`;
     const what = p.reason === 'died' ? 'passed away' : p.reason === 'rehomed' ? 'rehomed' : `moved to ${aqEsc(p.toTank || 'another tank')}`;
-    out.push({ t: ms(p.to), kind: 'residents', icon: p.reason === 'died' ? '🌈' : p.reason === 'rehomed' ? '🏡' : '🔀', title: `${who} ${what}`, sub: p.name ? aqEsc(p.species) : '', moment: true, action: edit(`aqOpenFameEdit(${i})`) });
+    out.push({ t: ms(p.to), kind: 'residents', icon: p.reason === 'died' ? '🌈' : p.reason === 'rehomed' ? '🏡' : '🔀', title: `${who} ${what}`, sub: p.name ? aqEsc(p.species) : '', moment: true, mk: 'residents', both: true, action: edit(`aqOpenFameEdit(${i})`) });
   });
   out.push(..._aqGlimmerEntries().map(e => ({ ...e, moment: true })));
-  out.push(..._aqMilestoneEntries(tank).map(e => ({ ...e, moment: true })));
-  if (typeof aqCardEntries === 'function') out.push(...aqCardEntries(tank));
+  out.push(..._aqMilestoneEntries(tank).map(e => ({ ...e, moment: true, mk: 'milestone' })));
+  if (typeof aqCardEntries === 'function') out.push(...aqCardEntries(tank).map(e => ({ ...e, mk: 'residents' })));
   if (tank.cycle && tank.cycle.startedAt) out.push({ t: ms(tank.cycle.startedAt), kind: 'test', icon: '🔄', title: 'Started cycling', sub: '' });
-  if (tank.cycle && tank.cycle.doneAt) out.push({ t: ms(tank.cycle.doneAt), kind: 'test', icon: '🎉', title: 'Cycle complete', sub: '', moment: true });
+  if (tank.cycle && tank.cycle.doneAt) out.push({ t: ms(tank.cycle.doneAt), kind: 'test', icon: '🎉', title: 'Cycle complete', sub: '', moment: true, mk: 'milestone', both: true });
   return out.filter(e => e.t).sort((a, b) => b.t - a.t);
 }
 
@@ -730,26 +737,36 @@ function aqHistorySearch(v) {
 }
 
 function _aqHistoryTabHtml(tank) {
-  const pills = AQ_HISTORY_FILTERS.map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
+  const side = _aqJournalSide();
+  const pills = (side === 'moments' ? AQ_MOMENT_FILTERS : AQ_LOG_FILTERS).map(([id, l]) => `<button class="aq-chart-pill${_aqHistFilter === id ? ' active' : ''}" onclick="aqHistoryFilter('${id}')">${l}</button>`).join('');
+  const tool = (call, label, icon, extra) => `<button class="aq-icon-btn aq-hist-tool${extra || ''}" onclick="${call}" title="${label}" aria-label="${label}">${icon}</button>`;
   return `
+    ${aqSegHtml([['moments', 'Moments'], ['log', 'Log']], side, id => `aqJournalSide('${id}')`, 'aq-journal-side')}
+    ${side === 'moments' ? `
     ${aqSceneOn() && typeof aqTimelineCardHtml === 'function' ? aqTimelineCardHtml(tank) : ''}
-    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>
+    <button class="aq-btn-ghost aq-wide-btn aq-glim-add" onclick="aqOpenGlimmerSheet()">✨ Add a glimmer</button>` : ''}
     <div class="aq-hist-bar">
       <div class="aq-chart-pills aq-hist-pills">${pills}</div>
       <div class="aq-hist-tools">
-        <button class="aq-icon-btn aq-hist-tool${_aqHistSearchOpen ? ' on' : ''}" onclick="aqToggleHistSearch()" title="Search history" aria-label="Search history" aria-expanded="${_aqHistSearchOpen}">${AQ_SVG_SEARCH}</button>
-        <button class="aq-icon-btn aq-hist-tool aq-hist-wrapped" onclick="aqOpenWrapped()" aria-label="${aqWrappedYear()} in review" title="${aqWrappedYear()} Tank Wrapped">${aqIcon('gift')}</button>
-        <button class="aq-icon-btn aq-hist-tool" onclick="aqExportHistory()" aria-label="Export history as a spreadsheet" title="Export as a spreadsheet">${AQ_SVG_EXPORT}</button>
+        <button class="aq-icon-btn aq-hist-tool${_aqHistSearchOpen ? ' on' : ''}" onclick="aqToggleHistSearch()" title="Search" aria-label="Search" aria-expanded="${_aqHistSearchOpen}">${AQ_SVG_SEARCH}</button>
+        ${side === 'moments' ? tool('aqOpenWrapped()', `${aqWrappedYear()} in review`, aqIcon('gift'), ' aq-hist-wrapped')
+          : tool('aqExportHistory()', 'Export the log as a spreadsheet', AQ_SVG_EXPORT)}
       </div>
     </div>
-    ${_aqHistSearchOpen ? `<input type="search" id="aq-hist-search" class="aq-hist-search" placeholder="Search history…" value="${aqEsc(_aqHistQuery)}" oninput="aqHistorySearch(this.value)" aria-label="Search history">` : ''}
+    ${_aqHistSearchOpen ? `<input type="search" id="aq-hist-search" class="aq-hist-search" placeholder="${side === 'moments' ? 'Search moments…' : 'Search the log…'}" value="${aqEsc(_aqHistQuery)}" oninput="aqHistorySearch(this.value)" aria-label="Search">` : ''}
     <div class="aq-card aq-hist" id="aq-hist-list">${_aqHistListHtml(tank)}</div>`;
 }
 
 function _aqHistListHtml(tank) {
   const all = _aqHistoryEntries(tank), q = _aqHistQuery.trim().toLowerCase();
-  let list = _aqHistFilter === 'all' ? all : _aqHistFilter === 'moments' ? all.filter(e => e.moment) : all.filter(e => e.kind === _aqHistFilter);
-  if (q) list = (_aqHistFilter === 'moments' ? all : list).filter(e => q.split(/\s+/).every(w => (_aqPlain(e.title) + ' ' + _aqPlain(e.sub)).includes(w)));
+  const f = _aqHistFilter, side = _aqJournalSide();
+  const pool = side === 'moments' ? all.filter(e => e.moment) : all.filter(e => !e.moment || e.both);
+  let list = f === 'moments' || f === 'all' ? pool
+    : f === 'glimmer' ? pool.filter(e => e.kind === 'glimmer')
+    : f === 'milestone' ? pool.filter(e => e.mk === 'milestone')
+    : f === 'arrivals' ? pool.filter(e => e.mk === 'residents')
+    : pool.filter(e => e.kind === f);
+  if (q) list = pool.filter(e => q.split(/\s+/).every(w => (_aqPlain(e.title) + ' ' + _aqPlain(e.sub)).includes(w)));
   const shown = list.slice(0, _aqHistShown);
   const dayLabel = t => {
     const d = new Date(t), start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
@@ -771,7 +788,7 @@ function _aqHistListHtml(tank) {
       </div>`;
   }).join('');
   return `
-      ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : _aqHistFilter === 'all' ? 'Nothing logged yet — what you do on the Tank tab shows up here.' : _aqHistFilter === 'moments' ? 'Your glimmers live here, with milestones and new arrivals. Add one any time ✨' : 'Nothing here yet'}</div>`}
+      ${rows || `<div class="aq-empty-line">${q ? `Nothing matches “${aqEsc(_aqHistQuery.trim())}”` : f === 'all' ? 'Nothing logged yet. What you do on the Tank tab shows up here.' : f === 'moments' ? 'Your glimmers live here, with milestones and new arrivals. Add one any time.' : 'Nothing here yet'}</div>`}
       ${list.length > shown.length ? `<button class="aq-link-btn aq-log-more" onclick="aqHistoryMore()">Show more</button>` : ''}`;
 }
 
@@ -1026,7 +1043,7 @@ function aqNoSceneHtml(tank) {
   return `<div class="aq-noscene"><span class="aq-noscene-icon">${aqEsc(aqTankIcon(tank))}</span><span>${n ? `${n} fish` : 'No fish yet'}</span></div>`;
 }
 
-Object.assign(window, { aqOpenTimelineInJournal, aqToggleEquipEdit, aqEquipMove, aqEquipRemove,
+Object.assign(window, { aqJournalSide, aqOpenTimelineInJournal, aqToggleEquipEdit, aqEquipMove, aqEquipRemove,
   aqSaveFoods, aqSetFoodNudge, aqOpenFoodsSheet, aqRenderFoodsSheet, aqOpenFoodSheet, aqFoodSheetPick, aqFoodSheetSet, aqFoodSheetTank, aqSaveFoodSheet, aqDeleteFoodSheet, aqSupRowHtml,
   AQ_TANK_TABS, AQ_TAB_ALIASES, aqSetUnit, aqToggleTasksEdit, aqOpenFeedSheet, aqToggleFood, aqFeedSelected, aqSetFastDay, aqEndHolidayAsk, aqStartHolidayFromSetup, aqAddFood, aqRemoveFood, aqAnimOn, aqSceneOn, aqSetSetting, aqTankAction, aqPlayAnim,
   aqHistoryFilter, aqHistoryMore, aqHistorySearch, aqToggleHistSearch, aqFoodAge, aqUseByTxt, aqDeleteActivity, aqAskDeleteActivity, aqOpenEquipSheet, aqPickEquipType, aqSubmitEquip, aqDeleteEquip, aqNoSceneHtml,
