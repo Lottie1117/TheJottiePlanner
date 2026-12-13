@@ -375,7 +375,31 @@ function _aqLastWcHtml(tank) {
       <div class="aq-card-title">Latest water change</div>
       ${last && last.at ? `<div class="aq-last-wc-row"><b>${aqEsc(last.percent)}% · ${aqVolTxt(last.litres)}</b><span>${aqFmtDay(last.at)} (${aqDaysAgo(last.at)})</span></div>`
         : '<div class="aq-empty-line">No water changes logged yet</div>'}
+      ${_aqCondLineHtml(tank)}
     </div>`;
+}
+
+/**
+ * The tank's water conditioner, under the latest water change: the label's dose for the
+ * usual amount of new water (the last change, or 25%). Only repeats the user's own product.
+ */
+function _aqCondLineHtml(tank) {
+  if (!AQ_HOST.has('dosing')) return '';
+  const p = aqConditioner(tank);
+  const others = aqProductsFor(tank).filter(x => x.type === 'conditioner' && (!p || x.id !== p.id));
+  if (!p) return others.length
+    ? `<div class="aq-cond-line aq-cond-pick"><span>Which conditioner do you use?</span><div class="aq-chips">${others.map(x => `<button class="aq-chip" onclick="aqUpdateTank('${tank.id}', { conditionerId: '${x.id}' })">${aqEsc(x.name)}</button>`).join('')}</div></div>`
+    : `<button class="aq-line-link aq-cond-add" onclick="aqOpenProductSheet(null, 'conditioner')"><span class="aq-line-link-i">${aqIcon('bottle')}</span><span class="aq-line-link-t">Add your water conditioner</span><span class="aq-sup-chev" aria-hidden="true">›</span></button>`;
+  const last = tank.lastWaterChange;
+  const litres = last && Number(last.litres) > 0 ? Number(last.litres) : Math.round(aqVolumeLitres(tank) * AQ_DEFAULT_WC_PERCENT / 10) / 10;
+  const dose = litres > 0 ? aqDoseFor(p, litres) : null;
+  return `
+      <div class="aq-cond-line" role="button" tabindex="0" onclick="aqOpenProductSheet('${p.id}')" onkeydown="if (event.key === 'Enter') aqOpenProductSheet('${p.id}')">
+        <span class="aq-cond-ico">${aqIcon('bottle')}</span>
+        <div><b>${aqEsc(p.name)}</b>${dose ? `<small>${aqEsc(aqFmtDose(dose, p.unit))} for ${aqVolTxt(litres)} of new water · from your label</small>` : ''}</div>
+        <span class="aq-sup-chev" aria-hidden="true">›</span>
+      </div>
+      ${others.length ? `<div class="aq-chips aq-cond-swap">${[p, ...others].map(x => `<button class="aq-chip${x.id === p.id ? ' active' : ''}" onclick="aqUpdateTank('${tank.id}', { conditionerId: '${x.id}' })">${aqEsc(x.name)}</button>`).join('')}</div>` : ''}`;
 }
 
 function _aqWaterChangesHtml(tank) {
