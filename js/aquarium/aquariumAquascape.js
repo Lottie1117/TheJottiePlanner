@@ -177,7 +177,7 @@ function aqRenderAquascape(full) {
         <button class="aq-scape-done" onclick="aqCloseAquascape()">Done</button>
       </div>
       <div class="aq-scape-stage" id="aq-scape-stage" style="--scar:${ar.toFixed(2)}"></div>
-      <div class="aq-scape-hint">Drag to move · tap a piece to resize, turn, flip or layer it</div>
+      <div class="aq-scape-hint">Drag to move · tap a piece to resize, turn, flip or layer it · tap open water to put it down</div>
       <div class="aq-scape-tabs" role="tablist" id="aq-scape-tabs"></div>
       <div class="aq-scape-drawer" id="aq-scape-drawer"></div>`;
   }

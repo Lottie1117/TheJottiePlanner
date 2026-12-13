@@ -820,13 +820,22 @@ test("how's the water: the states, in order, using only the user's ranges", () =
   // a water change after that test: test again tomorrow
   const after = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: ts(Date.now() - 3600000), nitrate: 40 }, lastWaterChange: { at: now } }));
   assert.equal(after.title, 'You did a water change today');
-  assert.match(after.sub, /Test again tomorrow/);
+  assert.match(after.sub, /Nitrate was 40 ppm before it. Test again tomorrow to see if it's come down/);
   assert.equal(after.action, 'test');
   // off, over a week old and no water change since: test again first
   const old = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: ts(Date.now() - 9 * day), nitrate: 40 } }));
   assert.match(old.title, /Your last test was/);
   assert.equal(old.action, 'test');
   assert.equal(aq.aqWaterSummary(tank60({ lastParams: { at: now, nitrate: 5 } })).setRanges, true);
+  // a test, a water change, then another test: says what changed
+  const prev = { at: ts(Date.now() - 2 * day), nitrate: 40 }, wc = { at: ts(Date.now() - day) };
+  const still = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 30 }, lastWaterChange: wc }), prev);
+  assert.match(still.lines[0], /Nitrate is 30 ppm · your range is up to 20 ppm · down from 40 ppm since your water change/);
+  const back = aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 15, ph: 7 }, lastWaterChange: wc }), prev);
+  assert.equal(back.title, 'Back in your range');
+  assert.match(back.sub, /Nitrate went from 40 ppm to 15 ppm after your water change/);
+  // no water change in between: nothing about it
+  assert.equal(aq.aqWaterSummary(tank60({ ideal, lastParams: { at: now, nitrate: 15, ph: 7 } }), prev).title, 'All in your range');
 });
 
 // ── Keep it simple and weekly summaries ───────────────────────────

@@ -558,7 +558,7 @@ function aqWaterOff(tank) {
   }).filter(Boolean);
 }
 
-function aqWaterSummary(tank) {
+function aqWaterSummary(tank, prev) {
   const lp = tank && tank.lastParams;
   const ago = lp && lp.at && typeof aqDaysAgo === 'function' ? aqDaysAgo(lp.at) : '';
   const hasRanges = !!(tank && tank.ideal && Object.keys(tank.ideal).length);
@@ -574,10 +574,17 @@ function aqWaterSummary(tank) {
   if (off.length && wcAt && wcAt.toMillis() >= lp.at.toMillis()) {
     const today = new Date(wcAt.toMillis()).toDateString() === new Date().toDateString();
     const wcAgo = typeof aqDaysAgo === 'function' ? aqDaysAgo(wcAt) : '';
+    const wasTxt = _aqWsList(off.map(o => `${o.param.label} was ${_aqWsVal(o.param, o.value)}`));
+    const how = off.every(o => o.above) ? 'come down' : 'moved back into your range';
     return { ...base, off, tone: 'gentle', action: 'test',
       title: today ? 'You did a water change today' : `You did a water change ${wcAgo}`.trim(),
-      sub: today ? 'Test again tomorrow to see if it helped' : 'Test again to see if it helped' };
+      sub: `${wasTxt} before it. Test again ${today ? 'tomorrow ' : ''}to see if ${off.length > 1 ? 'they\'ve' : 'it\'s'} ${how}` };
   }
+  // The test before this one, when a water change came between them: what it did
+  const before = prev && prev.at && wcAt && prev.at.toMillis() < lp.at.toMillis()
+    && wcAt.toMillis() >= prev.at.toMillis() && wcAt.toMillis() <= lp.at.toMillis() ? prev : null;
+  const beforeOff = before ? aqWaterOff({ ...tank, lastParams: before }) : [];
+  const was = id => { const b = beforeOff.find(o => o.param.id === id); return b ? b.value : null; };
   if (off.length && Date.now() - lp.at.toMillis() >= 7 * 86400000)
     return { ...base, off, tone: 'gentle', action: 'test', title: `Your last test was ${ago}`,
       sub: `${list} ${isAre} outside your range then. Test again to see where it is now` };
@@ -588,12 +595,21 @@ function aqWaterSummary(tank) {
       const stuck = a && a.reasons.find(r => r.param.id === o.param.id && r.stuck);
       if (stuck) return `${line}. Your tap water is ${_aqWsVal(o.param, stuck.tap)}, so a water change won't bring it down`;
       const tap = !o.param.toxic && !AQ_WC_ADVICE_PARAMS.includes(o.param.id) && typeof aqTapValue === 'function' ? aqTapValue(o.param.id) : null;
-      return tap != null ? `${line} · your tap water is ${_aqWsVal(o.param, tap)}` : line;
+      const b = was(o.param.id);
+      const better = b != null && (o.above ? o.value < b : o.value > b);
+      const since = better ? ` · ${o.above ? 'down' : 'up'} from ${_aqWsVal(o.param, b)} since your water change` : '';
+      return tap != null ? `${line}${since} · your tap water is ${_aqWsVal(o.param, tap)}` : line + since;
     });
     const title = `${list} ${names.length > 1 ? 'are' : 'is'} outside your range`;
     if (a && a.percent) return { ...base, off, lines, wc: a, tone: toxic ? 'alert' : 'gentle', action: 'wc', title,
       sub: `A water change of about ${a.percent}% (${aqVolTxt(a.litres)}) should bring it back · tested ${ago}` };
     return { ...base, off, lines, wc: a, tone: toxic ? 'alert' : 'gentle', title, sub: `Tested ${ago}` };
+  }
+  // Off before the water change, in range now
+  const fixed = beforeOff.filter(o => lp[o.param.id] != null && lp[o.param.id] !== '');
+  if (fixed.length && !aqTestDue(tank)) {
+    const went = _aqWsList(fixed.map(o => `${o.param.label} went from ${_aqWsVal(o.param, o.value)} to ${_aqWsVal(o.param, lp[o.param.id])}`));
+    return { ...base, tone: 'calm', title: 'Back in your range', sub: `${went} after your water change · tested ${ago}` };
   }
   if (aqTestDue(tank)) return { ...base, tone: 'gentle', action: 'test', title: 'Time for a test, when you\'re ready', sub: `Last tested ${ago}` };
   if (!hasRanges) return { ...base, tone: 'none', title: `Tested ${ago}`, sub: 'Set your ideal ranges so the app can keep an eye on things' };
