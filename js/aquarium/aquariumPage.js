@@ -305,8 +305,14 @@ let _aqWaterMoreOpen = false;
 function aqToggleWaterMore() { _aqWaterMoreOpen = !_aqWaterMoreOpen; aqRenderTank(); }
 
 /** "How's the water?" — a small plain-words card under the latest readings, with one button when there's something to log. */
+/** The test before the latest one (for "down from 40 ppm since your water change"). */
+function aqPrevTest(tank) {
+  const [last, prev] = _aqLogs.params || [];
+  return last && prev && tank.lastParams && tank.lastParams.at && last.at && last.at.toMillis() === tank.lastParams.at.toMillis() ? prev : null;
+}
+
 function _aqWaterSummaryHtml(tank) {
-  const s = aqWaterSummary(tank), a = s.wc;
+  const s = aqWaterSummary(tank, aqPrevTest(tank)), a = s.wc;
   const btn = s.action === 'wc'
     ? `<button class="aq-btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})" ${aqVolumeLitres(tank) ? '' : 'disabled'}>Log change</button>`
     : s.action === 'test' ? `<button class="aq-btn-primary" onclick="aqOpenParamsSheet()">Log test</button>` : '';
@@ -347,14 +353,14 @@ function _aqTestingCardHtml(tank) {
 function _aqWaterToolsHtml(tank) {
   const vol = aqVolumeLitres(tank);
   const tile = (onclick, icon, label, off) => `
-    <button class="aq-tool aq-tool-sm" onclick="${onclick}" aria-label="${label}"${off ? ' disabled' : ''}>
-      <span class="aq-tool-icon">${aqIcon(icon)}</span><span class="aq-tool-label">${label}</span></button>`;
+    <button class="aq-tool aq-tool-sm" onclick="${onclick}" aria-label="${label.replace('|', ' ')}"${off ? ' disabled' : ''}>
+      <span class="aq-tool-icon">${aqIcon(icon)}</span><span class="aq-tool-label">${label.replace('|', '<br>')}</span></button>`;
   return `
     <div class="aq-room-sec aq-water-tools-h">Tools</div>
     <div class="aq-tools aq-toolbox">
-      ${tile('aqOpenParamsSheet()', 'test', 'Log test')}
-      ${tile('aqOpenWaterChangeSheet()', 'drop', 'Log water change', !vol)}
-      ${AQ_HOST.has('dosing') ? tile("aqSetTab('tools', 'dosing')", 'bottle', 'Dosage calculator') : ''}
+      ${tile('aqOpenParamsSheet()', 'test', 'Log|test')}
+      ${tile('aqOpenWaterChangeSheet()', 'drop', 'Log water|change', !vol)}
+      ${AQ_HOST.has('dosing') ? tile("aqSetTab('tools', 'dosing')", 'bottle', 'Dosage|calculator') : ''}
     </div>`;
 }
 

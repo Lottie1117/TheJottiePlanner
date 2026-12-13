@@ -335,8 +335,8 @@ function aqSceneHardscape(tank) {
     let x = 12 + (n + 0.5) / list.length * 76 + (r() - 0.5) * 8, y = (wood ? 7 : 5.5) + r() * 2;
     const mine = _aqPlantPos(p, 0);
     if (Number.isFinite(mine.x)) x = mine.x;
-    if (Number.isFinite(mine.y)) y = mine.y;
-    y = Math.max(y, aqSandFloor(x, h * mine.s));
+    // Placed by hand: anywhere, as long as some of it stays in the tank (see _aqPlantDragMove)
+    y = Number.isFinite(mine.y) ? Math.max(mine.y, -h * mine.s * AQ_HS_KEEP) : Math.max(y, aqSandFloor(x, h * mine.s));
     const z = Number.isFinite(p.z) ? p.z : (wood ? 1.5 : 2.5) + n * 0.001;   // later pieces in front, until layered by hand
     return { name: aqHardscapeLabel(item), art, where: 'hardscape', kind: 'hardscape', entry: n, copy: 0, flip: !!p.flip, z,
       style: `left:${x.toFixed(1)}%;bottom:${y.toFixed(1)}%;height:${(h * mine.s).toFixed(1)}%;--h0:${h.toFixed(1)};--rot:${mine.r}deg` };
@@ -351,6 +351,7 @@ function aqSceneHardscape(tank) {
 // Hardscape keeps the same pos shape (always one copy).
 let _aqArranging = null, _aqPlantDrag = null, _aqPlantSel = null;   // _aqPlantSel: 'kind:entry:copy' showing its resize corner
 const AQ_PLANT_Y = { rooted: [0, 65], floating: [0, 35] }, AQ_PLANT_S = [0.5, 2];
+const AQ_HS_KEEP = 0.8;   // wood and rock can go down or out to the sides until only a fifth of the piece is still in view
 
 function _aqPlantPos(p, i) {
   const o = (Array.isArray(p.pos) && p.pos[i]) || {};
@@ -386,10 +387,62 @@ function aqArrangePlants(on) {
   if (on) document.querySelector('#aq-tank-body .aq-scene')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-function aqPlantDragStart(e, el) {
+/** Nothing picked: no outline, no corners or buttons. */
+function aqPlantDeselect() {
+  _aqPlantSel = null;
+  document.querySelectorAll('.aq-scene-arrange .aq-plant-sel').forEach(x => x.classList.remove('aq-plant-sel'));
+}
+/** Tap on the open water in arrange mode (not on a piece): nothing picked. */
+function aqSceneArrangeTap(e) { if (!e.target.closest('.aq-plant')) aqPlantDeselect(); }
+
+// Each picture's see-through parts, so a tap on the clear area round a piece goes to whatever is behind it
+const _aqAlphaCache = new Map();
+function _aqAlphaMap(img) {
+  const key = img.currentSrc || img.src;
+  if (_aqAlphaCache.has(key)) return _aqAlphaCache.get(key);
+  let out = null;
+  try {
+    const k = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
+    out = { w, h, data: ctx.getImageData(0, 0, w, h).data };
+  } catch (err) { out = null; }
+  _aqAlphaCache.set(key, out);
+  return out;
+}
+/** Is there something solid (allowing a finger's width) under this point of a piece? */
+function _aqSolidAt(el, x, y) {
+  const img = el.querySelector('img');
+  if (!img || !img.complete || !img.naturalWidth) return true;
+  const a = _aqAlphaMap(img); if (!a) return true;
+  const r = img.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const w = img.offsetWidth, h = img.offsetHeight; if (!w || !h) return true;
+  const rot = -(parseFloat(el.style.getPropertyValue('--rot')) || 0) * Math.PI / 180, cos = Math.cos(rot), sin = Math.sin(rot);
+  const flip = el.classList.contains('aq-hs-flip');
+  for (let oy = -8; oy <= 8; oy += 4) for (let ox = -8; ox <= 8; ox += 4) {
+    let dx = x + ox - cx, dy = y + oy - cy;
+    [dx, dy] = [dx * cos - dy * sin, dx * sin + dy * cos];
+    if (flip) dx = -dx;
+    const u = Math.floor((dx / w + 0.5) * a.w), v = Math.floor((dy / h + 0.5) * a.h);
+    if (u < 0 || v < 0 || u >= a.w || v >= a.h) continue;
+    if (a.data[(v * a.w + u) * 4 + 3] > 40) return true;
+  }
+  return false;
+}
+
+function aqPlantDragStart(e, el, lookedThrough) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target.closest('.aq-hs-btn')) return;   // ✕ / ⇋ on a piece of hardscape
-  e.preventDefault();
+  // A tap on the see-through part of a picture: the piece behind it, or nothing at all
+  if (!lookedThrough && e.target.tagName === 'IMG' && !_aqSolidAt(el, e.clientX, e.clientY)) {
+    e.preventDefault(); e.stopPropagation();
+    const behind = [...new Set(document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest && x.closest('.aq-scene-arrange .aq-plant')))]
+      .filter(x => x && x !== el).find(x => _aqSolidAt(x, e.clientX, e.clientY));
+    if (behind) aqPlantDragStart(e, behind, true); else aqPlantDeselect();
+    return;
+  }
+  e.preventDefault(); e.stopPropagation();
   const scene = el.closest('.aq-scene'), sr = scene.getBoundingClientRect(), floating = el.dataset.where === 'floating';
   _aqPlantDrag = {
     el, sr, floating, resize: !!e.target.closest('.aq-plant-resize'), rotate: !!e.target.closest('.aq-hs-rotate'), moved: false,
@@ -433,9 +486,13 @@ function _aqPlantDragMove(e) {
     d.el.style.height = h.toFixed(1) + '%';
     return;
   }
-  const left = clamp(d.left + dx / d.sr.width * 100, [3, 97]), range = d.floating ? AQ_PLANT_Y.floating : d.el.dataset.where === 'gear' ? [0, 80] : AQ_PLANT_Y.rooted;
+  const hs = d.el.dataset.kind === 'hardscape';
+  const halfW = d.el.offsetWidth / d.sr.width * 50;
+  const xr = hs ? [halfW * (1 - 2 * AQ_HS_KEEP), 100 - halfW * (1 - 2 * AQ_HS_KEEP)] : [3, 97];
+  const left = clamp(d.left + dx / d.sr.width * 100, xr), range = d.floating ? AQ_PLANT_Y.floating : d.el.dataset.where === 'gear' ? [0, 80] : AQ_PLANT_Y.rooted;
   d.el.style.left = left.toFixed(1) + '%';
-  const y = clamp(d.y + (d.floating ? dy : -dy) / d.sr.height * 100, d.floating ? range : [aqSandFloor(left, d.h), range[1]]);
+  const h = parseFloat(d.el.style.height) || d.h;
+  const y = clamp(d.y + (d.floating ? dy : -dy) / d.sr.height * 100, d.floating ? range : hs ? [-h * AQ_HS_KEEP, range[1]] : [aqSandFloor(left, d.h), range[1]]);
   d.el.style[d.floating ? 'top' : 'bottom'] = y.toFixed(1) + '%';
 }
 
@@ -522,7 +579,7 @@ function aqSceneHtml(tank, opts) {
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
-    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact && !tv ? ' aq-scene-compact' : ''}${tv ? ' aq-scene-tv' : ''}${arranging ? ' aq-scene-arrange' : ''}" data-key="${aqEsc(_aqSeeded(String(arranging) + fish.map(f => f.style + (f.name || '') + f.art).join('|') + plants.map(p => p.style + p.art + (p.flip ? 'f' : '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${tv ? `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)};--tvar:${_aqSceneAspect(tank).toFixed(2)}` : compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish">
+    <div class="aq-scene${murky ? ' aq-scene-murky' : ''}${compact && !tv ? ' aq-scene-compact' : ''}${tv ? ' aq-scene-tv' : ''}${arranging ? ' aq-scene-arrange' : ''}" data-key="${aqEsc(_aqSeeded(String(arranging) + fish.map(f => f.style + (f.name || '') + f.art).join('|') + plants.map(p => p.style + p.art + (p.flip ? 'f' : '')).join('|') + murky + _aqSceneAspect(tank) + JSON.stringify(tank.look || {}))().toString(36))}" style="${_aqLookVars(tank)}${tv ? `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)};--tvar:${_aqSceneAspect(tank).toFixed(2)}` : compact ? `--ar:${_aqSceneAspect(tank).toFixed(2)}` : `aspect-ratio:${_aqSceneAspect(tank).toFixed(2)}`}" aria-label="${aqEsc(tank.name || 'Tank')} with its fish"${arranging ? ' onpointerdown="aqSceneArrangeTap(event)"' : ''}>
       ${look.poster && look.poster !== 'none' ? `<div class="aq-scene-poster">${aqPosterSvg(look.poster)}</div>` : ''}
       <div class="aq-scene-rays"></div>
       ${compact || scape || (!fish.length && !plants.length) ? '' : '<button class="aq-scene-edit aq-scene-tvbtn" onclick="event.stopPropagation(); aqFishTv(true)" title="Fish TV: watch your tank full screen" aria-label="Fish TV: watch your tank full screen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4"/></svg></button>'}
@@ -576,4 +633,4 @@ window.aqSceneFish = aqSceneFish;
 window.aqScenePlants = aqScenePlants;
 Object.assign(window, { aqPosterSvg, aqSceneDirt, aqKeepScene, aqSyncSceneDirt, AQ_SCENE_POSTERS });
 window.aqSceneHardscape = aqSceneHardscape;
-Object.assign(window, { aqSandTop, aqSandFloor, aqSetCopy, aqStopArranging, aqArrangePlants, aqPlantDragStart, aqPlantsReset });
+Object.assign(window, { aqPlantDeselect, aqSceneArrangeTap, aqSandTop, aqSandFloor, aqSetCopy, aqStopArranging, aqArrangePlants, aqPlantDragStart, aqPlantsReset });
