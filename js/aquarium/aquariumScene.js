@@ -373,7 +373,7 @@ function aqSceneHardscape(tank) {
 // — one per copy shown.
 // Hardscape keeps the same pos shape (always one copy).
 let _aqArranging = null, _aqPlantDrag = null, _aqPlantSel = null;   // _aqPlantSel: 'kind:entry:copy' showing its resize corner
-const AQ_PLANT_Y = { rooted: [0, 65], floating: [0, 35] }, AQ_PLANT_S = [0.5, 2];
+const AQ_PLANT_Y = { rooted: [0, 65], floating: [0, 35] }, AQ_PLANT_S = [0.1, 10];   // size range: from a tiny piece to far bigger than the tank
 const AQ_HS_KEEP = 0.8;   // wood and rock can go down or out to the sides until only a fifth of the piece is still in view
 
 function _aqPlantPos(p, i) {
@@ -411,9 +411,38 @@ function aqArrangePlants(on) {
 }
 
 /** Nothing picked: no outline, no corners or buttons. */
+// ── Size slider for the picked piece (works however big or small it gets, even when its corners are out of view) ──
+const _aqSizeCtlHtml = () => `<div class="aq-size-ctl" hidden><span>Size</span><input type="range" min="${Math.log10(AQ_PLANT_S[0])}" max="${Math.log10(AQ_PLANT_S[1])}" step="0.01" aria-label="Size of the picked piece" oninput="aqSizeSlide(this.value)" onchange="aqSizeCommit()"><b></b></div>`;
+function _aqSelEl() { return document.querySelector('.aq-scene-arrange .aq-plant-sel'); }
+const _aqH0 = el => parseFloat(el.style.getPropertyValue('--h0')) || parseFloat(el.style.height) || 30;
+/** Show the size slider while a piece is picked (and match it to that piece), hide it otherwise. */
+function _aqSizeSync() {
+  const el = _aqSelEl();
+  document.querySelectorAll('.aq-size-ctl').forEach(c => {
+    c.hidden = !el;
+    const hint = c.previousElementSibling; if (hint && hint.matches('.aq-scape-hint, .aq-arrange-tip')) hint.hidden = !!el;
+    if (!el) return;
+    const sc = (parseFloat(el.style.height) || _aqH0(el)) / _aqH0(el);
+    const v = Math.log10(sc).toFixed(2);
+    c.querySelector('input').value = v;
+    c.querySelector('b').textContent = Math.round(Math.pow(10, Number(v)) * 100) + '%';
+  });
+}
+function aqSizeSlide(v) {
+  const el = _aqSelEl(); if (!el) return;
+  el.style.height = (_aqH0(el) * Math.pow(10, Number(v))).toFixed(1) + '%';
+  _aqMarkTiny(el); _aqSizeSync();
+}
+function aqSizeCommit() {
+  const el = _aqSelEl(); if (!el) return;
+  const kind = ['hardscape', 'equipment'].includes(el.dataset.kind) ? el.dataset.kind : 'plants';
+  aqSetCopy(kind, Number(el.dataset.entry), Number(el.dataset.copy), { s: Math.round(parseFloat(el.style.height) / _aqH0(el) * 100) / 100 });
+}
+
 function aqPlantDeselect() {
   _aqPlantSel = null;
   document.querySelectorAll('.aq-scene-arrange .aq-plant-sel').forEach(x => x.classList.remove('aq-plant-sel'));
+  _aqSizeSync();
 }
 /** Tap on the open water in arrange mode (not on a piece): nothing picked. */
 function aqSceneArrangeTap(e) { if (!e.target.closest('.aq-plant')) aqPlantDeselect(); }
@@ -454,6 +483,9 @@ function _aqSolidAt(el, x, y) {
   return false;
 }
 
+/** A small piece gets its handles pushed further out, so resize and rotate don't overlap. */
+function _aqMarkTiny(el) { if (el) el.classList.toggle('aq-plant-tiny', Math.min(el.offsetWidth, el.offsetHeight) < 64); }
+
 function aqPlantDragStart(e, el, lookedThrough) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target.closest('.aq-hs-btn')) return;   // ✕ / ⇋ on a piece of hardscape
@@ -480,7 +512,7 @@ function aqPlantDragStart(e, el, lookedThrough) {
   el.classList.add('aq-plant-lifted');
   _aqPlantSel = el.dataset.kind + ':' + el.dataset.entry + ':' + el.dataset.copy;
   scene.querySelectorAll('.aq-plant-sel').forEach(x => x !== el && x.classList.remove('aq-plant-sel'));
-  el.classList.add('aq-plant-sel');
+  el.classList.add('aq-plant-sel'); _aqMarkTiny(el); _aqSizeSync();
   document.addEventListener('pointermove', _aqPlantDragMove, { passive: false });
   document.addEventListener('pointerup', _aqPlantDragEnd);
   document.addEventListener('pointercancel', _aqPlantDragEnd);
@@ -505,8 +537,9 @@ function _aqPlantDragMove(e) {
   if (d.resize) {
     // Rooted plants grow up from their base, floating ones down from the surface: pull the corner away to grow
     const grow = (dx + (d.floating ? dy : -dy)) / 2 / d.sr.height * 100;
-    const h = clamp(d.h + grow * 1.5, [d.h0 * AQ_PLANT_S[0], d.h0 * AQ_PLANT_S[1]]);
-    d.el.style.height = h.toFixed(1) + '%';
+    // Grows by a proportion rather than a fixed step, so tiny pieces resize gently and big ones quickly
+    const h = clamp(d.h * Math.exp(grow * 0.025), [d.h0 * AQ_PLANT_S[0], d.h0 * AQ_PLANT_S[1]]);
+    d.el.style.height = h.toFixed(1) + '%'; _aqMarkTiny(d.el); _aqSizeSync();
     return;
   }
   const hs = d.el.dataset.kind === 'hardscape';
@@ -622,7 +655,7 @@ function aqSceneHtml(tank, opts) {
         : `<div>Add fish and they'll swim in here<button class="aq-scene-add" onclick="event.stopPropagation(); aqOpenGuide('fish')" aria-label="Add fish">＋</button></div>`}</div>` : ''}
       ${murky ? '<div class="aq-scene-murk"></div>' : ''}
     </div>
-    ${arranging && !scape ? `<div class="aq-arrange-bar"><span>Drag to move · tap one, then pull a corner to resize or turn it</span><button onclick="aqPlantsReset()">Reset</button><button class="aq-arrange-done" onclick="aqArrangePlants(false)">Done</button></div>` : ''}
+    ${arranging && !scape ? `<div class="aq-arrange-bar"><span class="aq-arrange-tip">Drag to move · tap one, then pull a corner to resize or turn it</span>${_aqSizeCtlHtml()}<button onclick="aqPlantsReset()">Reset</button><button class="aq-arrange-done" onclick="aqArrangePlants(false)">Done</button></div>` : ''}
     ${!compact && !scape && fish.length && hidden ? `<div class="aq-scene-note">${hidden === 1 ? '1 species without a picture yet isn\'t' : `${hidden} species without pictures yet aren't`} shown</div>` : ''}
     ${!compact && !scape && !arranging ? `<button class="aq-scape-open" onclick="aqOpenAquascape()">${aqHasAquascape(tank) ? 'Edit Aquascape' : 'Design Aquascape'}</button>` : ''}`;
 }

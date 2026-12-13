@@ -178,10 +178,12 @@ function aqRenderAquascape(full) {
       </div>
       <div class="aq-scape-stage" id="aq-scape-stage" style="--scar:${ar.toFixed(2)}"></div>
       <div class="aq-scape-hint">Drag to move · tap a piece to resize, turn, flip or layer it · tap open water to put it down</div>
+      ${_aqSizeCtlHtml()}
       <div class="aq-scape-tabs" role="tablist" id="aq-scape-tabs"></div>
       <div class="aq-scape-drawer" id="aq-scape-drawer"></div>`;
   }
   document.getElementById('aq-scape-stage').innerHTML = aqSceneHtml(tank, { scape: true });
+  _aqSizeSync();
   document.getElementById('aq-scape-undo').disabled = !s.undo.length;
   document.getElementById('aq-scape-redo').disabled = !s.redo.length;
   document.getElementById('aq-scape-tabs').innerHTML = AQ_SCAPE_TABS.map(([id, icon, label]) => `
