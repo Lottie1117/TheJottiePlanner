@@ -367,8 +367,20 @@ function _aqWaterToolsHtml(tank) {
 /** Previous water changes: folded like Readings over time; open shows the last few. */
 let _aqWcOpen = false;
 function aqToggleWcList() { _aqWcOpen = !_aqWcOpen; aqRenderTank(); }
+/** Latest water change: how much and when, on one small card. */
+function _aqLastWcHtml(tank) {
+  const last = tank.lastWaterChange;
+  return `
+    <div class="aq-card aq-last-wc">
+      <div class="aq-card-title">Latest water change</div>
+      ${last && last.at ? `<div class="aq-last-wc-row"><b>${aqEsc(last.percent)}% · ${aqVolTxt(last.litres)}</b><span>${aqFmtDay(last.at)} (${aqDaysAgo(last.at)})</span></div>`
+        : '<div class="aq-empty-line">No water changes logged yet</div>'}
+    </div>`;
+}
+
 function _aqWaterChangesHtml(tank) {
-  const list = _aqLogs.waterChanges || [];
+  const list = (_aqLogs.waterChanges || []).slice(1);   // the latest has its own card
+  if (!list.length) return '';
   if (!_aqWcOpen) return `
     <button class="aq-card aq-fold-card" onclick="aqToggleWcList()" aria-expanded="false">
       <span class="aq-card-title">Previous water changes</span><span class="aq-fold-ch">Show ▾</span>
@@ -380,8 +392,8 @@ function _aqWaterChangesHtml(tank) {
       <button class="aq-fold-hdr" onclick="aqToggleWcList()" aria-expanded="true">
         <span class="aq-card-title">Previous water changes</span><span class="aq-fold-ch">Hide ▴</span>
       </button>
-      ${rows || '<div class="aq-empty-line">No water changes logged yet</div>'}
-      ${list.length ? `<span class="aq-link aq-wc-all" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
+      ${rows}
+      ${list.length > 5 ? `<span class="aq-link aq-wc-all" onclick="aqHistoryFilter('wc')">All changes ›</span>` : ''}
     </div>`;
 }
 
@@ -397,18 +409,17 @@ function _aqWaterHtml(tank) {
     <div class="aq-card">
       <div class="aq-card-hdr">
         <div class="aq-card-title">Latest readings</div>
-        <span class="aq-link" onclick="aqHistoryFilter('test')">All tests ›</span>
       </div>
       <div class="aq-hint" style="margin-top:0">${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div>
       <div class="aq-param-grid">${tiles}</div>
     </div>` : '';
   const more = [tank.simple ? 'tests and chart' : 'testing', AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);
   return `
-    ${tank.simple ? '' : latestCard}
+    ${tank.simple ? '' : latestCard + _aqChartCardHtml(tank)}
     ${_aqWaterSummaryHtml(tank)}
     ${_aqWaterToolsHtml(tank)}
     ${aqCycleCardHtml(tank, _aqLogs.params)}
-    ${tank.simple ? '' : _aqChartCardHtml(tank)}
+    ${_aqLastWcHtml(tank)}
     ${_aqWaterChangesHtml(tank)}
     <button class="aq-water-more" onclick="aqToggleWaterMore()" aria-expanded="${_aqWaterMoreOpen}">
       <span>More</span><span class="aq-water-more-sub">${_aqWaterMoreOpen ? 'Fold away ▴' : more.join(', ') + ' ▾'}</span>
