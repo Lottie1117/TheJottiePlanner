@@ -219,6 +219,8 @@ function aqRenderTank() {
   aqKeepScene(oldScene, newScene);
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
   if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
+  body.querySelectorAll('.aq-scene-arrange .aq-plant-sel').forEach(_aqMarkTiny);
+  _aqSizeSync();
   if (_aqTab === 'tank' && typeof aqTimelineMounted === 'function') aqTimelineMounted();
 }
 

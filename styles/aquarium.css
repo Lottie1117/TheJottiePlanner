@@ -478,6 +478,12 @@ html.dark .aq-sand-back { fill: var(--s1d, #9C7F55); } html.dark .aq-sand-front 
   align-items: center; justify-content: center; background: #fff; color: var(--primary); font: 800 14px/1 system-ui, sans-serif;
   box-shadow: 0 1px 5px rgba(0,0,0,.25); cursor: grab; touch-action: none; z-index: 1; }
 .aq-scene-arrange .aq-plant-sel .aq-hs-rotate::before { content: ''; position: absolute; inset: -10px; }
+/* Small pieces: handles sit further out so they don't overlap each other or the piece */
+.aq-scene-arrange .aq-plant-sel.aq-plant-tiny .aq-plant-resize { top: -34px; right: -34px; }
+.aq-scene-arrange .aq-plant-sel.aq-plant-tiny.aq-plant-floating .aq-plant-resize { top: auto; bottom: -34px; }
+.aq-scene-arrange .aq-plant-sel.aq-plant-tiny .aq-hs-rotate { bottom: -34px; left: -34px; }
+.aq-scene-arrange .aq-plant-sel.aq-plant-tiny .aq-plant-resize::before,
+.aq-scene-arrange .aq-plant-sel.aq-plant-tiny .aq-hs-rotate::before { inset: -6px; }
 .aq-hs-tools { display: none; }
 .aq-scene-arrange .aq-plant-sel .aq-hs-tools { display: flex; gap: 4px; z-index: 30; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .aq-scene-arrange .aq-plant-sel .aq-hs-tools-l { left: 0; transform: none; }
@@ -1671,6 +1677,12 @@ html.dark .aq-scape-ur { background: rgba(255,255,255,.08); color: #BDE7E1; }
 .aq-scape-stage { padding: 0 16px; display: flex; justify-content: center; }
 .aq-scape-stage .aq-scene { width: min(100%, calc(46vh * var(--scar, 1.8))); margin: 0 auto; touch-action: none; }
 .aq-scape-hint { text-align: center; font-size: var(--aq-t-hint); opacity: .65; padding: 6px 16px 0; }
+.aq-size-ctl { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-size: var(--aq-t-hint); font-weight: 700; color: var(--primary); }
+.aq-size-ctl[hidden] { display: none; }
+.aq-size-ctl input { flex: 1; min-width: 0; accent-color: var(--primary); }
+.aq-size-ctl b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.aq-scape-hint + .aq-size-ctl { padding: 4px 16px 0; }
+.aq-scape-hint[hidden], .aq-arrange-tip[hidden] { display: none; }
 .aq-scape-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px 8px; scrollbar-width: none; flex-shrink: 0; }
 .aq-scape-tabs::-webkit-scrollbar { display: none; }
 .aq-scape-tab { flex-shrink: 0; display: flex; align-items: center; gap: 5px; border-radius: var(--aq-r-pill); padding: 7px 12px; cursor: pointer;
