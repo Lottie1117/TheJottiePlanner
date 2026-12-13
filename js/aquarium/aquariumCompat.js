@@ -33,6 +33,9 @@ const AQ_FISH_INFO = {
   'Bleeding heart tetra':     [7, 100, 6, 'peaceful', 'mid', 0, ''],
   'Silver tip tetra':         [5, 60, 6, 'semi', 'mid', 0, 'n'],
   'Head and tail light tetra': [5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Green neon tetra':         [2.5, 40, 8, 'peaceful', 'mid', 0, ''],
+  'Emperor tetra':            [5, 60, 6, 'peaceful', 'mid', 0, ''],
+  'Buenos Aires tetra':       [7, 100, 6, 'semi', 'mid', 0, 'np', 'Can nip fins and nibble soft plants.'],
   // Rasboras, danios, minnows
   'Harlequin rasbora':        [5, 60, 8, 'peaceful', 'mid', 0, ''],
   'Chili rasbora':            [2, 20, 8, 'peaceful', 'mid', 0, ''],
@@ -42,6 +45,9 @@ const AQ_FISH_INFO = {
   'Pearl danio':              [6, 80, 6, 'peaceful', 'top', 0, ''],
   'Leopard danio':            [5, 60, 6, 'peaceful', 'top', 0, ''],
   'White cloud mountain minnow': [4, 54, 6, 'peaceful', 'top', 0, ''],
+  'Kubotai rasbora':          [2, 30, 8, 'peaceful', 'mid', 0, ''],
+  'Scissortail rasbora':      [10, 150, 6, 'peaceful', 'top', 0, ''],
+  'Glowlight danio':          [4, 60, 6, 'peaceful', 'mid', 0, ''],
   // Barbs
   'Cherry barb':              [5, 54, 6, 'peaceful', 'mid', 0, ''],
   'Tiger barb':               [7, 100, 6, 'semi', 'mid', 0, 'n', 'Nips less in bigger groups (8 or more).'],
@@ -49,6 +55,8 @@ const AQ_FISH_INFO = {
   'Rosy barb':                [14, 150, 6, 'semi', 'mid', 0, 'nsp'],
   'Odessa barb':              [6, 80, 6, 'peaceful', 'mid', 0, ''],
   'Denison barb':             [15, 250, 6, 'peaceful', 'mid', 0, 's'],
+  'Black ruby barb':          [6, 100, 6, 'peaceful', 'mid', 0, ''],
+  'Checker barb':             [5, 60, 6, 'peaceful', 'mid', 0, ''],
   // Livebearers
   'Guppy':                    [5, 40, 3, 'peaceful', 'top', 0, 'l', 'Keep more females than males (about 2 to 1).'],
   'Endler':                   [3, 30, 3, 'peaceful', 'top', 0, ''],
@@ -79,6 +87,12 @@ const AQ_FISH_INFO = {
   'Glass catfish':            [8, 100, 6, 'peaceful', 'mid', 0, ''],
   'Pictus catfish':           [12, 200, 3, 'semi', 'bottom', 3, 's'],
   'Upside-down catfish':      [10, 100, 4, 'peaceful', 'mid', 0, ''],
+  'Clown pleco':              [9, 80, 1, 'peaceful', 'bottom', 0, '', 'Needs wood in the tank to graze on.'],
+  'Rubber lip pleco':         [13, 100, 1, 'peaceful', 'bottom', 0, ''],
+  'Yoyo loach':               [12, 150, 5, 'semi', 'bottom', 0, 'k', 'Lively and chatty; happier in a group.'],
+  'Zebra loach':              [9, 100, 5, 'peaceful', 'bottom', 0, 'k'],
+  'Chinese algae eater':      [25, 200, 1, 'semi', 'bottom', 0, '', 'Can get territorial as it grows.'],
+  'Rainbow shark':            [15, 200, 1, 'semi', 'bottom', 0, '', 'Territorial: one per tank.'],
   // Cichlids
   'Angelfish':                [15, 150, 1, 'semi', 'mid', 4, 'ls', 'Will eat small fish like neons once grown.'],
   'Discus':                   [18, 250, 5, 'peaceful', 'mid', 0, 's', 'Needs very warm, soft, clean water.'],
@@ -90,6 +104,7 @@ const AQ_FISH_INFO = {
   'Firemouth cichlid':        [15, 150, 1, 'semi', 'mid', 3, 's'],
   'Oscar':                    [35, 400, 1, 'aggressive', 'mid', 12, 'skp', 'Eats any fish that fits in its mouth.'],
   'African cichlid':          [12, 200, 6, 'aggressive', 'mid', 4, 'skp', 'Best kept with other African cichlids only.'],
+  'Electric blue acara':      [15, 150, 2, 'peaceful', 'mid', 3, 's'],
   // Others
   'Goldfish':                 [20, 150, 2, 'peaceful', 'all', 3, 'sp', 'Coldwater, messy and grows big — keep with other goldfish.'],
   'Hatchetfish':              [6, 80, 6, 'peaceful', 'top', 0, '', 'Jumps — needs a tight-fitting lid.'],
@@ -99,6 +114,10 @@ const AQ_FISH_INFO = {
   'Rainbowfish':              [12, 200, 6, 'peaceful', 'mid', 0, ''],
   'Pea puffer':               [2.5, 40, 1, 'aggressive', 'all', 0, 'nsk', 'Best in a tank of their own. Needs live or frozen food.'],
   'Killifish':                [5, 40, 1, 'semi', 'top', 0, '', 'Males can squabble.'],
+  'Bumblebee goby':           [3.5, 40, 4, 'semi', 'bottom', 0, '', 'Usually kept in slightly salty (brackish) water.'],
+  'Threadfin rainbowfish':    [4, 40, 6, 'peaceful', 'top', 0, 'l'],
+  'Forktail blue-eye':        [4, 40, 6, 'peaceful', 'top', 0, ''],
+  'Medaka':                   [4, 40, 6, 'peaceful', 'top', 0, '', 'Happy in cooler, unheated tanks.'],
   // Shrimp & snails
   'Cherry shrimp':            [2.5, 20, 10, 'peaceful', 'bottom', 0, 'i'],
   'Amano shrimp':             [5, 30, 3, 'peaceful', 'bottom', 0, 'i'],
@@ -107,6 +126,10 @@ const AQ_FISH_INFO = {
   'Nerite snail':             [2.5, 20, 1, 'peaceful', 'bottom', 0, 'z'],
   'Mystery snail':            [5, 40, 1, 'peaceful', 'bottom', 0, 'z'],
   'Ramshorn snail':           [2, 10, 1, 'peaceful', 'bottom', 0, 'z'],
+  'Bamboo shrimp':            [8, 60, 1, 'peaceful', 'mid', 0, 'i', 'Filter-feeds from the current, so it needs some flow.'],
+  'Malaysian trumpet snail':  [2.5, 10, 1, 'peaceful', 'bottom', 0, 'z'],
+  'Assassin snail':           [2.5, 20, 1, 'peaceful', 'bottom', 0, 'zk', 'Eats other snails.'],
+  'Dwarf orange crayfish':    [4, 40, 1, 'semi', 'bottom', 0, 'sk', 'May catch shrimp, snails and sleeping small fish.'],
 };
 
 const AQ_TEMPER = { peaceful: 'Peaceful', semi: 'Semi-aggressive', aggressive: 'Aggressive' };

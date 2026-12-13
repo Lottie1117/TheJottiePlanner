@@ -30,6 +30,14 @@ const AQ_PLANTS = [
     tip: 'Ties onto anything. A favourite with shrimp and a safe place for baby fish.' }],
   ['Christmas moss', ['vesicularia montagnei'], { level: 'easy', light: 'low', co2: 'no', where: 'attach', growth: 'slow', temp: [20, 28], ph: [5.5, 7.5], colour: ['green'], zones: ['foreground', 'midground'],
     tip: 'Neater than java moss, growing in little layered "branches".' }],
+  ['Java fern Windelov', ['windelov', 'lace java fern', 'microsorum windelov'], { level: 'easy', light: 'low', co2: 'no', where: 'attach', growth: 'slow', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'], zones: ['midground', 'background'],
+    tip: 'A java fern with frilly, forked leaf tips. Care is the same: tie it on and keep the rhizome uncovered.' }],
+  ['Weeping moss', ['vesicularia ferriei'], { level: 'easy', light: 'low', co2: 'no', where: 'attach', growth: 'slow', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'], zones: ['foreground', 'midground'],
+    tip: 'Hangs down in soft drooping layers. Lovely on branches; trim it so the inside doesn\'t go brown.' }],
+  ['Subwassertang', ['lomariopsis lineata', 'round pellia'], { level: 'easy', light: 'low', co2: 'no', where: 'attach', growth: 'slow', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'], zones: ['foreground', 'midground'],
+    tip: 'A tiny fern that grows in soft, lacy clumps. Wedge it between rocks or tie it on.' }],
+  ['Hygrophila pinnatifida', ['pinnatifida'], { level: 'medium', light: 'medium', co2: 'helps', where: 'attach', growth: 'medium', temp: [22, 28], ph: [6.0, 7.5], colour: ['red', 'green'], zones: ['midground'],
+    tip: 'Can be tied to wood or planted. Stronger light brings out the copper-red leaves.' }],
 
   // Foreground
   ['Marimo moss ball', ['marimo', 'moss ball', 'aegagropila linnaei'], { level: 'easy', light: 'low', co2: 'no', where: 'foreground', growth: 'slow', temp: [18, 25], ph: [6.5, 8.5], colour: ['green'],
@@ -48,6 +56,10 @@ const AQ_PLANTS = [
     tip: 'A bright green carpet of tiny round leaves. Needs strong light, CO₂ and fertiliser.' }],
   ['Dwarf baby tears', ['hc cuba', 'hemianthus callitrichoides'], { level: 'advanced', light: 'high', co2: 'needed', where: 'foreground', growth: 'medium', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'], carpet: true,
     tip: 'The tiniest carpet plant there is. Needs high light, CO₂ and a nutrient-rich substrate.' }],
+  ['Dwarf four leaf clover', ['marsilea hirsuta', 'marsilea', 'water clover'], { level: 'easy', light: 'low', co2: 'no', where: 'foreground', growth: 'slow', temp: [18, 28], ph: [6.0, 7.5], colour: ['green'], carpet: true,
+    tip: 'One of the easiest carpets. Slow to start, then spreads by runners.' }],
+  ['Pygmy chain sword', ['helanthium tenellum', 'echinodorus tenellus', 'narrow leaf chain sword'], { level: 'easy', light: 'medium', co2: 'helps', where: 'foreground', growth: 'medium', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'], carpet: true,
+    tip: 'Grassy carpet that spreads by runners. Root tabs nearby help it fill in.' }],
 
   // Midground
   ['Cryptocoryne wendtii', ['crypt wendtii', 'crypt', 'cryptocoryne'], { level: 'easy', light: 'low', co2: 'no', where: 'midground', growth: 'slow', temp: [22, 28], ph: [6.0, 8.0], colour: ['green', 'other'],
@@ -60,6 +72,10 @@ const AQ_PLANTS = [
     tip: 'Tiny bright leaves that can be trimmed into a bush or kept low.' }],
   ['Tiger lotus', ['nymphaea zenkeri', 'red tiger lotus'], { level: 'easy', light: 'medium', co2: 'no', where: 'midground', growth: 'fast', temp: [22, 28], ph: [6.0, 7.5], colour: ['red', 'green'], bulb: true,
     tip: 'Grows from a bulb. Trim off leaves that reach the surface to keep it bushy and low.' }],
+  ['Cryptocoryne undulata', ['crypt undulata', 'red crypt'], { level: 'easy', light: 'low', co2: 'no', where: 'midground', growth: 'slow', temp: [22, 28], ph: [6.0, 7.5], colour: ['other', 'green'],
+    tip: 'Wavy bronze leaves. Like all crypts it may \'melt\' after moving; leave the roots and it grows back.' }],
+  ['Banana plant', ['nymphoides aquatica'], { level: 'easy', light: 'medium', co2: 'no', where: 'midground', growth: 'medium', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'],
+    tip: 'Rest the little \'bananas\' on top of the substrate, not buried. It may send leaves to the surface.' }],
 
   // Background
   ['Amazon sword', ['echinodorus', 'amazon sword plant'], { level: 'easy', light: 'medium', co2: 'no', where: 'background', growth: 'medium', temp: [22, 28], ph: [6.5, 7.5], colour: ['green'],
@@ -84,6 +100,16 @@ const AQ_PLANTS = [
     tip: 'Plant it or leave it floating. Soaks up nitrate fast; can drop needles when first moved.' }],
   ['Brazilian pennywort', ['hydrocotyle leucocephala', 'pennywort'], { level: 'easy', light: 'medium', co2: 'no', where: 'background', growth: 'fast', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'], zones: ['background', 'floating'],
     tip: 'Round leaves on winding stems. Grows planted or floating.' }],
+  ['Temple plant', ['hygrophila corymbosa', 'giant hygro'], { level: 'easy', light: 'medium', co2: 'no', where: 'background', growth: 'fast', temp: [22, 28], ph: [6.0, 7.5], colour: ['green'],
+    tip: 'Big, easy stem plant. Trim the tops and replant them to make it bushier.' }],
+  ['Moneywort', ['bacopa monnieri', 'water hyssop'], { level: 'easy', light: 'medium', co2: 'no', where: 'background', growth: 'medium', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'],
+    tip: 'Upright stems of small round leaves. Grow it in a bunch for a neat column.' }],
+  ['Anacharis', ['elodea', 'egeria densa', 'brazilian waterweed'], { level: 'easy', light: 'medium', co2: 'no', where: 'background', growth: 'fast', temp: [16, 26], ph: [6.5, 8.0], colour: ['green'],
+    tip: 'Grows planted or floating and soaks up nitrate fast. Happy in cooler and goldfish tanks.' }],
+  ['Crinum calamistratum', ['african onion plant', 'crinum'], { level: 'easy', light: 'low', co2: 'no', where: 'background', growth: 'slow', temp: [22, 28], ph: [6.5, 8.0], colour: ['green'], bulb: true,
+    tip: 'Very long, crinkled ribbon leaves from a bulb. Plant the bulb with its top above the substrate.' }],
+  ['Rotala macrandra', ['giant red rotala'], { level: 'advanced', light: 'high', co2: 'needed', where: 'background', growth: 'medium', temp: [22, 28], ph: [6.0, 7.0], colour: ['red'],
+    tip: 'A showpiece red stem plant. Needs strong light, CO₂ and steady fertiliser.' }],
 
   // Floating
   ['Amazon frogbit', ['frogbit', 'limnobium laevigatum'], { level: 'easy', light: 'medium', co2: 'no', where: 'floating', growth: 'fast', temp: [18, 28], ph: [6.0, 7.5], colour: ['green'],
@@ -96,6 +122,10 @@ const AQ_PLANTS = [
     tip: 'Grows floating or planted. Baby plants sprout from its leaves.' }],
   ['Duckweed', ['lemna minor'], { level: 'easy', light: 'low', co2: 'no', where: 'floating', growth: 'fast', temp: [15, 30], ph: [6.0, 7.5], colour: ['green'],
     tip: 'Grows extremely fast and is almost impossible to get rid of once it\'s in. Think twice!' }],
+  ['Dwarf water lettuce', ['water lettuce', 'pistia stratiotes'], { level: 'easy', light: 'medium', co2: 'no', where: 'floating', growth: 'fast', temp: [20, 28], ph: [6.5, 7.5], colour: ['green'],
+    tip: 'Velvety rosettes with long roots. Needs a gap under the lid and still water on top.' }],
+  ['Riccia', ['riccia fluitans', 'crystalwort'], { level: 'medium', light: 'medium', co2: 'helps', where: 'floating', growth: 'fast', temp: [20, 28], ph: [6.0, 7.5], colour: ['green'],
+    tip: 'Bright green floating mats. Can be tied down with mesh to make a carpet.' }],
 ];
 
 const AQ_PLANT_LEVEL = { easy: 'Easy', medium: 'Medium', advanced: 'Advanced' };

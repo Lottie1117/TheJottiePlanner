@@ -35,6 +35,9 @@ const AQ_FISH_HABITAT = {
   'Bleeding heart tetra': ['Upper Amazon, Peru and Colombia', 'gentle', 'Shaded streams with leaf litter and soft, dark water.', 'The red spot on their side looks just like a little heart.'],
   'Silver tip tetra': ['São Francisco river, Brazil', 'moderate', 'Small streams with clear water and plants along the edges.', 'Each fin is tipped with white, like it\'s been dipped in paint.'],
   'Head and tail light tetra': ['Amazon basin, South America', 'gentle', 'Slow-moving streams and pools near riverbanks, under plant cover.', 'The gold spots at the head and tail flash like car lights.'],
+  'Green neon tetra': ['Upper Orinoco and Rio Negro, South America', 'gentle', 'Soft, tea-coloured blackwater streams under a forest canopy.', 'Even smaller than the neon tetra, with the blue stripe running all the way to the tail.'],
+  'Emperor tetra': ['Atrato River, Colombia', 'gentle', 'Slow, plant-lined rivers and creeks.', 'Males grow a little point in the middle of their tail, like a trident.'],
+  'Buenos Aires tetra': ['Argentina, Paraguay and southern Brazil', 'gentle', 'Rivers, ponds and lakes, across a wide range of temperatures.', 'Named after the city: it comes from the Río de la Plata area.'],
 
   // Rasboras, danios, minnows
   'Harlequin rasbora': ['Malaysia, Sumatra and Thailand', 'gentle', 'Peat swamp streams with very soft, tea-dark water, shaded by forest.', 'They lay their eggs on the underside of broad leaves.'],
@@ -45,6 +48,9 @@ const AQ_FISH_HABITAT = {
   'Pearl danio': ['Myanmar, Thailand and Sumatra', 'moderate', 'Clear hill streams with gravel beds.', 'Their shimmering colour changes depending on the angle of the light.'],
   'Leopard danio': ['South Asia (an aquarium-bred form)', 'moderate', 'Its zebra danio relatives live in shallow streams and paddy fields.', 'It\'s a spotted colour form of the zebra danio.'],
   'White cloud mountain minnow': ['Baiyun mountains, southern China', 'moderate', 'Cool, clear mountain streams over rocky and gravel beds.', 'Named after the White Cloud Mountain where they were first found.'],
+  'Kubotai rasbora': ['Thailand and Myanmar', 'moderate', 'Clear forest streams with a gentle current.', 'Its green shine glows brightest under soft light.'],
+  'Scissortail rasbora': ['Thailand, Malaysia and Indonesia', 'moderate', 'Open water in rivers and streams.', 'It flicks its black-and-white tail tips like scissors snipping.'],
+  'Glowlight danio': ['Myanmar', 'moderate', 'Clear, cool hill streams with stones and plants.', 'The orange glow on their sides gets stronger as they settle in.'],
 
   // Barbs
   'Cherry barb': ['Sri Lanka', 'gentle', 'Shaded, slow rainforest streams with soft, muddy beds and plenty of plants.', 'Males turn a deep cherry red when they\'re showing off.'],
@@ -53,6 +59,8 @@ const AQ_FISH_HABITAT = {
   'Rosy barb': ['Northern India and Bangladesh', 'gentle', 'Lakes and fast hill streams to slow lowland rivers — they\'re very adaptable.', 'Males blush pink-red when they\'re ready to breed.'],
   'Odessa barb': ['Myanmar', 'gentle', 'Lowland rivers and lakes with plants along the shore.', 'Named after Odessa, where they were first sold — not where they live.'],
   'Denison barb': ['Western Ghats, India', 'fast', 'Fast, clear, well-oxygenated hill rivers over pebbles and rocks.', 'Also called the roseline shark for its sleek shape and red stripe.'],
+  'Black ruby barb': ['Sri Lanka', 'gentle', 'Shaded rainforest streams with soft, leafy bottoms.', 'Males turn a deep ruby red on the head when showing off.'],
+  'Checker barb': ['Sumatra, Indonesia', 'gentle', 'Slow, plant-filled streams and pools.', 'Its scales make a checkerboard pattern along its sides.'],
 
   // Livebearers
   'Guppy': ['Northern South America and Trinidad', 'gentle', 'Shallow streams, ditches and ponds, often in sunny, plant-filled edges.', 'Guppies give birth to tiny, fully-formed babies rather than eggs.'],
@@ -86,6 +94,12 @@ const AQ_FISH_HABITAT = {
   'Glass catfish': ['Thailand', 'moderate', 'Large, murky rivers, schooling in open water.', 'Their body is so clear you can see their bones.'],
   'Pictus catfish': ['Amazon and Orinoco, South America', 'moderate', 'Rivers with sandy beds, active at night.', 'Their long whiskers can stretch past their tail.'],
   'Upside-down catfish': ['Congo basin, Central Africa', 'gentle', 'Forested rivers, hanging around under logs and overhanging branches.', 'They really do swim upside down — even their colours are reversed to match.'],
+  'Clown pleco': ['Venezuela and Colombia', 'moderate', 'Rivers with lots of sunken wood and tangled roots.', 'It really does eat wood, scraping off tiny bits as part of its diet.'],
+  'Rubber lip pleco': ['Colombia and Venezuela', 'moderate', 'Rocky, flowing rivers.', 'Its wide lips work like a suction cup on rocks.'],
+  'Yoyo loach': ['India, Nepal and Pakistan', 'moderate', 'Rivers and streams with sandy and pebbly bottoms.', 'Young ones have markings that spell out Y-O-Y-O.'],
+  'Zebra loach': ['Western Ghats, India', 'moderate', 'Clear, flowing streams with rocks and pebbles.', 'Named for its bold stripes, and no two look quite the same.'],
+  'Chinese algae eater': ['Southeast Asia', 'fast', 'Fast rivers and streams, clinging to rocks.', 'Despite the name, it doesn\'t come from China.'],
+  'Rainbow shark': ['Mekong basin, Southeast Asia', 'moderate', 'Rivers with sandy bottoms, rocks and wood.', 'Not a real shark: it\'s a kind of minnow with a shark-like shape.'],
 
   // Cichlids
   'Angelfish': ['Amazon basin, South America', 'gentle', 'Slow, plant-filled waters among tall reeds and sunken branches.', 'Their tall, flat shape helps them slip between upright reeds.'],
@@ -98,6 +112,7 @@ const AQ_FISH_HABITAT = {
   'Firemouth cichlid': ['Mexico and Guatemala', 'gentle', 'Slow rivers and sinkholes with soft beds and lots of plants.', 'They flare out their bright red throats to look bigger.'],
   'Oscar': ['Amazon basin, South America', 'gentle', 'Slow rivers and flooded forest with roots and branches.', 'Known as "water puppies" for recognising their people.'],
   'African cichlid': ['Lake Malawi, East Africa', 'gentle', 'Rocky shores of a huge, clear lake with hard, alkaline water.', 'Many mbuna mums carry their eggs and babies in their mouths.'],
+  'Electric blue acara': ['Bred in aquariums, from the blue acara of South America', 'gentle', 'Its wild relatives live in calm, plant-filled rivers.', 'This bright blue colour form was developed by fishkeepers.'],
 
   // Others
   'Goldfish': ['East Asia (bred from wild carp)', 'still', 'Their wild ancestors live in ponds, lakes and slow rivers, often cool and muddy.', 'Goldfish were first kept for their colour over a thousand years ago in China.'],
@@ -108,6 +123,10 @@ const AQ_FISH_HABITAT = {
   'Rainbowfish': ['Australia and New Guinea', 'moderate', 'Clear rivers, streams and lakes with plenty of plants.', 'Their colours often look their best in the morning light.'],
   'Pea puffer': ['Western Ghats, India', 'gentle', 'Slow, heavily planted rivers and backwaters.', 'Fully grown at around 3 cm — about the size of a pea.'],
   'Killifish': ['Africa and the Americas', 'still', 'Temporary pools and puddles that can dry up for part of the year.', 'Some killifish eggs can wait in dried-out mud until the rain comes back.'],
+  'Bumblebee goby': ['Southeast Asia', 'gentle', 'Brackish coastal water, mangroves and river mouths.', 'They perch on rocks and hop about rather than swim.'],
+  'Threadfin rainbowfish': ['New Guinea and northern Australia', 'still', 'Swampy, weedy pools and lily-filled lagoons.', 'Males have long, flowing threads trailing from their fins.'],
+  'Forktail blue-eye': ['Papua New Guinea', 'gentle', 'Clear streams with plenty of plants.', 'Named for its bright blue eyes and forked yellow tail.'],
+  'Medaka': ['Japan, China and Korea', 'still', 'Rice paddies, ponds and slow ditches.', 'Medaka have been to space: they bred aboard a space shuttle in 1994.'],
   'Cherry shrimp': ['Taiwan', 'gentle', 'Plant-filled streams and ponds, grazing on algae and biofilm.', 'The bright red colour was bred by fish keepers — wild ones are brownish.'],
   'Amano shrimp': ['Japan and Taiwan', 'moderate', 'Rivers and streams; their larvae drift out to sea and swim back as adults.', 'Named after Takashi Amano, who made them famous for eating algae.'],
   'Ghost shrimp': ['Southern USA', 'gentle', 'Lakes, ponds and slow rivers.', 'Almost completely see-through — you can watch their food go down.'],
@@ -115,6 +134,10 @@ const AQ_FISH_HABITAT = {
   'Nerite snail': ['Coasts of Africa, Asia and the Pacific', 'moderate', 'Rocky streams and river mouths where fresh water meets the sea.', 'They lay little white eggs that only hatch in salty water.'],
   'Mystery snail': ['South America', 'still', 'Ponds, swamps and slow rivers.', 'They have a breathing tube like a snorkel they can stretch up to the surface.'],
   'Ramshorn snail': ['Worldwide', 'still', 'Ponds, lakes and slow, weedy waters.', 'Their shell is coiled flat, like a ram\'s horn.'],
+  'Bamboo shrimp': ['Southeast Asia', 'moderate', 'Flowing streams, holding on in the current.', 'It catches food with feathery fans instead of claws.'],
+  'Malaysian trumpet snail': ['Africa and southern Asia', 'gentle', 'Soft-bottomed streams and ponds.', 'It spends the day burrowing, which stirs and airs the sand.'],
+  'Assassin snail': ['Southeast Asia', 'gentle', 'Sandy riverbeds where it burrows.', 'It hunts other snails using a long snout.'],
+  'Dwarf orange crayfish': ['Mexico', 'gentle', 'Lakes and slow streams with plants and hiding spots.', 'It sheds its whole shell to grow, then hides while the new one hardens.'],
 };
 
 /** The habitat entry for a species row: { from, flow, wild, fact } or null. */

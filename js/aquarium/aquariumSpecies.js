@@ -29,16 +29,22 @@ const AQ_SPECIES = [
   ['Bleeding heart tetra', [], [6.0, 7.5], [4, 12], [2, 6], [23, 28]],
   ['Silver tip tetra', [], [6.0, 7.5], [5, 15], [3, 8], [23, 28]],
   ['Head and tail light tetra', ['beacon tetra'], [6.0, 7.5], [5, 15], [3, 8], [22, 27]],
+  ['Green neon tetra', ['green neon'], [5.0, 7.0], [1, 8], [0, 4], [24, 28]],
+  ['Emperor tetra', [], [6.0, 7.5], [3, 12], [2, 8], [23, 27]],
+  ['Buenos Aires tetra', [], [6.0, 8.0], [5, 20], [3, 10], [18, 28]],
 
   // Rasboras, danios, minnows
   ['Harlequin rasbora', ['harlequin'], [6.0, 7.5], [2, 12], [1, 6], [22, 27]],
   ['Chili rasbora', ['mosquito rasbora'], [5.0, 7.0], [1, 8], [0, 4], [22, 28]],
   ['Lambchop rasbora', ['espei rasbora'], [6.0, 7.5], [2, 12], [1, 6], [23, 28]],
   ['Celestial pearl danio', ['galaxy rasbora', 'cpd'], [6.5, 7.5], [5, 15], [2, 8], [20, 26]],
-  ['Zebra danio', ['zebrafish', 'zebra fish'], [6.5, 8.0], [5, 19], [3, 10], [18, 26]],
+  ['Zebra danio', ['zebrafish', 'zebra fish', 'golden zebra danio', 'longfin zebra danio', 'longfin golden zebra danio', 'long fin zebra danio', 'longfin danio', 'gold zebra danio', 'glofish danio'], [6.5, 8.0], [5, 19], [3, 10], [18, 26]],
   ['Pearl danio', [], [6.5, 7.5], [5, 12], [3, 8], [20, 26]],
   ['Leopard danio', [], [6.5, 7.5], [5, 15], [3, 8], [20, 26]],
   ['White cloud mountain minnow', ['white cloud', 'white clouds'], [6.5, 8.0], [5, 19], [3, 10], [14, 22]],
+  ['Kubotai rasbora', ['neon green rasbora', 'kubotai'], [6.0, 7.5], [2, 10], [1, 6], [22, 27]],
+  ['Scissortail rasbora', ['scissortail', 'scissor tail rasbora'], [6.0, 7.5], [2, 12], [1, 6], [23, 28]],
+  ['Glowlight danio', ['choprae danio', 'choprai danio'], [6.5, 7.5], [5, 12], [3, 8], [20, 26]],
 
   // Barbs
   ['Cherry barb', [], [6.0, 7.5], [4, 15], [3, 8], [22, 27]],
@@ -47,6 +53,8 @@ const AQ_SPECIES = [
   ['Rosy barb', [], [6.5, 8.0], [5, 19], [3, 10], [18, 25]],
   ['Odessa barb', [], [6.5, 7.5], [5, 15], [3, 8], [20, 26]],
   ['Denison barb', ['roseline shark', 'red line torpedo barb'], [6.5, 7.8], [5, 20], [3, 10], [18, 25]],
+  ['Black ruby barb', ['purple headed barb'], [6.0, 7.5], [4, 15], [3, 8], [22, 26]],
+  ['Checker barb', ['checkerboard barb'], [6.0, 7.0], [4, 12], [2, 6], [22, 26]],
 
   // Livebearers
   ['Guppy', ['fancy guppy'], [7.0, 8.0], [8, 20], [6, 12], [22, 28]],
@@ -80,6 +88,12 @@ const AQ_SPECIES = [
   ['Glass catfish', ['ghost catfish'], [6.5, 7.5], [5, 15], [3, 8], [24, 28]],
   ['Pictus catfish', ['pictus'], [6.5, 7.5], [5, 15], [3, 8], [22, 27]],
   ['Upside-down catfish', ['upside down catfish'], [6.0, 7.5], [4, 15], [3, 8], [22, 27]],
+  ['Clown pleco', ['panaqolus'], [6.5, 7.5], [2, 15], [2, 8], [23, 28]],
+  ['Rubber lip pleco', ['rubber lip', 'rubberlip pleco', 'bulldog pleco'], [6.5, 8.0], [5, 18], [3, 10], [22, 27]],
+  ['Yoyo loach', ['yo-yo loach', 'pakistani loach'], [6.0, 7.5], [5, 12], [3, 8], [24, 28]],
+  ['Zebra loach', [], [6.5, 7.5], [5, 12], [3, 8], [23, 27]],
+  ['Chinese algae eater', ['golden algae eater', 'cae'], [6.5, 7.5], [5, 15], [3, 8], [22, 28]],
+  ['Rainbow shark', ['albino rainbow shark', 'red fin shark'], [6.5, 7.5], [5, 15], [3, 8], [23, 27]],
 
   // Cichlids
   ['Angelfish', ['angel fish', 'freshwater angelfish'], [6.0, 7.5], [3, 12], [3, 8], [24, 30]],
@@ -92,6 +106,7 @@ const AQ_SPECIES = [
   ['Firemouth cichlid', ['firemouth'], [6.5, 8.0], [5, 18], [4, 10], [24, 28]],
   ['Oscar', [], [6.0, 7.5], [5, 15], [3, 10], [22, 27]],
   ['African cichlid', ['mbuna', 'electric yellow', 'yellow lab', 'demasoni', 'peacock cichlid', 'malawi cichlid'], [7.8, 8.6], [10, 20], [10, 18], [24, 28]],
+  ['Electric blue acara', ['blue acara', 'eba'], [6.5, 7.5], [5, 15], [3, 8], [23, 28]],
 
   // Others
   ['Goldfish', ['fancy goldfish', 'common goldfish', 'comet', 'shubunkin', 'oranda', 'ryukin', 'fantail'], [7.0, 8.0], [5, 19], [4, 12], [10, 24]],
@@ -102,6 +117,10 @@ const AQ_SPECIES = [
   ['Rainbowfish', ['rainbow fish'], [7.0, 8.0], [8, 20], [5, 12], [23, 28]],
   ['Pea puffer', ['dwarf puffer', 'pea pufferfish'], [6.5, 8.0], [5, 15], [3, 10], [24, 28]],
   ['Killifish', ['killi', 'killies'], [6.0, 7.0], [4, 12], [2, 6], [22, 26]],
+  ['Bumblebee goby', ['bumble bee goby'], [7.0, 8.5], [10, 20], [8, 15], [24, 28]],
+  ['Threadfin rainbowfish', ['threadfin rainbow', 'iriatherina'], [6.0, 7.5], [4, 12], [2, 8], [24, 29]],
+  ['Forktail blue-eye', ['forktail rainbowfish', 'furcatus', 'blue eye'], [7.0, 8.0], [6, 15], [4, 10], [24, 28]],
+  ['Medaka', ['ricefish', 'japanese ricefish'], [7.0, 8.0], [6, 15], [4, 10], [18, 26]],
 
   // Shrimp & snails
   ['Cherry shrimp', ['red cherry shrimp', 'neocaridina', 'blue dream shrimp', 'blue velvet shrimp', 'yellow shrimp', 'rcs'], [6.5, 8.0], [6, 15], [3, 8], [18, 26]],
@@ -111,6 +130,10 @@ const AQ_SPECIES = [
   ['Nerite snail', ['nerite'], [7.0, 8.5], [6, 20], [4, 12], [22, 28]],
   ['Mystery snail', ['apple snail'], [7.0, 8.0], [8, 18], [5, 12], [20, 28]],
   ['Ramshorn snail', ['ramshorn', 'rams horn snail'], [7.0, 8.0], [6, 18], [4, 12], [18, 27]],
+  ['Bamboo shrimp', ['wood shrimp', 'singapore flower shrimp'], [6.5, 7.5], [3, 15], [3, 8], [22, 27]],
+  ['Malaysian trumpet snail', ['trumpet snail', 'mts'], [7.0, 8.0], [6, 18], [4, 12], [20, 28]],
+  ['Assassin snail', ['assassin'], [7.0, 8.0], [8, 18], [5, 12], [22, 28]],
+  ['Dwarf orange crayfish', ['cpo', 'cpo crayfish', 'mexican dwarf crayfish', 'orange crayfish'], [7.0, 8.0], [6, 18], [4, 12], [20, 26]],
 ];
 
 const AQ_SUGGEST_PARAMS = [
