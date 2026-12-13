@@ -7,7 +7,7 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
- *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more, 7 = new guide species)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 1)
@@ -193,6 +193,56 @@ FISH.push(
     'An aquarium snail, seen from the side, resting on the ground: almost all you see is the SHELL — a rounded, smooth, low dome (like a half-sphere, with only a tiny spiral at the top back) striped with bold golden-yellow and black ZIGZAG / tiger stripes. The snail is TUCKED INSIDE its shell: NO head, NO eyes, NO face, NO tentacles visible. Only the flat, pale grey-cream FOOT shows as a thin strip along the bottom edge under the shell, pressed flat against the ground. Keep it cute through the soft drawing style and rounded shell.', { batch: 5 }],
 );
 
+// Batch 7: new guide species (no pictures yet). Run: --batch 7
+FISH.push(
+  ['green-neon-tetra', 'Green neon tetra (Paracheirodon simulans)',
+    'A tiny, slim tetra like a neon tetra but smaller. A glowing iridescent BLUE-GREEN stripe runs the WHOLE length of the body from the eye right to the tail base. Below it only a short, faint red patch on the lower rear belly (much less red than a neon). Pale silvery belly, clear fins.', { batch: 7 }],
+  ['emperor-tetra', 'Emperor tetra (Nematobrycon palmeri)',
+    'A slim, slightly deep-bodied tetra. A broad BLACK stripe runs along the middle of the side from the snout to the tail. Above it the body is olive-gold with a violet-blue sheen; below it pale purple-silver. Bright turquoise-green eye. The tail has a short pointed middle ray, like a little trident, and black-edged lobes. Yellow-edged dorsal and anal fins with dark edges.', { batch: 7 }],
+  ['buenos-aires-tetra', 'Buenos Aires tetra (Psalidodon anisitsi)',
+    'A sturdy, medium-sized silvery tetra. Red-orange fins (tail, anal, pelvic and dorsal). A black DIAMOND / arrow-shaped mark at the tail base that runs into the middle of the tail, with a thin silver-blue line along the side ending in it. Red top on the eye.', { batch: 7 }],
+  ['kubotai-rasbora', 'Kubotai rasbora / neon green rasbora (Microdevario kubotai)',
+    'A tiny, slim, torpedo-shaped nano fish. The whole body glows a bright iridescent NEON LIME-GREEN, a little see-through, with a faint darker line along the side. Clear fins, small forked tail.', { batch: 7 }],
+  ['scissortail-rasbora', 'Scissortail rasbora (Rasbora trilineata)',
+    'A long, slim, silvery, translucent rasbora with a thin dark line along the lower side. The deeply FORKED tail has a BLACK band and a WHITE tip on each lobe, like the blades of open scissors. Clear fins.', { batch: 7 }],
+  ['glowlight-danio', 'Glowlight danio (Danio choprae)',
+    'A small slim danio. Olive-gold back, then the side is GLOWING ORANGE with short dark blue-black vertical bars at the front half and thin horizontal blue-black lines towards the tail. Orange fins with dark edges.', { batch: 7 }],
+  ['black-ruby-barb', 'Black ruby barb, male (Pethia nigrofasciata)',
+    'A deep-bodied, oval barb. The HEAD and front are deep RUBY RED; the body is dusky grey-gold with THREE broad dark black vertical bands. Dorsal fin black. Small barbels. Clear tail.', { batch: 7 }],
+  ['checker-barb', 'Checker barb (Oliotius oligolepis)',
+    'A small, slim barb with large scales, each one edged dark so the side looks like a CHECKERBOARD of dark and silver-gold squares. A dark spot near the tail base. Male fins are orange-red with black edges.', { batch: 7 }],
+  ['clown-pleco', 'Clown pleco (Panaqolus maccus)',
+    'A small, chunky pleco with a sucker mouth and bony armour, RESTING FLAT ON THE GROUND seen from the side. Black-brown body with many thin wavy GOLD-ORANGE bands across the body and fins. Big sail-like dorsal fin, fan tail with bands.', { batch: 7 }],
+  ['rubber-lip-pleco', 'Rubber lip pleco (Chaetostoma)',
+    'A stocky, flat, wide-headed sucker-mouth catfish RESTING FLAT ON THE GROUND seen from the side. Grey-brown body covered in small dark spots, a big round rubbery mouth disc under the head. Dorsal fin and tail with dark spotted rays and a thin pale edge on the tail.', { batch: 7 }],
+  ['yoyo-loach', 'Yoyo loach (Botia almorhae)',
+    'A torpedo-shaped loach with a pointed snout and small barbels. Silvery-grey body with dark BLACK markings that form a lacy chain pattern (looking like the letters Y-O-Y-O along the side). Tail fin spotted with dark dots.', { batch: 7 }],
+  ['zebra-loach', 'Zebra loach (Botia striata)',
+    'A small torpedo-shaped loach with a pointed snout and small barbels. Olive-green-gold body with many THIN, wavy, pale-yellow and dark green-brown vertical stripes, like a zebra. Striped tail.', { batch: 7 }],
+  ['chinese-algae-eater', 'Chinese algae eater, golden form (Gyrinocheilus aymonieri)',
+    'A long, slim torpedo-shaped fish with a SUCKER MOUTH under the snout. Pale GOLDEN-yellow body with a soft shimmer. Clear-yellowish fins, forked tail.', { batch: 7 }],
+  ['rainbow-shark', 'Rainbow shark (Epalzeorhynchos frenatum)',
+    'A slim, shark-shaped minnow with a pointed snout, tall pointed dorsal fin and deeply forked tail. Dark slate-grey to black body. ALL the fins are bright RED-ORANGE.', { batch: 7 }],
+  ['electric-blue-acara', 'Electric blue acara (Andinoacara pulcher, blue form)',
+    'A deep-bodied, oval cichlid. The whole body is a bright ELECTRIC BLUE with glittering scales, an ORANGE edge to the top of the dorsal fin, and blue-spangled tail and fins.', { batch: 7 }],
+  ['bumblebee-goby', 'Bumblebee goby (Brachygobius)',
+    'A tiny, stubby goby with a rounded head and a cylindrical body, sitting on the ground propped on its fins. Bright YELLOW with FOUR bold BLACK vertical bands, like a bumblebee. Two small dorsal fins, round tail.', { batch: 7 }],
+  ['threadfin-rainbowfish', 'Threadfin rainbowfish, male (Iriatherina werneri)',
+    'A tiny, slim silvery fish with a soft gold-blue shimmer. The male has VERY long, flowing thread-like fin rays trailing from the dorsal and anal fins, black and red-edged, and a red-edged lyre-shaped tail.', { batch: 7 }],
+  ['forktail-blue-eye', 'Forktail blue-eye (Pseudomugil furcatus)',
+    'A small slim fish with a BRIGHT BLUE EYE ring. Pale yellow-olive body. Bright YELLOW fins with black edges, and a deeply forked tail with yellow and black stripes on each lobe.', { batch: 7 }],
+  ['medaka', 'Medaka / Japanese ricefish (Oryzias latipes)',
+    'A small, slim fish with a flat back and an upturned mouth. Pale, soft orange-cream body (the common golden form), slightly see-through, with big eyes. Small dorsal fin set far back, long anal fin, square-ish tail.', { batch: 7 }],
+  ['bamboo-shrimp', 'Bamboo shrimp (Atyopsis moluccensis)',
+    'A freshwater SHRIMP, not a fish (same big friendly eye and smile style, adapted to a shrimp). Chunky body, brown-red with a pale stripe down the back. Instead of claws it has FOUR feathery FANS held out in front.', { batch: 7 }],
+  ['malaysian-trumpet-snail', 'Malaysian trumpet snail (Melanoides tuberculata)',
+    'A small snail seen from the side with a LONG, pointed, cone-shaped spiral shell (like a little trumpet or ice-cream cone), cream-brown with reddish-brown flecks. A small grey head with two short feelers peeks out at the wide end.', { batch: 7 }],
+  ['assassin-snail', 'Assassin snail (Anentome helena)',
+    'A small snail seen from the side with a pointed cone-shaped spiral shell banded in bold YELLOW and dark BROWN stripes spiralling round. A pale grey body and a little snout peek out at the wide end.', { batch: 7 }],
+  ['dwarf-orange-crayfish', 'Dwarf orange crayfish / CPO (Cambarellus patzcuarensis)',
+    'A tiny freshwater CRAYFISH, not a fish (same big friendly eyes and smile style, adapted). Bright ORANGE all over, with two small rounded claws held in front, little legs and a fan tail.', { batch: 7 }],
+);
+
 // Colour variants: the same picture recoloured, so they line up when flipping between them.
 // Saved as images/fish/<base>--<variant>.png. Run: --variants betta
 const VARIANTS = {
@@ -204,6 +254,9 @@ const VARIANTS = {
     ['koi', 'KOI: a white body and fins with bold, irregular patches of orange-red and black (like a koi carp), the patches different sizes and scattered over body and fins.'],
     ['mustard', 'MUSTARD GAS: the body is a deep blue-green (teal), and the big fins are bright mustard yellow-orange with a thin blue band where they join the body.'],
     ['pink', 'PASTEL PINK: a soft pastel candy-pink body and fins, lighter towards the fin edges, with a gentle pearly shimmer.'],
+  ],
+  'zebra-danio': [
+    ['golden', 'GOLDEN: the same horizontal stripes, but the dark stripes are a soft golden-orange and the light stripes pale cream-gold, so the whole fish looks warm gold all over.'],
   ],
 };
 // ── Plants: --plants (optionally --batch N / --only <file>) → images/plants/ ──
@@ -305,6 +358,38 @@ const PLANTS = [
     PLANT_FLOAT + ' A row of small, oval, folded-in-pairs leaves covered in fine velvety hairs, fresh light green, with short brownish feathery roots hanging below.', { batch: 4 }],
   ['duckweed', 'Duckweed (Lemna minor)',
     PLANT_FLOAT + ' A scattered little group of very small, flat, oval bright-green leaves (each like a tiny lentil, some in clusters of two or three), each with a single short thin white root hanging straight down.', { batch: 4 }],
+
+  // Batch 5 — new guide plants
+  ['java-fern-windelov', 'Java fern Windelov (Microsorum pteropus "Windelov")',
+    PLANT_ATTACH + ' Several narrow, dark-green java fern leaves whose TIPS split into many small frilly forks, like lace, growing from a thick creeping brown rhizome on the wood.', { batch: 5 }],
+  ['weeping-moss', 'Weeping moss (Vesicularia ferriei)',
+    PLANT_ATTACH + ' Soft, bright-green moss growing in drooping, layered fronds that hang DOWN over the wood like a little weeping willow.', { batch: 5 }],
+  ['subwassertang', 'Subwassertang (Lomariopsis lineata)',
+    PLANT_ATTACH + ' A soft, round clump of small, flat, lacy, branching light-green fronds (like tiny seaweed) nestled on the wood.', { batch: 5 }],
+  ['hygrophila-pinnatifida', 'Hygrophila pinnatifida',
+    PLANT_ATTACH + ' A few stems with deeply cut, oak-like leaves, olive-green above with COPPER-RED undersides and tips.', { batch: 5 }],
+  ['dwarf-four-leaf-clover', 'Dwarf four leaf clover (Marsilea hirsuta)',
+    PLANT_BASE + ' A low patch of short stems, each topped with a small bright-green leaf split into FOUR rounded leaflets like a clover.', { batch: 5 }],
+  ['pygmy-chain-sword', 'Pygmy chain sword (Helanthium tenellum)',
+    PLANT_BASE + ' A low, grassy tuft of narrow, short, bright-green blade leaves with a couple of small baby plants on runners at the sides.', { batch: 5 }],
+  ['cryptocoryne-undulata', 'Cryptocoryne undulata',
+    PLANT_BASE + ' A rosette of long, narrow, WAVY-edged leaves in bronze-brown and olive green, rising from a central crown.', { batch: 5 }],
+  ['banana-plant', 'Banana plant (Nymphoides aquatica)',
+    PLANT_BASE + ' A small bunch of chubby green finger-shaped TUBERS (like a tiny bunch of bananas) sitting at the bottom, with a few long stalks rising up to round, heart-shaped green leaves.', { batch: 5 }],
+  ['temple-plant', 'Temple plant (Hygrophila corymbosa)',
+    PLANT_BASE + ' Two or three tall, sturdy upright stems with big, oval, pointed light-green leaves in pairs.', { batch: 5 }],
+  ['moneywort', 'Moneywort (Bacopa monnieri)',
+    PLANT_BASE + ' Three upright stems densely covered with small, thick, round-oval bright-green leaves in pairs.', { batch: 5 }],
+  ['anacharis', 'Anacharis (Egeria densa)',
+    PLANT_BASE + ' Three long, upright stems densely covered all the way up in small, narrow, bright-green leaves in whorls, like soft green bottle brushes.', { batch: 5 }],
+  ['crinum-calamistratum', 'Crinum calamistratum (African onion plant)',
+    PLANT_BASE + ' A round brown BULB at the bottom with many very long, thin, ribbon-like, tightly CRINKLED dark-green leaves rising and curling upwards.', { batch: 5 }],
+  ['rotala-macrandra', 'Rotala macrandra',
+    PLANT_BASE + ' Three upright stems with soft, oval, slightly wavy leaves in pairs, glowing bright PINK-RED, a little lighter on top.', { batch: 5 }],
+  ['dwarf-water-lettuce', 'Dwarf water lettuce (Pistia stratiotes)',
+    PLANT_FLOAT + ' Two or three small velvety pale-green ROSETTES of thick, ridged, spoon-shaped leaves (like little floating lettuces), with long, fluffy white roots hanging below.', { batch: 5 }],
+  ['riccia', 'Riccia (Riccia fluitans)',
+    PLANT_FLOAT + ' A small, flat, floating mat of tiny, forked, bright lime-green thread-like branches, with no long roots.', { batch: 5 }],
 ];
 
 // ── Hardscape: --hardscape (optionally --only <file>) → images/hardscape/ ──
