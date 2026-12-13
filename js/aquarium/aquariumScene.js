@@ -82,6 +82,8 @@ const AQ_FISH_LIFE = {
 };
 // How many of each species swim in the living tank: the number set in Aquascape (fish.show),
 // else all of them up to AQ_SCENE_DEFAULT_EACH. Never more than AQ_SCENE_MAX_EACH, to keep it smooth.
+// Shrimp that also hang out on floating plant roots and on top of rocks (which spot changes day to day)
+const AQ_FISH_PERCH = new Set(['Cherry shrimp']);
 const AQ_SCENE_DEFAULT_EACH = 20, AQ_SCENE_MAX_EACH = 50;
 function aqSceneShowCount(f) {
   const qty = Math.max(1, Number(f.qty) || 1), cap = Math.min(qty, AQ_SCENE_MAX_EACH);
@@ -272,10 +274,29 @@ function _aqSceneAspect(tank) {
   return l > 0 && h > 0 ? Math.max(1, Math.min(2.4, l / h)) : 1.8;
 }
 
+/** Places a shrimp can sit: floating plants' dangling roots and the tops of rocks (not steeply turned ones). */
+function _aqScenePerches(tank) {
+  const ar = _aqSceneAspect(tank), num = (st, k) => { const m = st.match(new RegExp('(?:^|;)' + k + ':(-?[\\d.]+)')); return m ? Number(m[1]) : NaN; };
+  const out = [];
+  aqScenePlants(tank).filter(p => p.where === 'floating').forEach(p => {
+    const x = num(p.style, 'left'), top = num(p.style, 'top'), h = num(p.style, 'height');
+    if ([x, top, h].every(Number.isFinite)) out.push({ kind: 'root', x, spread: h * 0.5 / ar, top: top + h * 0.45, drop: h * 0.35 });
+  });
+  aqSceneHardscape(tank).forEach(p => {
+    const item = aqHardscapeItem(((tank.hardscape || [])[p.entry] || {}).name);
+    if (!item || item[2] !== 'rock') return;
+    const x = num(p.style, 'left'), y = num(p.style, 'bottom'), h = num(p.style, 'height'), rot = parseFloat((p.style.match(/--rot:(-?[\d.]+)/) || [])[1]) || 0;
+    if ([x, y, h].every(Number.isFinite) && Math.abs(rot) < 25 && y + h * 0.78 < 90) out.push({ kind: 'rock', x, spread: h * 0.35 / ar, bottom: y + h * 0.78 });
+  });
+  return out;
+}
+
 /** The swimmers for a tank: [{ sp, art, life, style }] */
 function aqSceneFish(tank) {
   const out = [];
   const scale = Math.sqrt(1.8 / _aqSceneAspect(tank));   // narrower tanks → each fish takes more of the width
+  let perches = null;   // worked out once, only when a shrimp needs them
+  const perchSpots = () => perches || (perches = _aqScenePerches(tank));
   (tank.fish || []).forEach(f => {
     const sp = aqMatchSpecies(f.name), art = sp && aqSpeciesArt(sp, f.variant), life = sp && AQ_FISH_LIFE[sp[0]];
     if (!art || !life) return;
@@ -295,6 +316,19 @@ function aqSceneFish(tank) {
         continue;
       }
       const w = life.w * scale * (0.9 + r() * 0.2);
+      if (AQ_FISH_PERCH.has(sp[0]) && perchSpots().length) {
+        // About half of them sit on a root or a rock today; the rest pick about the sand as usual
+        const day = _aqSeeded(`${tank.id}|${sp[0]}|${i}|perch|${AQ_HOST.todayKey()}`);
+        if (day() < 0.5) {
+          const spot = perchSpots()[Math.floor(day() * perchSpots().length)];
+          const x = spot.x + (day() - 0.5) * spot.spread - w / 2, dur = 6 + day() * 6;
+          out.push({ sp, art, life, name: names[i] || null, perch: spot.kind, style:
+            `left:${Math.max(1, Math.min(97 - w, x)).toFixed(1)}%;${spot.kind === 'root' ? `top:${(spot.top + day() * spot.drop).toFixed(1)}%` : `bottom:${spot.bottom.toFixed(1)}%`};width:${w.toFixed(1)}%;` +
+            `--tilt:${spot.kind === 'root' ? (day() < 0.5 ? -70 : 70) : (day() - 0.5) * 16}deg;--px:${((day() - 0.5) * 6).toFixed(1)}px;--py:${(spot.kind === 'root' ? 4 + day() * 4 : -1 - day() * 2).toFixed(1)}px;` +
+            `--dur:${dur.toFixed(1)}s;--delay:-${(day() * dur).toFixed(1)}s;z-index:3` });
+          continue;
+        }
+      }
       const range = life.crawl ? 4 + r() * 6 : life.still ? 2 + r() * 4 : life.zone === 'bottom' ? 8 + r() * 12 : 14 + r() * 24;
       const left = 3 + r() * Math.max(1, 94 - w - range);
       const pos = life.zone === 'bottom' ? `bottom:${(7 + r() * 6).toFixed(1)}%`
@@ -636,8 +670,8 @@ function aqSceneHtml(tank, opts) {
   const swimmers = fish.map(f => f.glass ? `
       <div class="aq-swimmer aq-glass" style="${f.style}"${tap(f)} data-name="${aqEsc(f.name || '')}" aria-label="${aqEsc(f.name ? f.name + ', ' + f.sp[0] : f.sp[0])} on the glass">
         <img class="aq-glass-img" src="${f.art}" alt="" draggable="false"></div>` : `
-      <div class="aq-swimmer${f.life.zone === 'bottom' ? ' aq-swimmer-bottom' : ''}" style="${f.style}"${tap(f)}
-           data-name="${aqEsc(f.name || '')}" aria-label="${aqEsc(f.name ? f.name + ', ' + f.sp[0] : f.sp[0])}">
+      <div class="aq-swimmer${f.life.zone === 'bottom' ? ' aq-swimmer-bottom' : ''}${f.perch ? ' aq-perch' : ''}" style="${f.style}"${tap(f)}
+           data-name="${aqEsc(f.name || '')}" aria-label="${aqEsc(f.name ? f.name + ', ' + f.sp[0] : f.sp[0])}${f.perch === 'root' ? ' on the roots' : f.perch === 'rock' ? ' on a rock' : ''}">
         <div class="aq-swimmer-bob"><img class="aq-swimmer-img" src="${f.art}" alt="" draggable="false"></div>
       </div>`).join('');
   return `
