@@ -82,8 +82,8 @@ const AQ_FISH_LIFE = {
 };
 // How many of each species swim in the living tank: the number set in Aquascape (fish.show),
 // else all of them up to AQ_SCENE_DEFAULT_EACH. Never more than AQ_SCENE_MAX_EACH, to keep it smooth.
-// Shrimp that also hang out on floating plant roots and on top of rocks (which spot changes day to day)
-const AQ_FISH_PERCH = new Set(['Cherry shrimp']);
+// Shrimp (the 'i' flag in AQ_FISH_INFO) also hang out on floating plant roots and on top of rocks (which spot changes day to day)
+const _aqCanPerch = sp => { const i = typeof aqFishInfo === 'function' && aqFishInfo(sp); return !!(i && String(i.flags || '').includes('i')); };
 const AQ_SCENE_DEFAULT_EACH = 20, AQ_SCENE_MAX_EACH = 50;
 function aqSceneShowCount(f) {
   const qty = Math.max(1, Number(f.qty) || 1), cap = Math.min(qty, AQ_SCENE_MAX_EACH);
@@ -316,7 +316,7 @@ function aqSceneFish(tank) {
         continue;
       }
       const w = life.w * scale * (0.9 + r() * 0.2);
-      if (AQ_FISH_PERCH.has(sp[0]) && perchSpots().length) {
+      if (_aqCanPerch(sp) && perchSpots().length) {
         // About half of them sit on a root or a rock today; the rest pick about the sand as usual
         const day = _aqSeeded(`${tank.id}|${sp[0]}|${i}|perch|${AQ_HOST.todayKey()}`);
         if (day() < 0.5) {
