@@ -1579,6 +1579,9 @@ html.dark .aq-fc { --fc-in: #17292F; --fc-text: #E3EEEE; --fc-muted: #93ABAF; }
 .aq-wc-prev-row:first-of-type { border-top: none; }
 .aq-wc-prev-row span:last-child { color: var(--muted); }
 .aq-wc-all { display: inline-block; margin-top: 8px; }
+.aq-last-wc .aq-card-title { margin-bottom: 6px; }
+.aq-last-wc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: var(--aq-t-body); }
+.aq-last-wc-row span { color: var(--muted); font-size: var(--aq-t-hint); }
 .aq-equip-edit-row .aq-equip-icon { margin-right: 4px; }
 .aq-water-more {
   display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0 14px; padding: 12px 16px;
