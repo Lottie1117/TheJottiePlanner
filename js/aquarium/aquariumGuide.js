@@ -295,10 +295,9 @@ function aqShowPlant(i, opts) {
       ${(() => { const c = tank ? aqPlantIssues(tank, p) : []; return c.length ? `<div class="aq-sp-clash"><div class="aq-sp-clash-t">In ${aqEsc(tank.name)}</div>${c.map(x => `<div>⚠️ ${aqEsc(x.text)}</div>`).join('')}</div>` : ''; })()}
       <div class="aq-sp-note">A general guide — plants vary from tank to tank.</div>
       ${have ? `<div class="aq-sp-have">${have} in ${aqEsc(tank.name)}</div>` : ''}
-      <div class="aq-sp-actions">
-        <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
-        ${fromTank || !tank ? '' : `<button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAddPlant(${i})">Add to ${aqEsc(tank.name)}</button>`}
-      </div>
+      ${fromTank || !tank ? '' : `<div class="aq-sp-actions">
+        <button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAddPlant(${i})">Add to ${aqEsc(tank.name)}</button>
+      </div>`}
       </div>
     </div>`;
   pop.classList.add('open');

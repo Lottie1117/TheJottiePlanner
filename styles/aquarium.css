@@ -164,6 +164,14 @@ html.dark .aq-param-val { color: var(--aq-blue); }
 html.dark .aq-sp-x { background: rgba(30, 45, 50, 0.85); color: #C3CDD0; }
 .aq-sp-scroll .aq-sp-actions { position: sticky; bottom: 0; margin: 16px -20px 0; padding: 12px 20px 16px; background: var(--card); box-shadow: 0 -10px 14px -6px var(--card); }
 #aq-species-pop { padding: 16px; }
+/* Fin cards and Wrapped close from the top corner too */
+.aq-fc-album, .aq-fc-reveal.aq-has-x { position: relative; }
+.aq-fc-album .aq-fc-album-h { padding-right: 40px; }
+.aq-fc-reveal.aq-has-x > .aq-sp-x { top: -6px; right: -6px; }
+.aq-wrapped-head { display: flex; align-items: center; gap: 10px; }
+.aq-wrapped-head .aq-wrapped-tabs { flex: 0 1 auto; margin: 0; }
+.aq-wrapped-head .aq-sp-x { position: static; flex: none; margin-left: auto; }
+.aq-sp-scroll > :last-child:not(.aq-sp-actions) { margin-bottom: 20px; }
 .aq-sp-head { display: flex; align-items: center; gap: 10px; }
 .aq-sp-name { flex: 1; font-size: var(--aq-t-section); font-weight: 700; }
 .aq-sp-aka { font-size: var(--aq-t-hint); color: var(--muted); margin-top: 4px; }

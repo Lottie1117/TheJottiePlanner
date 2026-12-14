@@ -240,11 +240,11 @@ function aqShowCard(tankId, key) {
   if (!card) return;
   _aqCardsTankId = tank.id;
   _aqCardsPop().innerHTML = `
-    <div class="aq-fc-reveal" role="dialog" aria-modal="true" aria-label="${aqEsc(aqCardTitle(card))}'s card">
+    <div class="aq-fc-reveal aq-has-x" role="dialog" aria-modal="true" aria-label="${aqEsc(aqCardTitle(card))}'s card">
+      <button class="aq-sp-x" onclick="aqCloseCards()" aria-label="Close">✕</button>
       ${aqCardHtml(card, tank)}
       <div class="aq-fc-actions">
         <button class="aq-btn-ghost" onclick="aqShowCollection('all')">🃏 All cards</button>
-        <button class="aq-btn-primary" onclick="aqCloseCards()">Close</button>
       </div>
     </div>`;
 }
@@ -271,6 +271,7 @@ function aqShowCollection(tankId) {
   const giftLine = t => `<button class="aq-gift-line" onclick="aqOpenGift('${t.id}')">🎁 ${aqGiftsWaiting(t) === 1 ? 'A gift is' : aqGiftsWaiting(t) + ' gifts are'} waiting${one ? '' : ` from ${aqEsc(t.name)}`} — open ›</button>`;
   _aqCardsPop().innerHTML = `
     <div class="aq-fc-album" role="dialog" aria-modal="true" aria-label="Fin cards">
+      <button class="aq-sp-x" onclick="aqCloseCards()" aria-label="Close">✕</button>
       <div class="aq-fc-album-h" onclick="aqCardsTitleTap()">🃏 Fin cards${tanks.length > 1 ? '' : ` · ${aqEsc((one || tanks[0] || {}).name || '')}`}</div>
       ${tabs}
       <div class="aq-fc-album-sub">${cards.length} collected${one && !gifts.length ? ` · next gift in ${toGo} care day${toGo === 1 ? '' : 's'}` : ''}</div>
@@ -285,7 +286,6 @@ function aqShowCollection(tankId) {
         <button class="aq-link-btn" onclick="aqCardsTestMode(false)">Turn off test mode</button>
       </div>` : ''}
       <p class="aq-fc-note">Days of care add up and never reset, so there's no streak to keep. Stats are just for fun.</p>
-      <div class="aq-fc-actions"><button class="aq-btn-primary" onclick="aqCloseCards()">Close</button></div>
     </div>`;
 }
 

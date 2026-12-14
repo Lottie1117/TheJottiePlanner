@@ -213,13 +213,15 @@ function _aqWrappedShow(tank, canvas, year) {
   el.setAttribute('aria-label', `${tank.name} ${year} Tank Wrapped`);
   el.innerHTML = `
     <div class="aq-wrapped-box">
-      <div class="aq-feed-sched aq-wrapped-tabs" role="tablist">
-        <button data-v="stats" class="active" onclick="aqWrappedSwitch('stats')">The numbers</button>
-        <button data-v="card" onclick="aqWrappedSwitch('card')">Year card</button>
+      <div class="aq-wrapped-head">
+        <div class="aq-feed-sched aq-wrapped-tabs" role="tablist">
+          <button data-v="stats" class="active" onclick="aqWrappedSwitch('stats')">The numbers</button>
+          <button data-v="card" onclick="aqWrappedSwitch('card')">Year card</button>
+        </div>
+        <button class="aq-sp-x" onclick="aqCloseWrapped()" aria-label="Close">✕</button>
       </div>
       <img src="${canvas.toDataURL('image/png')}" alt="${aqEsc(tank.name || 'Tank')}: ${year} in review">
       <div class="aq-wrapped-actions">
-        <button class="aq-btn-ghost" onclick="aqCloseWrapped()">Close</button>
         <button class="aq-btn-primary" onclick="aqShareWrapped()">Share</button>
       </div>
     </div>`;
