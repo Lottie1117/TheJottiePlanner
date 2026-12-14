@@ -81,7 +81,7 @@
     const drop = () => {
       if (y0 == null) return;
       y0 = null; sheet.style.transition = ''; sheet.style.transform = '';
-      if (dy > 90) closeBottomSheet();
+      if (dy > 90) AQ_HOST.closeSheet();
     };
     sheet.querySelectorAll('.drawer-handle, .bs-title').forEach(h => {
       h.addEventListener('pointerdown', grab);
@@ -103,7 +103,7 @@
     pill.className = 'aq-sheet-close';
     pill.setAttribute('aria-label', 'Close');
     pill.innerHTML = '<span aria-hidden="true">✕</span>';
-    pill.addEventListener('click', () => closeBottomSheet());
+    pill.addEventListener('click', () => AQ_HOST.closeSheet());
     sheet.appendChild(pill);
 
     // Opening and closing (the sheet's "open" class), and what's inside changing

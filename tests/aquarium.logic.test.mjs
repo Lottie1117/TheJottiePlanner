@@ -911,3 +911,24 @@ test('fish sex: one fish, a group, and counts kept within the group', () => {
   const s = JSON.parse(vm.runInContext(`JSON.stringify(aqFishSex({ qty: 3, male: 2, female: 3 }))`, aq));
   assert.deepEqual([s.male, s.female, s.unsure], [2, 1, 0]);
 });
+
+test('aquarium code reaches Jottie only through AQ_HOST (so Fin & Flora can host it too)', () => {
+  const root = new URL('../', import.meta.url);
+  const read = p => fs.readFileSync(new URL(p, root), 'utf8');
+  const list = dir => fs.readdirSync(new URL(dir, root)).filter(f => f.endsWith('.js')).map(f => dir + f);
+  const jottieFiles = ['index.js', 'firebase.js', 'settings.js', ...['js/christmas/', 'js/homeSweetHome/', 'js/household/', 'js/pets/'].flatMap(list)];
+  const aqFiles = list('js/aquarium/');
+  const names = src => new Set([...src.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1] || m[2]));
+  const aqOwn = new Set(aqFiles.flatMap(f => [...read(f).matchAll(/(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/g)].map(m => m[1])));
+  const jottie = new Set(jottieFiles.flatMap(f => [...names(read(f))]).filter(n => n.length > 2 && !aqOwn.has(n)));
+  const leaks = [];
+  for (const f of aqFiles) {
+    if (f.endsWith('aquariumHost.js')) continue;
+    const code = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    for (const n of jottie) {
+      // a call or a property read on it: name( or name. — not obj.name, not { name: … }
+      if (new RegExp(`(?<![\\w$.'"-])${n.replace(/\$/g, '\\$')}\\s*[(.]`).test(code)) leaks.push(`${f}: ${n}`);
+    }
+  }
+  assert.deepEqual(leaks, [], 'use AQ_HOST (js/aquarium/aquariumHost.js) instead');
+});
