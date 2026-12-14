@@ -90,6 +90,8 @@ function aqShowSpecies(i, opts) {
   }
   pop.innerHTML = `
     <div class="aq-sp-card" role="dialog" aria-modal="true" aria-label="${aqEsc(sp[0])}">
+      <button class="aq-sp-x" onclick="aqCloseSpecies()" aria-label="Close">✕</button>
+      <div class="aq-sp-scroll">
       ${aqSpeciesArt(sp) ? `<img class="aq-sp-art" id="aq-sp-art" src="${aqSpeciesArt(sp)}" alt="${aqEsc(sp[0])} illustration">` : ''}
       ${aqSpeciesVariants(sp).length ? `<div class="aq-sp-variants">${aqSpeciesVariants(sp).map(([id, label]) => `
         <button onclick="document.getElementById('aq-sp-art').src='${aqSpeciesArt(sp, id)}'; this.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('active')); this.classList.add('active')" class="${id === aqSpeciesVariants(sp)[0][0] ? 'active' : ''}">
@@ -111,8 +113,10 @@ function aqShowSpecies(i, opts) {
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
         ${fromTank || !tank ? '' : `<button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAdd(${i})">Add to ${aqEsc(tank.name)}</button>`}
       </div>
+      </div>
     </div>`;
   pop.classList.add('open');
+  pop.querySelector('.aq-sp-scroll').scrollTop = 0;
 }
 
 function aqCloseSpecies() {

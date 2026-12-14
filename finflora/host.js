@@ -108,7 +108,7 @@ function ffOpenSheet(section) {
 /** Open the drawer with HTML the shell made itself (the ＋ menu, tank picker…). */
 function ffOpenSheetHtml(title, html) {
   document.getElementById('bs-title').textContent = title || '';
-  document.getElementById('bs-body').innerHTML = html;
+  document.getElementById('bs-body').innerHTML = '<div data-host-sheet>' + html + '</div>';
   ffShowSheet();
 }
 function ffShowSheet() {

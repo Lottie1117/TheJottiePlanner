@@ -273,6 +273,8 @@ function aqShowPlant(i, opts) {
   }
   pop.innerHTML = `
     <div class="aq-sp-card" role="dialog" aria-modal="true" aria-label="${aqEsc(name)}">
+      <button class="aq-sp-x" onclick="aqCloseSpecies()" aria-label="Close">✕</button>
+      <div class="aq-sp-scroll">
       ${aqPlantArt(p) ? `<img class="aq-sp-art aq-sp-plant-art" src="${aqPlantArt(p)}" alt="${aqEsc(name)} illustration">` : '<div class="aq-sp-plant">🌿</div>'}
       <div class="aq-sp-head">
         <div class="aq-sp-name">${aqEsc(name)}</div>
@@ -297,8 +299,10 @@ function aqShowPlant(i, opts) {
         <button class="aq-btn-ghost" onclick="aqCloseSpecies()">Close</button>
         ${fromTank || !tank ? '' : `<button class="aq-btn-primary" onclick="aqCloseSpecies(); aqGuideAddPlant(${i})">Add to ${aqEsc(tank.name)}</button>`}
       </div>
+      </div>
     </div>`;
   pop.classList.add('open');
+  pop.querySelector('.aq-sp-scroll').scrollTop = 0;
 }
 
 async function aqGuideAddPlant(i) {
