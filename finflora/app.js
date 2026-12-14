@@ -162,7 +162,11 @@ function ffGo(view, kind) {
       if (!open || (kind && kind !== _aqGuideKind)) { aqCloseTank(); aqOpenGuide(kind || 'fish'); }
     }
     else if (view === 'journal') ffOpenJournal();
-    else aqInit();
+    else {
+      // Tanks is always the fish room itself, not a Settings / Supplies / tap water page left open in it
+      if (typeof _aqRoomOpen !== 'undefined') { _aqRoomOpen = false; _aqRoomView = null; _aqRoomTools = false; _aqToolPicking = null; }
+      aqInit();
+    }
   }
   window.scrollTo(0, 0);
   ffSyncNav();
@@ -196,7 +200,104 @@ function ffSyncNav() {
   });
   ffSyncTankSwitch();
   ffSyncTop();
+  // Record the page once it has settled: one tap can pass through several views on the way (tank → list → guide)
+  clearTimeout(_ffRecordTimer);
+  _ffRecordTimer = setTimeout(ffRecordPlace, 0);
 }
+
+// ── Back: a history of the places you've been ──────────────────────
+// Each page is a browser history entry, so the ← in the top bar and the
+// phone's own back button do the same thing. A drawer or menu that's open
+// closes first.
+let _ffRestoring = false;
+let _ffRecordTimer = null;
+let _ffCur = null;          // { p: place, d: depth } of the page on screen
+
+/** Where you are, small enough to keep in history.state. */
+function _ffPlace() {
+  if (_ffView === 'more') return { v: 'more' };
+  if (typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen) return { g: _aqGuideKind, gt: _aqGuideFromTank || null };
+  const tank = _ffShownTank();
+  if (tank) {
+    const p = { t: tank.id, tab: _aqTab };
+    if (_aqTab === 'tools' && typeof _aqToolView !== 'undefined' && _aqToolView) p.tv = _aqToolView;
+    return p;
+  }
+  if (typeof _aqRoomOpen !== 'undefined' && _aqRoomOpen) return { r: 'settings' };
+  if (typeof _aqRoomView !== 'undefined' && _aqRoomView) return { r: _aqRoomView };
+  if (typeof _aqToolPicking !== 'undefined' && _aqToolPicking) return { r: 'pick', tool: _aqToolPicking };
+  return {};
+}
+
+function ffRecordPlace() {
+  if (_ffRestoring || document.body.classList.contains('ff-gated')) return;
+  const p = _ffPlace();
+  if (_ffCur && JSON.stringify(_ffCur.p) === JSON.stringify(p)) { ffSyncBack(); return; }
+  if (!_ffCur) { _ffCur = { p, d: 0 }; history.replaceState({ ff: _ffCur }, ''); }
+  else { _ffCur = { p, d: _ffCur.d + 1 }; history.pushState({ ff: _ffCur }, ''); }
+  ffSyncBack();
+}
+
+/** Show a place again (from history), without adding a new entry. */
+function _ffRestore(p) {
+  _ffRestoring = true;
+  try {
+    ffCloseSheet(); ffCloseTankMenu();
+    if (p.v === 'more') ffGo('more');
+    else if (p.g) {
+      ffGo('tanks');
+      if (p.gt && aqTankById(p.gt)) aqOpenTank(p.gt); else aqCloseTank();
+      aqOpenGuide(p.g);
+    } else if (p.t && aqTankById(p.t)) {
+      ffGo('tanks');
+      aqOpenTank(p.t);
+      if (p.tab && p.tab !== 'tank') aqSetTab(p.tab, p.tv || null);
+    } else {
+      ffGo('tanks');
+      if (p.r === 'settings') aqOpenRoomSettings();
+      else if (p.r === 'supplies' || p.r === 'tap') aqOpenRoomView(p.r);
+      else if (p.r === 'pick' && typeof aqToolPick === 'function') aqToolPick(p.tool);
+    }
+  } finally { _ffRestoring = false; }
+  ffSyncNav();
+}
+
+/** Something open on top of the page (a drawer, the tank menu)? Close it and say so. */
+function _ffCloseOverlay() {
+  const pop = document.getElementById('aq-species-pop');
+  if (pop && pop.classList.contains('open')) { aqCloseSpecies(); return true; }
+  if (document.getElementById('ff-tank-menu').classList.contains('open')) { ffCloseTankMenu(); return true; }
+  if (document.getElementById('bottom-sheet').classList.contains('open')) {
+    const x = document.querySelector('#bottom-sheet .aq-sheet-close');
+    if (x) x.click(); else ffCloseSheet();     // the aquarium's ✕ also tidies up its drawer
+    return true;
+  }
+  return false;
+}
+
+/** The ← in the top bar. */
+function ffBack() {
+  if (_ffCloseOverlay()) return;
+  if (_ffCur && _ffCur.d > 0) { history.back(); return; }
+  // First page you opened: back goes up to Tanks
+  if (Object.keys(_ffPlace()).length) { _ffCur = null; ffGo('tanks'); }
+}
+
+function ffSyncBack() {
+  const btn = document.getElementById('ff-back');
+  if (!btn) return;
+  const can = (_ffCur && _ffCur.d > 0) || Object.keys(_ffPlace()).length > 0;
+  btn.disabled = !can;
+}
+
+window.addEventListener('popstate', e => {
+  const st = e.state && e.state.ff;
+  // The phone's back button with a drawer open: just close the drawer and stay on this page
+  if (_ffCur && _ffCloseOverlay()) { history.pushState({ ff: _ffCur }, ''); return; }
+  if (!st) return;
+  _ffCur = st;
+  _ffRestore(st.p);
+});
 
 /** The page's name in the top bar, and what the cog opens. */
 function ffPageTitle() {
@@ -205,6 +306,7 @@ function ffPageTitle() {
   if (typeof _aqRoomOpen !== 'undefined' && _aqRoomOpen) return 'Fish room settings';
   if (typeof _aqRoomView !== 'undefined' && _aqRoomView === 'supplies') return 'Supplies';
   if (typeof _aqRoomView !== 'undefined' && _aqRoomView === 'tap') return 'My tap water';
+  if (typeof _aqToolPicking !== 'undefined' && _aqToolPicking) return (typeof AQ_TOOL_NAMES !== 'undefined' && AQ_TOOL_NAMES[_aqToolPicking]) || 'Toolbox';
   return 'Tanks';
 }
 function ffSyncTop() {

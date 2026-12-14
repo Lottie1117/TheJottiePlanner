@@ -54,6 +54,10 @@
 
 <!-- ── Top bar ───────────────────────────────────────────────────── -->
 <div class="ff-top">
+  <!-- Back to wherever you were (the phone's back button does the same) -->
+  <button class="ff-back" id="ff-back" onclick="ffBack()" aria-label="Back" disabled>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
   <!-- The page you're on (inside a tank, the tank switcher takes its place) -->
   <h1 class="ff-title" id="ff-title">Tanks</h1>
   <!-- Inside a tank: which tank, and a quick switch to another on the same tab -->

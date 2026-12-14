@@ -18,7 +18,8 @@
   const TEXT_BOX = 'input[type="text"], input[type="number"], input[type="date"], input[type="search"], input[type="email"], input[type="tel"], input[type="time"], input:not([type]), textarea';
   let sheet, body, overlay, pill, on = false, tall = false;
 
-  const isAquarium = () => !!(body && body.querySelector('[id^="aq-"], [class^="aq-"], [class*=" aq-"]'));
+  // A host's own drawer can borrow aquarium icons; it marks itself data-host-sheet
+  const isAquarium = () => !!(body && !body.querySelector('[data-host-sheet]') && body.querySelector('[id^="aq-"], [class^="aq-"], [class*=" aq-"]'));
   const hasTextBox = () => !!(body && body.querySelector(TEXT_BOX));
 
   /** Where the keyboard leaves room: the drawer's bottom edge and the height it can use. */

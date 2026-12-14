@@ -148,7 +148,22 @@ html.dark .aq-param-val { color: var(--aq-blue); }
   align-items: center; justify-content: center; padding: 20px;
 }
 #aq-species-pop.open { display: flex; }
-.aq-sp-card { background: var(--card); color: var(--text); border-radius: var(--aq-r-lg); padding: 20px; width: 100%; max-width: 340px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
+.aq-sp-card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--card); color: var(--text); border-radius: var(--aq-r-lg); width: 100%; max-width: 340px;
+  max-height: calc(100dvh - 32px); box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+}
+/* Long cards scroll inside; the ✕ stays at the top and Close / Add stay at the bottom */
+.aq-sp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 20px 20px 0; }
+.aq-sp-x {
+  position: absolute; top: 10px; right: 10px; z-index: 3; width: 36px; height: 36px; padding: 0;
+  display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, 0.85); color: #5A6468; font: inherit; font-size: var(--aq-t-body); font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+html.dark .aq-sp-x { background: rgba(30, 45, 50, 0.85); color: #C3CDD0; }
+.aq-sp-scroll .aq-sp-actions { position: sticky; bottom: 0; margin: 16px -20px 0; padding: 12px 20px 16px; background: var(--card); box-shadow: 0 -10px 14px -6px var(--card); }
+#aq-species-pop { padding: 16px; }
 .aq-sp-head { display: flex; align-items: center; gap: 10px; }
 .aq-sp-name { flex: 1; font-size: var(--aq-t-section); font-weight: 700; }
 .aq-sp-aka { font-size: var(--aq-t-hint); color: var(--muted); margin-top: 4px; }
