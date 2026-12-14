@@ -1,0 +1,220 @@
+/* ══════════════════════════════════════════════════════════════════
+   Fin & Flora — the app around the aquarium
+   Top bar, bottom nav, the More page, the reminders panel and the
+   sign-in screen. Everything inside a tank is styles/aquarium.css.
+   The colour tokens are the aquarium's sea-glass ones, on every page.
+   ══════════════════════════════════════════════════════════════════ */
+html:has(body.ff) {
+  --primary: #2F6F8F; --primary-light: #DCEFEE; --accent: #4E9A6A;
+  --text: #1E3640; --muted: #5F7A80; --bg: #F3F0E8; --card: #FBFAF6; --border: #DCE6E2;
+  --shadow: 0 6px 18px rgba(30, 70, 80, 0.08);
+  --aq-blue: #2F6F8F; --aq-blue-light: #DCEFEE;
+  --sg-glass: rgba(255, 255, 255, 0.58); --sg-glass-b: rgba(255, 255, 255, 0.85);
+  --sg-aqua: rgba(143, 211, 209, 0.42); --sg-aqua-b: rgba(110, 190, 190, 0.55); --sg-aqua-t: #23707A;
+  --sg-foam: rgba(176, 214, 186, 0.48); --sg-foam-b: rgba(130, 190, 150, 0.55); --sg-foam-t: #2F6B47;
+  --sg-glow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -10px 18px rgba(255, 255, 255, 0.22), 0 6px 16px rgba(30, 70, 80, 0.07);
+  --sg-btn: linear-gradient(160deg, #3F8FA3, #2F6F8F);
+  --sg-btn-t: #fff;
+  --ff-top: linear-gradient(135deg, #3F8FA3 0%, #5FA9A0 60%, #8CC3A6 100%);
+  --ff-nav-h: 64px;
+}
+html.dark:has(body.ff) {
+  color-scheme: dark;
+  --primary: #7FC6CF; --primary-light: #1B3238; --accent: #8FD0A8;
+  --text: #E3EEEE; --muted: #93ABAF; --bg: #0E1C22; --card: #15262D; --border: #22393F;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --aq-blue: #7FC6CF; --aq-blue-light: #1B3238;
+  --sg-glass: rgba(160, 215, 215, 0.07); --sg-glass-b: rgba(190, 235, 235, 0.14);
+  --sg-aqua: rgba(110, 200, 200, 0.16); --sg-aqua-b: rgba(130, 210, 210, 0.3); --sg-aqua-t: #9FDCDA;
+  --sg-foam: rgba(130, 200, 150, 0.15); --sg-foam-b: rgba(140, 210, 160, 0.3); --sg-foam-t: #A7DDB6;
+  --sg-glow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 6px 16px rgba(0, 0, 0, 0.25);
+  --sg-btn: linear-gradient(160deg, #8FD3D8, #6FB6C2);
+  --sg-btn-t: #0E1C22;
+  --ff-top: linear-gradient(135deg, #17363C 0%, #1D4446 60%, #24483C 100%);
+}
+body.ff {
+  background:
+    radial-gradient(320px 260px at 8% 55%, rgba(143, 211, 209, 0.28), transparent 70%),
+    radial-gradient(340px 280px at 100% 85%, rgba(176, 214, 186, 0.32), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html.dark body.ff {
+  background:
+    radial-gradient(320px 260px at 8% 55%, rgba(110, 200, 200, 0.08), transparent 70%),
+    radial-gradient(340px 280px at 100% 85%, rgba(130, 200, 150, 0.07), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+.ff .section { padding-bottom: calc(var(--ff-nav-h) + 40px + env(safe-area-inset-bottom, 0px)); }
+
+/* ── Top bar ─────────────────────────────────────────────────────── */
+.ff-top {
+  position: sticky; top: 0; z-index: 150;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 14px;
+  background: var(--ff-top); color: #fff;
+  box-shadow: 0 2px 12px rgba(30, 80, 90, 0.18);
+}
+.ff-brand {
+  display: flex; align-items: center; gap: 8px;
+  background: none; border: none; color: inherit; cursor: pointer;
+  font-family: inherit; font-weight: 800; font-size: 20px; line-height: 1.2; letter-spacing: -0.2px; padding: 4px 2px;
+}
+.ff-brand-mark { font-size: 22px; }
+.ff-bell {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14); border: none; color: #fff; cursor: pointer;
+}
+.ff-bell:focus-visible, .ff-brand:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ff-bell-dot {
+  position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%;
+  background: #F2A69C; box-shadow: 0 0 0 2px #4E9C9F;
+}
+.ff-bell-dot[hidden] { display: none; }
+
+/* ── Reminders panel ─────────────────────────────────────────────── */
+.ff-notif-overlay { display: none; position: fixed; inset: 0; z-index: 160; background: rgba(10, 30, 35, 0.25); }
+.ff-notif-overlay.open { display: block; }
+.ff-notif-panel {
+  position: fixed; z-index: 170; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px));
+  width: min(420px, calc(100% - 24px)); max-height: 70vh; overflow-y: auto;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 14px 40px rgba(20, 50, 60, 0.22);
+  transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+}
+.ff-notif-panel.open { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.ff-notif-hdr { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; font-size: 16px; }
+.ff-notif-empty { padding: 18px 16px 24px; color: var(--muted); font-size: 14px; text-align: center; }
+.ff-notif-row {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 16px; background: none; border: none; border-top: 1px solid var(--border);
+  color: var(--text); cursor: pointer; font-family: inherit; font-size: inherit;
+}
+.ff-notif-row.read { opacity: 0.65; }
+.ff-notif-icon { font-size: 20px; line-height: 1.2; }
+.ff-notif-main { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.ff-notif-main span { color: var(--muted); font-size: 13px; }
+.ff-notif-main small { color: var(--muted); font-size: 12px; }
+.ff-notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-top: 7px; flex-shrink: 0; }
+.ff-link { background: none; border: none; color: var(--primary); font-family: inherit; font-weight: 700; font-size: 13px; line-height: 1; cursor: pointer; padding: 6px 0; }
+.ff-link[hidden] { display: none; }
+
+/* ── Bottom nav ──────────────────────────────────────────────────── */
+.ff-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+  max-width: 600px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-around;
+  min-height: var(--ff-nav-h);
+  padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--card); border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 14px rgba(30, 70, 80, 0.07);
+}
+.ff-nav-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-height: 48px; justify-content: center;
+  background: none; border: none; cursor: pointer;
+  color: var(--muted); font-family: inherit; font-weight: 700; font-size: 11px; line-height: 1;
+}
+.ff-nav-btn .ff-nav-icon { font-size: 21px; line-height: 1; filter: grayscale(0.6); opacity: 0.8; }
+.ff-nav-btn.active { color: var(--primary); }
+.ff-nav-btn.active .ff-nav-icon { filter: none; opacity: 1; }
+.ff-nav-plus {
+  width: 54px; height: 54px; margin-top: -22px; flex-shrink: 0;
+  border-radius: 50%; border: none; cursor: pointer;
+  background: var(--sg-btn); color: var(--sg-btn-t);
+  font-size: 30px; line-height: 1; font-weight: 400;
+  box-shadow: 0 6px 16px rgba(47, 111, 143, 0.38);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+body.ff-sheet-open .ff-nav-plus { transform: rotate(45deg); }
+.ff-nav-btn:focus-visible, .ff-nav-plus:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 12px; }
+body.ff-gated .ff-nav, body.ff-gated .ff-top { visibility: hidden; }
+/* While designing in Aquascape the aquarium takes the whole screen */
+html.aq-scape-on .ff-nav, html.aq-scape-on .ff-top { display: none; }
+
+/* The drawer sits just above the nav */
+.ff .bottom-sheet { bottom: calc(var(--ff-nav-h) + env(safe-area-inset-bottom, 0px)); }
+.ff #toast { bottom: calc(var(--ff-nav-h) + 24px + env(safe-area-inset-bottom, 0px)); }
+
+/* ── ＋ menu and tank picker ────────────────────────────────────── */
+.ff-plus-list { display: flex; flex-direction: column; gap: 8px; }
+.ff-plus-item {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  min-height: 56px; padding: 10px 14px;
+  background: var(--sg-glass); border: 1px solid var(--sg-glass-b); border-radius: 16px;
+  box-shadow: var(--sg-glow); color: var(--text); cursor: pointer; font-family: inherit; font-size: inherit;
+}
+.ff-plus-icon { font-size: 22px; width: 30px; text-align: center; }
+.ff-plus-text { display: flex; flex-direction: column; gap: 2px; font-size: 16px; }
+.ff-plus-text span { font-size: 13px; color: var(--muted); }
+
+/* ── More page ───────────────────────────────────────────────────── */
+.ff-page-title { font-size: 22px; font-weight: 800; margin: 6px 4px 14px; color: var(--text); }
+.ff-card {
+  background: var(--sg-glass); border: 1px solid var(--sg-glass-b); border-radius: 20px;
+  box-shadow: var(--sg-glow); padding: 14px 14px 10px; margin-bottom: 14px;
+}
+.ff-card-title { font-size: 13px; font-weight: 800; letter-spacing: 0.3px; color: var(--muted); margin: 0 2px 8px; }
+.ff-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  min-height: 52px; padding: 8px 4px; text-decoration: none;
+  background: none; border: none; border-top: 1px solid var(--border);
+  color: var(--text); cursor: pointer; font-family: inherit; font-size: inherit;
+}
+.ff-card-title + .ff-row { border-top: none; }
+.ff-row-icon { font-size: 19px; width: 28px; text-align: center; }
+.ff-row-main { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.ff-row-main span { color: var(--muted); font-size: 13px; }
+.ff-row-chev { color: var(--muted); font-size: 20px; }
+.ff-hint { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 2px 10px; }
+.ff-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px; padding: 6px 4px; border-top: 1px solid var(--border); font-size: 15px; color: var(--text);
+}
+.ff-toggle input { width: 22px; height: 22px; accent-color: var(--primary); }
+.ff-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--primary-light); margin-bottom: 10px; }
+.ff-seg button {
+  flex: 1; min-height: 40px; border: none; border-radius: 999px; cursor: pointer;
+  background: none; color: var(--text); font-family: inherit; font-weight: 600; font-size: 14px; line-height: 1;
+}
+.ff-seg button.active { background: var(--card); color: var(--primary); font-weight: 800; box-shadow: 0 1px 4px rgba(30, 70, 80, 0.12); }
+.ff-foot { text-align: center; color: var(--muted); font-size: 12px; margin: 18px 0 6px; }
+
+/* ── Buttons ─────────────────────────────────────────────────────── */
+.ff-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  min-height: 48px; padding: 12px 18px; margin: 6px 0;
+  border-radius: 999px; border: 1px solid transparent; cursor: pointer;
+  font-family: inherit; font-weight: 700; font-size: 15px; line-height: 1; text-decoration: none;
+}
+.ff-btn-primary { background: var(--sg-btn); color: var(--sg-btn-t); }
+.ff-btn-ghost { background: none; color: var(--primary); border-color: var(--border); }
+.ff-btn-small { min-height: 44px; margin: 0 0 8px; }
+.ff-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* ── Sign-in / welcome ───────────────────────────────────────────── */
+.ff-gate {
+  position: fixed; inset: 0; z-index: 600; overflow-y: auto;
+  display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+  background:
+    radial-gradient(420px 320px at 15% 20%, rgba(143, 211, 209, 0.45), transparent 70%),
+    radial-gradient(420px 320px at 90% 85%, rgba(176, 214, 186, 0.5), transparent 70%),
+    var(--bg);
+}
+.ff-gate[hidden] { display: none; }
+.ff-gate-box {
+  width: 100%; max-width: 380px; text-align: center;
+  background: var(--sg-glass); border: 1px solid var(--sg-glass-b); border-radius: 24px;
+  box-shadow: var(--sg-glow); padding: 28px 22px 20px;
+}
+.ff-gate-wave { font-size: 44px; margin-bottom: 8px; }
+.ff-gate-title { font-size: 24px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+.ff-gate-text { font-size: 15px; line-height: 1.5; color: var(--muted); margin-bottom: 18px; }
+.ff-gate-small { font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 12px; }
+.ff-gate-err { font-size: 13px; color: var(--sg-alert-t, #9A3B31); margin-top: 12px; }
+
+/* The ?demo "Preview · Start over" pill: in the top bar, beside the bell */
+.ff .aq-demo-bar { top: calc(env(safe-area-inset-top, 0px) + 15px); right: 66px; z-index: 155; }
