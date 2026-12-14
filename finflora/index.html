@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Every path below is from the site root, so the same page works at /finflora/
+       on Jottie's site and at / on Fin & Flora's own site. -->
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Fin &amp; Flora</title>
+  <meta name="description" content="A calm little home for your aquarium: who lives there, what you've done and what's coming up.">
+  <link rel="manifest" href="finflora/manifest.json">
+  <link rel="icon" href="finflora/icon-192.png">
+  <link rel="apple-touch-icon" href="finflora/icon-180.png">
+  <meta name="theme-color" id="theme-color-meta" content="#5FA9A0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Fin &amp; Flora">
+  <script>
+    // Theme: 'auto' (follow the phone), 'light' or 'dark', saved on this device.
+    // Runs before the page paints so there's no flash of the wrong theme.
+    (function () {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      function pref() { try { return localStorage.getItem('ff-theme') || 'auto'; } catch (e) { return 'auto'; } }
+      function apply() {
+        var p = pref(), dark = p === 'dark' || (p === 'auto' && mq.matches);
+        document.documentElement.classList.toggle('dark', dark);
+        var meta = document.getElementById('theme-color-meta');
+        if (meta) meta.setAttribute('content', dark ? '#16302E' : '#5FA9A0');
+      }
+      window.ffApplyTheme = apply;
+      if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+      apply();
+    })();
+  </script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+
+  <!-- Base styles shared with Jottie (inputs, drawer, dialog, toast), then the aquarium, then Fin & Flora's own -->
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles/aquarium.css">
+  <link rel="stylesheet" href="styles/dark.css">
+  <link rel="stylesheet" href="finflora/shell.css">
+</head>
+<body class="ff ff-gated">
+
+<!-- ── Sign-in / welcome ─────────────────────────────────────────── -->
+<div id="ff-gate" class="ff-gate">
+  <div class="ff-gate-box" id="ff-gate-box"></div>
+</div>
+
+<!-- ── Top bar ───────────────────────────────────────────────────── -->
+<div class="ff-top">
+  <button class="ff-brand" onclick="ffGo('tanks')" aria-label="Fin &amp; Flora, back to your tanks">
+    <span class="ff-brand-mark" aria-hidden="true">🐠</span><span>Fin &amp; Flora</span>
+  </button>
+  <button class="ff-bell" id="ff-bell" onclick="ffToggleNotifs()" aria-label="Reminders" aria-expanded="false" aria-controls="ff-notif-panel">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span class="ff-bell-dot" id="ff-bell-dot" hidden></span>
+  </button>
+</div>
+
+<!-- ── Reminders panel ───────────────────────────────────────────── -->
+<div class="ff-notif-overlay" id="ff-notif-overlay" onclick="ffCloseNotifs()"></div>
+<div class="ff-notif-panel" id="ff-notif-panel" role="dialog" aria-label="Reminders">
+  <div class="ff-notif-hdr">
+    <b>Reminders</b>
+    <button class="ff-link" id="ff-notif-all" onclick="ffMarkAllRead()" hidden>Mark all read</button>
+  </div>
+  <div id="ff-notif-body"></div>
+</div>
+
+<!-- ── Pages ─────────────────────────────────────────────────────── -->
+<main>
+  <!-- Filled in by js/aquarium/aquariumMarkup.js: fish room, tank pages, guide -->
+  <div id="aquarium-section" class="section active"></div>
+  <div id="ff-more-section" class="section"></div>
+</main>
+
+<!-- ── Bottom nav ────────────────────────────────────────────────── -->
+<nav class="ff-nav" aria-label="Main">
+  <button class="ff-nav-btn active" data-view="tanks" onclick="ffGo('tanks')"><span class="ff-nav-icon" aria-hidden="true">🐠</span>Tanks</button>
+  <button class="ff-nav-btn" data-view="guide" onclick="ffGo('guide')"><span class="ff-nav-icon" aria-hidden="true">📖</span>Guide</button>
+  <button class="ff-nav-plus" id="ff-plus" onclick="ffPlus()" aria-label="Add">+</button>
+  <button class="ff-nav-btn" data-view="journal" onclick="ffGo('journal')"><span class="ff-nav-icon" aria-hidden="true">📔</span>Journal</button>
+  <button class="ff-nav-btn" data-view="more" onclick="ffGo('more')"><span class="ff-nav-icon" aria-hidden="true">☰</span>More</button>
+</nav>
+
+<!-- ── Slide-up drawer ───────────────────────────────────────────── -->
+<div class="bs-overlay" id="bs-overlay" onclick="ffCloseSheet()"></div>
+<div class="bottom-sheet" id="bottom-sheet" role="dialog" aria-labelledby="bs-title">
+  <div class="drawer-handle"></div>
+  <div class="bs-title" id="bs-title"></div>
+  <div class="bs-body" id="bs-body"></div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="app-dialog-overlay" onclick="if(event.target===this)ffDialogBackdrop()">
+  <div id="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title">
+    <div class="app-dialog-title" id="app-dialog-title"></div>
+    <div class="app-dialog-body" id="app-dialog-body"></div>
+    <input type="text" id="app-dialog-input" style="display:none">
+    <div class="app-dialog-actions">
+      <button class="app-dialog-btn app-dialog-cancel" id="app-dialog-cancel-btn">Cancel</button>
+      <button class="app-dialog-btn app-dialog-confirm" id="app-dialog-confirm-btn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Households (sign-in lookup), shared with Jottie -->
+<script src="js/household/household.js"></script>
+
+<!-- The aquarium, shared with Jottie. finflora/host.js is Fin & Flora's AQ_HOST. -->
+  <script src="js/aquarium/aquariumHost.js"></script>
+  <script src="finflora/host.js"></script>
+  <script src="js/aquarium/aquariumIcons.js"></script>
+  <script src="js/aquarium/aquariumControls.js"></script>
+  <script src="js/aquarium/aquariumMarkup.js"></script>
+  <script src="js/aquarium/aquariumConfig.js"></script>
+  <script src="js/aquarium/aquariumSpecies.js"></script>
+  <script src="js/aquarium/aquariumHabitat.js"></script>
+  <script src="js/aquarium/aquariumPlants.js"></script>
+  <script src="js/aquarium/aquariumHardscape.js"></script>
+  <script src="js/aquarium/aquariumCompat.js"></script>
+  <script src="js/aquarium/aquariumState.js"></script>
+  <script src="js/aquarium/aquariumReminders.js"></script>
+  <script src="js/aquarium/aquariumCycle.js"></script>
+  <script src="js/aquarium/aquariumDosing.js"></script>
+  <script src="js/aquarium/aquariumTap.js"></script>
+  <script src="js/aquarium/aquariumScene.js"></script>
+  <script src="js/aquarium/aquariumAquascape.js"></script>
+  <script src="js/aquarium/aquariumTv.js"></script>
+  <script src="js/aquarium/aquariumGames.js"></script>
+  <script src="js/aquarium/aquariumSitter.js"></script>
+  <script src="js/aquarium/aquariumSettle.js"></script>
+  <script src="js/aquarium/aquariumCourses.js"></script>
+  <script src="js/aquarium/aquariumTimeline.js"></script>
+  <script src="js/aquarium/aquariumCards.js"></script>
+  <script src="js/aquarium/aquariumTools.js"></script>
+  <script src="js/aquarium/aquariumWrapped.js"></script>
+  <script src="js/aquarium/aquariumResidents.js"></script>
+  <script src="js/aquarium/aquariumLayout.js"></script>
+  <script src="js/aquarium/aquariumRoom.js"></script>
+  <script src="js/aquarium/aquariumPage.js"></script>
+  <script src="js/aquarium/aquariumCharts.js"></script>
+  <script src="js/aquarium/aquariumIdeal.js"></script>
+  <script src="js/aquarium/aquariumSpeciesCard.js"></script>
+  <script src="js/aquarium/aquariumLogs.js"></script>
+  <script src="js/aquarium/aquariumTasks.js"></script>
+  <script src="js/aquarium/aquariumGuide.js"></script>
+  <script src="js/aquarium/aquariumSetup.js"></script>
+  <script src="js/aquarium/aquariumDemo.js"></script>
+  <script src="js/aquarium/aquariumGlimmers.js"></script>
+  <script src="js/aquarium/aquariumMilestones.js"></script>
+  <script src="js/aquarium/aquariumWishlist.js"></script>
+  <script src="js/aquarium/aquariumShare.js"></script>
+  <script src="js/aquarium/aquariumWidget.js"></script>
+  <script src="js/aquarium/aquariumSheet.js"></script>
+
+<script src="finflora/app.js"></script>
+</body>
+</html>
