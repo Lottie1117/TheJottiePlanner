@@ -207,6 +207,10 @@ function aqRenderTank() {
   body.querySelectorAll('textarea[id], input[id]').forEach(i => { kept[i.id] = i.value; });
 
   const oldScene = body.querySelector('.aq-scene');
+  // Live re-renders keep the notes where they were scrolled to (same tank only)
+  const oldNotes = body.querySelector('.aq-notes-scroll');
+  const notesAt = oldNotes && body.dataset.tank === tank.id ? oldNotes.scrollLeft : 0;
+  body.dataset.tank = tank.id;
   body.innerHTML = _aqTab === 'residents' ? _aqResidentsTabHtml(tank)
                  : _aqTab === 'water' ? _aqWaterHtml(tank)
                  : _aqTab === 'history' ? _aqHistoryTabHtml(tank)
@@ -219,6 +223,8 @@ function aqRenderTank() {
   aqKeepScene(oldScene, newScene);
   Object.keys(kept).forEach(id => { const i = document.getElementById(id); if (i && id === focusedId) i.value = kept[id]; });
   if (focusedId) { const f = document.getElementById(focusedId); if (f) f.focus(); }
+  const newNotes = body.querySelector('.aq-notes-scroll');
+  if (newNotes && notesAt) { newNotes.scrollLeft = notesAt; aqNotesScrolled(newNotes); }
   body.querySelectorAll('.aq-scene-arrange .aq-plant-sel').forEach(_aqMarkTiny);
   _aqSizeSync();
   if (_aqTab === 'tank' && typeof aqTimelineMounted === 'function') aqTimelineMounted();

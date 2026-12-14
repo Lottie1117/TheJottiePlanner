@@ -89,8 +89,7 @@ async function aqStartFresh() {
 
 function aqWelcomeLater() { AQ_HOST.local.set('welcome:' + _aqOpenTankId, String(Date.now())); aqRenderTank(); }
 
-let _aqNotesOpen = false, _aqUpOpen = false;
-function aqToggleNotes() { _aqNotesOpen = !_aqNotesOpen; aqRenderTank(); }
+let _aqUpOpen = false;
 function aqToggleComingUp() { _aqUpOpen = !_aqUpOpen; aqRenderTank(); }
 
 /** Everything that wants a word, most important first. Only the first shows until you ask for more. */
@@ -115,15 +114,27 @@ function _aqTankNotes(tank) {
   return notes;
 }
 
+/** One note sits on its own; two or more scroll sideways, the next one peeking in, with dots to show where you are. */
 function _aqNotesHtml(tank) {
   const notes = _aqTankNotes(tank);
   if (!notes.length) return '';
-  const more = notes.length - 1;
+  if (notes.length === 1) return `<div class="aq-notes">${notes[0]}</div>`;
   return `
-    <div class="aq-notes">${_aqNotesOpen ? notes.join('') : notes[0]}</div>
-    ${more ? `<button class="aq-notes-more" onclick="aqToggleNotes()" aria-expanded="${_aqNotesOpen}">
-      <span class="aq-dots">${notes.map((_, i) => `<i class="${_aqNotesOpen || !i ? 'on' : ''}"></i>`).join('')}</span>
-      <span>${_aqNotesOpen ? 'Show less' : `${more} more note${more === 1 ? '' : 's'} ›`}</span></button>` : ''}`;
+    <div class="aq-notes-wrap">
+      <div class="aq-notes aq-notes-scroll" role="region" tabindex="0" aria-label="${notes.length} notes: scroll sideways for the next one" onscroll="aqNotesScrolled(this)">
+        ${notes.map((n, i) => `<div class="aq-note-slide" aria-label="Note ${i + 1} of ${notes.length}">${n}</div>`).join('')}
+      </div>
+      <div class="aq-dots aq-notes-dots" aria-hidden="true">${notes.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
+    </div>`;
+}
+/** Light the dot of the note that's mostly in view. */
+function aqNotesScrolled(el) {
+  const slides = [...el.children];
+  const left = el.getBoundingClientRect().left;
+  let at = 0, best = Infinity;
+  slides.forEach((s, i) => { const d = Math.abs(s.getBoundingClientRect().left - left); if (d < best) { best = d; at = i; } });
+  const dots = el.parentNode.querySelectorAll('.aq-notes-dots i');
+  dots.forEach((d, i) => d.classList.toggle('on', i === at));
 }
 
 function _aqTogetherHtml(tank) {
