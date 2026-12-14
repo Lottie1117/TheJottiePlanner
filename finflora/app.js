@@ -33,7 +33,8 @@ function ffStart() {
   window.addEventListener('appinstalled', () => { _ffInstallEvt = null; if (_ffView === 'more') ffRenderMore(); });
   // Keep the bottom nav in step with whatever the aquarium code just showed (guide, a tank's Journal tab…)
   document.addEventListener('click', () => setTimeout(ffSyncNav, 0), true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { ffCloseTankMenu(); ffCloseNotifs(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') ffCloseTankMenu(); });
+  document.getElementById('ff-cog').innerHTML = aqIcon('settings');   // same icon as settings everywhere in the aquarium
   // The tank's name can change (renamed in Tank setup, or live from the other app)
   const title = document.getElementById('aq-tank-title');
   if (title && window.MutationObserver) new MutationObserver(ffSyncTankSwitch).observe(title, { childList: true, characterData: true, subtree: true });
@@ -147,7 +148,6 @@ async function ffSignOut(skipAsk) {
 /** 'tanks' | 'guide' | 'journal' | 'more' (Settings). For the guide, kind is 'fish' or 'plants'. */
 function ffGo(view, kind) {
   ffCloseSheet();
-  ffCloseNotifs();
   ffCloseTankMenu();
   if (view === 'more') {
     _ffView = 'more';
@@ -195,6 +195,38 @@ function ffSyncNav() {
     if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   ffSyncTankSwitch();
+  ffSyncTop();
+}
+
+/** The page's name in the top bar, and what the cog opens. */
+function ffPageTitle() {
+  if (_ffView === 'more') return 'Settings';
+  if (typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen) return _aqGuideKind === 'plants' ? 'Plant guide' : 'Fish guide';
+  if (typeof _aqRoomOpen !== 'undefined' && _aqRoomOpen) return 'Fish room settings';
+  if (typeof _aqRoomView !== 'undefined' && _aqRoomView === 'supplies') return 'Supplies';
+  if (typeof _aqRoomView !== 'undefined' && _aqRoomView === 'tap') return 'My tap water';
+  return 'Tanks';
+}
+function ffSyncTop() {
+  const title = document.getElementById('ff-title');
+  if (!title) return;
+  const tank = _ffShownTank();
+  const name = tank ? (tank.name || 'Tank') : ffPageTitle();
+  title.textContent = name;
+  title.hidden = !!tank;               // inside a tank the switcher is the title
+  document.title = `${name} · Fin & Flora`;
+  const cog = document.getElementById('ff-cog');
+  const inSetup = tank && _aqTab === 'setup';
+  cog.hidden = _ffView === 'more';
+  cog.classList.toggle('active', !!inSetup);
+  cog.setAttribute('aria-label', tank ? `Tank setup for ${tank.name || 'this tank'}` : 'Settings');
+}
+/** Top-right cog: this tank's setup inside a tank, otherwise Settings. */
+function ffCog() {
+  ffCloseSheet(); ffCloseTankMenu();
+  const tank = _ffShownTank();
+  if (tank) { aqSetTab(_aqTab === 'setup' ? 'tank' : 'setup'); ffSyncNav(); return; }
+  ffGo('more');
 }
 
 // ── Tank switcher (top bar, inside a tank) ─────────────────────────
@@ -224,7 +256,6 @@ function ffToggleTankMenu() {
   const menu = document.getElementById('ff-tank-menu');
   if (menu.classList.contains('open')) { ffCloseTankMenu(); return; }
   const cur = _ffShownTank(); if (!cur) return;
-  ffCloseNotifs();
   menu.innerHTML = (AQ_STATE.tanks || []).map(t => `
     <button role="menuitemradio" aria-checked="${t.id === cur.id}" class="ff-tank-opt${t.id === cur.id ? ' current' : ''}" onclick="ffSwitchTank('${t.id}')">
       <span class="ff-tank-opt-icon" aria-hidden="true">${ffEsc(aqTankIcon(t))}</span>
@@ -258,26 +289,57 @@ function ffSwitchTank(id) {
   ffSyncNav();
 }
 
-// ── More: a drawer of places ───────────────────────────────────────
+// ── More: a drawer of places, reminders first ──────────────────────
+function _ffMenuOpen() { return document.getElementById('bottom-sheet').classList.contains('open') && !!document.querySelector('#bs-body .ff-more-menu'); }
+
 function ffMoreMenu() {
-  const sheet = document.getElementById('bottom-sheet');
-  if (sheet.classList.contains('open') && document.querySelector('#bs-body .ff-more-menu')) { ffCloseSheet(); return; }
-  ffCloseNotifs();
+  if (_ffMenuOpen()) { ffCloseSheet(); return; }
   ffCloseTankMenu();
+  ffOpenSheetHtml('More', _ffMoreMenuHtml());
+}
+
+function _ffMoreMenuHtml() {
   const tanks = AQ_STATE.tanks || [];
-  const item = (icon, label, fn, hint) => `
-    <button class="ff-plus-item" onclick="${fn}">
-      <span class="ff-plus-icon" aria-hidden="true">${icon}</span>
-      <span class="ff-plus-text"><b>${label}</b>${hint ? `<span>${hint}</span>` : ''}</span>
+  const tile = (icon, label, fn, cur) => `
+    <button class="ff-tile${cur ? ' current' : ''}" onclick="${fn}"${cur ? ' aria-current="page"' : ''}>
+      <span class="ff-tile-icon" aria-hidden="true">${icon}</span><span class="ff-tile-label">${label}</span>
     </button>`;
-  ffOpenSheetHtml('More', `<div class="ff-plus-list ff-more-menu">
-    ${item('⚙︎', 'Settings', "ffGo('more')", 'Units, reminders, appearance, account')}
-    ${item('🧰', 'Toolbox', 'ffToolbox()', 'Acclimation, dosing, medication, holiday mode')}
+  const unread = _ffNotifs.filter(n => !n.read);
+  const shown = unread.slice(0, 3);
+  const notifs = `
+    <section class="ff-menu-notifs" aria-label="Notifications">
+      <div class="ff-menu-notifs-hdr">
+        <span class="ff-menu-notifs-title">${aqIcon('bell')} Notifications${unread.length ? ` <span class="ff-count">${unread.length}</span>` : ''}</span>
+        ${unread.length ? '<button class="ff-link" onclick="ffMarkAllRead()">Mark all read</button>' : ''}
+      </div>
+      ${shown.length ? _ffNotifRowsHtml(shown) : `<div class="ff-notif-empty">${_ffDemo ? 'Reminders for your tanks show here once you sign in.' : 'All calm. Nothing needs you right now.'}</div>`}
+      ${_ffNotifs.length > shown.length ? `<button class="ff-link ff-menu-notifs-all" onclick="ffAllNotifs()">${shown.length ? 'See all' : 'See earlier'} ›</button>` : ''}
+    </section>`;
+  const curTank = _ffShownTank();
+  return `<div class="ff-more-menu">
+    ${notifs}
+    <div class="ff-tiles">
+      ${tile(aqIcon('settings'), 'Settings', "ffGo('more')", _ffView === 'more')}
+      ${tile(aqIcon('toolbox'), 'Toolbox', 'ffToolbox()')}
+      ${tile(aqIcon('fish'), 'Fish guide', "ffGo('guide', 'fish')", typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen && _aqGuideKind === 'fish')}
+      ${tile(aqIcon('leaf'), 'Plant guide', "ffGo('guide', 'plants')", typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen && _aqGuideKind === 'plants')}
+    </div>
     ${tanks.length ? `<div class="ff-menu-label">Your tanks</div>
-      ${tanks.map(t => item(ffEsc(aqTankIcon(t)), ffEsc(t.name || 'Tank'), `ffGoTank('${t.id}')`)).join('')}` : ''}
-    <div class="ff-menu-label">Guide</div>
-    ${item('🐟', 'Fish guide', "ffGo('guide', 'fish')")}
-    ${item('🌿', 'Plant guide', "ffGo('guide', 'plants')")}
+    <div class="ff-tiles ff-tiles-tanks">
+      ${tanks.map(t => tile(`<span class="ff-tile-emoji">${ffEsc(aqTankIcon(t))}</span>`, ffEsc(t.name || 'Tank'), `ffGoTank('${t.id}')`, curTank && curTank.id === t.id)).join('')}
+    </div>` : ''}
+  </div>`;
+}
+
+/** Every reminder, in the drawer. */
+function ffAllNotifs() {
+  const unread = _ffNotifs.some(n => !n.read);
+  ffOpenSheetHtml('Notifications', `<div class="ff-all-notifs">
+    <div class="ff-menu-notifs-hdr">
+      <button class="ff-link" onclick="ffOpenSheetHtml('More', _ffMoreMenuHtml())">‹ More</button>
+      ${unread ? '<button class="ff-link" onclick="ffMarkAllRead()">Mark all read</button>' : ''}
+    </div>
+    ${_ffNotifRowsHtml(_ffNotifs)}
   </div>`);
 }
 
@@ -302,7 +364,6 @@ function ffSetContext(context) {
 // ── ＋ button ───────────────────────────────────────────────────────
 function ffPlus() {
   if (document.getElementById('bottom-sheet').classList.contains('open')) { ffCloseSheet(); return; }
-  ffCloseNotifs();
   const tanks = AQ_STATE.tanks || [];
   const open = typeof _aqOpenTankId !== 'undefined' && _aqOpenTankId ? aqTankById(_aqOpenTankId) : null;
   const item = (icon, label, fn, hint) => `
@@ -359,26 +420,19 @@ function ffListenNotifs() {
     .where('targetUser', '==', me).orderBy('createdAt', 'desc').limit(60)
     .onSnapshot(snap => {
       _ffNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(_ffIsAquarium);
-      document.getElementById('ff-bell-dot').hidden = !_ffNotifs.some(n => !n.read);
-      if (document.getElementById('ff-notif-panel').classList.contains('open')) ffRenderNotifs();
+      ffSyncNotifDot();
+      if (_ffMenuOpen()) document.getElementById('bs-body').innerHTML = _ffMoreMenuHtml();
+      else if (document.querySelector('#bs-body .ff-all-notifs')) ffAllNotifs();
     }, e => console.warn('ff notifications:', e));
 }
 
-function ffToggleNotifs() {
-  const p = document.getElementById('ff-notif-panel');
-  if (p.classList.contains('open')) { ffCloseNotifs(); return; }
-  ffCloseSheet();
-  ffCloseTankMenu();
-  ffRenderNotifs();
-  p.classList.add('open');
-  document.getElementById('ff-notif-overlay').classList.add('open');
-  document.getElementById('ff-bell').setAttribute('aria-expanded', 'true');
+/** A dot on More while anything is unread. */
+function ffSyncNotifDot() {
+  const n = _ffNotifs.filter(x => !x.read).length;
+  document.getElementById('ff-more-dot').hidden = !n;
+  document.getElementById('ff-more-label').parentNode.setAttribute('aria-label', n ? `More, ${n} unread notification${n === 1 ? '' : 's'}` : 'More');
 }
-function ffCloseNotifs() {
-  document.getElementById('ff-notif-panel').classList.remove('open');
-  document.getElementById('ff-notif-overlay').classList.remove('open');
-  document.getElementById('ff-bell').setAttribute('aria-expanded', 'false');
-}
+
 
 function _ffWhen(ts) {
   if (!ts || !ts.toDate) return '';
@@ -389,15 +443,8 @@ function _ffWhen(ts) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-function ffRenderNotifs() {
-  const body = document.getElementById('ff-notif-body');
-  const unread = _ffNotifs.some(n => !n.read);
-  document.getElementById('ff-notif-all').hidden = !unread;
-  if (!_ffNotifs.length) {
-    body.innerHTML = `<div class="ff-notif-empty">${_ffDemo ? 'Reminders show here once you sign in.' : 'All calm. Reminders for your tanks show here.'}</div>`;
-    return;
-  }
-  body.innerHTML = _ffNotifs.map(n => `
+function _ffNotifRowsHtml(list) {
+  return list.map(n => `
     <button class="ff-notif-row${n.read ? ' read' : ''}" onclick="ffOpenNotif('${n.id}')">
       <span class="ff-notif-icon" aria-hidden="true">${ffEsc(n.icon || '🐠')}</span>
       <span class="ff-notif-main">
@@ -413,7 +460,7 @@ function ffOpenNotif(id) {
   const n = _ffNotifs.find(x => x.id === id);
   if (!n) return;
   if (!n.read) db.collection('notifications').doc(id).update({ read: true }).catch(() => {});
-  ffCloseNotifs();
+  ffCloseSheet();
   const tankId = n.deepLink && n.deepLink.tankId;
   if (tankId) { ffGo('tanks'); aqOpenTank(tankId); ffSyncNav(); }
 }
@@ -505,7 +552,7 @@ function ffRenderMore() {
 
     <div class="ff-card">
       <div class="ff-card-title">Notifications</div>
-      <div class="ff-hint">Reminders for your tanks show in the bell at the top. Phone notifications still come through Jottie for now; they'll move here soon.</div>
+      <div class="ff-hint">Reminders for your tanks show at the top of More. Phone notifications still come through Jottie for now; they'll move here soon.</div>
       ${row('🔔', 'Reminder settings', "ffRoom('settings')")}
     </div>
 
