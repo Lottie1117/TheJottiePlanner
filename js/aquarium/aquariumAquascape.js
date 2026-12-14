@@ -260,11 +260,11 @@ function _aqScapeDrawerHtml(tank, tab) {
     (tank.plants || []).forEach(p => { const m = aqMatchPlant(p.name); if (m) have[m[0]] = (have[m[0]] || 0) + (Number(p.qty) || 1); });
     const withArt = AQ_PLANTS.filter(p => aqPlantArt(p));
     const tile = p => `
-      <button class="aq-hs-tile${have[p[0]] ? ' aq-hs-have' : ''}" onclick="aqScapeAddPlant('${aqEsc(p[0]).replace(/'/g, '&#39;')}')" aria-label="${have[p[0]] ? `${aqEsc(p[0])}, in your tank` : `Add ${aqEsc(p[0])}`}">
+      <button class="aq-hs-tile${have[p[0]] ? ' aq-hs-have' : ''}" onclick="aqScapeAddPlant('${aqEsc(p[0]).replace(/'/g, '&#39;')}')" aria-label="${have[p[0]] ? `Add another ${aqEsc(p[0])} (${have[p[0]]} in your tank)` : `Add ${aqEsc(p[0])}`}">
         <img src="${aqPlantArt(p)}" alt="" draggable="false" loading="lazy"><em>${aqEsc(p[0])}</em>${have[p[0]] ? `<b>${have[p[0]]}</b>` : ''}</button>`;
     const groups = [['carpet', 'Carpeting'], ['foreground', 'Foreground'], ['midground', 'Midground'], ['background', 'Background'], ['floating', 'Floating']];
     const zone = p => p[2].where === 'floating' ? 'floating' : (p[2].zones || []).includes('carpet') ? 'carpet' : p[2].where === 'attach' ? ((p[2].zones || [])[0] || 'midground') : p[2].where || 'midground';
-    return `<div class="aq-hint">Plants you add here join your Residents. Change how many you have there.</div>
+    return `<div class="aq-hint">Tap a plant to add it, and tap again to add another. They join your Residents. To take one out, tap it in the tank and choose Remove.</div>
       ${groups.map(([id, label]) => { const list = withArt.filter(p => zone(p) === id); return list.length ? `
         <div class="aq-hs-group">${label}</div><div class="aq-hs-grid">${list.map(tile).join('')}</div>` : ''; }).join('')}`;
   }
@@ -308,18 +308,38 @@ function aqScapeFishStep(n, delta, btn) {
 
 function aqScapeAddPlant(name) {
   const tank = aqTankById(_aqOpenTankId); if (!tank) return;
-  const list = tank.plants || [];
-  if (list.some(p => { const m = aqMatchPlant(p.name); return m && m[0] === name; })) {
-    AQ_HOST.toast(`${name} is already in your tank — change how many in Residents`);
-    return;
+  const before = tank.plants || [];
+  const n = before.findIndex(p => { const m = aqMatchPlant(p.name); return m && m[0] === name; });
+  // Already there: one more of it (shown as another copy in the tank); else a new entry
+  const list = n >= 0 ? before.map((p, i) => i === n ? { ...p, qty: (Number(p.qty) || 1) + 1 } : p) : [...before, { name, qty: 1 }];
+  const qty = n >= 0 ? list[n].qty : 1;
+  aqSetLivestock(tank.id, 'plants', list)
+    .then(() => AQ_HOST.toast(n >= 0 ? `Another ${name} added · ${qty} in your tank` : `${name} added`, { label: 'Undo', onClick: () => aqSetLivestock(tank.id, 'plants', before) }))
+    .catch(() => AQ_HOST.toast('⚠️ Could not save'));
+}
+
+/** Take one copy of a plant out of the tank (one fewer in Residents too). */
+function aqRemovePlantCopy(n, copy) {
+  const tank = aqTankById(_aqOpenTankId); if (!tank) return;
+  const before = tank.plants || [], p = before[n]; if (!p) return;
+  const qty = Math.max(1, Number(p.qty) || 1), name = (aqMatchPlant(p.name) || [p.name])[0];
+  let list;
+  if (qty <= 1) list = before.filter((_, i) => i !== n);
+  else {
+    const pos = Array.from({ length: Math.max(qty, Array.isArray(p.pos) ? p.pos.length : 0) }, (_, j) => _aqCopyPos(p, j, null));
+    pos.splice(copy, 1);
+    const { x, ...rest } = p;
+    list = before.map((e, i) => i === n ? { ...rest, qty: qty - 1, pos } : e);
   }
-  aqSetLivestock(tank.id, 'plants', [...list, { name, qty: 1 }])
-    .then(() => AQ_HOST.toast(`${name} added`))
+  if (typeof aqPlantDeselect === 'function') aqPlantDeselect();
+  _aqPlantSel = null;
+  aqSetLivestock(tank.id, 'plants', list)
+    .then(() => AQ_HOST.toast(qty <= 1 ? `${name} removed` : `One ${name} removed · ${qty - 1} left`, { label: 'Undo', onClick: () => aqSetLivestock(tank.id, 'plants', before) }))
     .catch(() => AQ_HOST.toast('⚠️ Could not save'));
 }
 
 aqOnUpdate(() => aqRenderAquascape());
 Object.assign(window, { aqHasAquascape,
   AQ_SUBSTRATES, aqSubstrate, aqGrainTile, aqGrainUri, aqGrainHtml, aqSetSubstrate, AQ_GEAR_ART, AQ_GEAR_SVG, aqSceneGear, aqGearSet,
-  aqOpenAquascape, aqCloseAquascape, aqRenderAquascape, aqScapeTab, aqScapeUndo, aqScapeAddPlant, aqScapeFishStep,
+  aqOpenAquascape, aqCloseAquascape, aqRenderAquascape, aqScapeTab, aqScapeUndo, aqScapeAddPlant, aqRemovePlantCopy, aqScapeFishStep,
 });
