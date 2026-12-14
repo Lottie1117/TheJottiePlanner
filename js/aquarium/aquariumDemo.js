@@ -380,7 +380,7 @@ function aqDemoBoot() {
 
   const greet = document.getElementById('header-greeting'); if (greet) greet.textContent = 'Fin & Flora';
   aqListenTanks();
-  navTo('aquarium');
+  AQ_HOST.goTo('aquarium');
   setTimeout(() => AQ_HOST.toast('🐠 Preview: try anything, it stays on this device'), 800);
 }
 
