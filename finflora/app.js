@@ -33,6 +33,10 @@ function ffStart() {
   window.addEventListener('appinstalled', () => { _ffInstallEvt = null; if (_ffView === 'more') ffRenderMore(); });
   // Keep the bottom nav in step with whatever the aquarium code just showed (guide, a tank's Journal tab…)
   document.addEventListener('click', () => setTimeout(ffSyncNav, 0), true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { ffCloseTankMenu(); ffCloseNotifs(); } });
+  // The tank's name can change (renamed in Tank setup, or live from the other app)
+  const title = document.getElementById('aq-tank-title');
+  if (title && window.MutationObserver) new MutationObserver(ffSyncTankSwitch).observe(title, { childList: true, characterData: true, subtree: true });
   ffRegisterSw();
 
   if (typeof aqDemoOn === 'function' && aqDemoOn()) {
@@ -140,10 +144,11 @@ async function ffSignOut(skipAsk) {
 }
 
 // ── Views and the bottom nav ───────────────────────────────────────
-/** 'tanks' | 'guide' | 'journal' | 'more' */
-function ffGo(view) {
+/** 'tanks' | 'guide' | 'journal' | 'more' (Settings). For the guide, kind is 'fish' or 'plants'. */
+function ffGo(view, kind) {
   ffCloseSheet();
   ffCloseNotifs();
+  ffCloseTankMenu();
   if (view === 'more') {
     _ffView = 'more';
     _ffShow('ff-more-section');
@@ -151,7 +156,11 @@ function ffGo(view) {
   } else {
     _ffView = 'tanks';
     _ffShow('aquarium-section');
-    if (view === 'guide') { if (typeof _aqGuideOpen === 'undefined' || !_aqGuideOpen) { aqCloseTank(); aqOpenGuide('fish'); } }
+    if (view === 'guide') {
+      // Tapping Guide again keeps your place; asking for the other half of the guide switches to it
+      const open = typeof _aqGuideOpen !== 'undefined' && _aqGuideOpen;
+      if (!open || (kind && kind !== _aqGuideKind)) { aqCloseTank(); aqOpenGuide(kind || 'fish'); }
+    }
     else if (view === 'journal') ffOpenJournal();
     else aqInit();
   }
@@ -185,6 +194,103 @@ function ffSyncNav() {
     b.classList.toggle('active', active);
     if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
+  ffSyncTankSwitch();
+}
+
+// ── Tank switcher (top bar, inside a tank) ─────────────────────────
+/** The tank whose page is on screen, or null. */
+function _ffShownTank() {
+  if (_ffView !== 'tanks' || typeof _aqOpenTankId === 'undefined' || !_aqOpenTankId) return null;
+  const view = document.getElementById('aq-tank-view');
+  if (!view || view.style.display === 'none') return null;
+  return aqTankById(_aqOpenTankId) || null;
+}
+
+function ffSyncTankSwitch() {
+  const btn = document.getElementById('ff-tank-switch');
+  if (!btn) return;
+  const tank = _ffShownTank();
+  btn.hidden = !tank;
+  document.body.classList.toggle('ff-in-tank', !!tank);
+  if (!tank) { ffCloseTankMenu(); return; }
+  const many = (AQ_STATE.tanks || []).length > 1;
+  document.getElementById('ff-tank-switch-name').textContent = `${aqTankIcon(tank)} ${tank.name || 'Tank'}`;
+  btn.classList.toggle('single', !many);
+  btn.disabled = !many;
+  btn.setAttribute('aria-label', many ? `${tank.name || 'Tank'}. Switch tank` : (tank.name || 'Tank'));
+}
+
+function ffToggleTankMenu() {
+  const menu = document.getElementById('ff-tank-menu');
+  if (menu.classList.contains('open')) { ffCloseTankMenu(); return; }
+  const cur = _ffShownTank(); if (!cur) return;
+  ffCloseNotifs();
+  menu.innerHTML = (AQ_STATE.tanks || []).map(t => `
+    <button role="menuitemradio" aria-checked="${t.id === cur.id}" class="ff-tank-opt${t.id === cur.id ? ' current' : ''}" onclick="ffSwitchTank('${t.id}')">
+      <span class="ff-tank-opt-icon" aria-hidden="true">${ffEsc(aqTankIcon(t))}</span>
+      <span class="ff-tank-opt-name">${ffEsc(t.name || 'Tank')}</span>
+      ${t.id === cur.id ? '<span class="ff-tank-opt-tick" aria-hidden="true">✓</span>' : ''}
+    </button>`).join('');
+  menu.classList.add('open');
+  document.getElementById('ff-tank-menu-overlay').classList.add('open');
+  document.getElementById('ff-tank-switch').setAttribute('aria-expanded', 'true');
+  const first = menu.querySelector('.current') || menu.querySelector('button');
+  if (first) first.focus();
+}
+
+function ffCloseTankMenu() {
+  const menu = document.getElementById('ff-tank-menu');
+  if (!menu) return;
+  menu.classList.remove('open');
+  document.getElementById('ff-tank-menu-overlay').classList.remove('open');
+  const btn = document.getElementById('ff-tank-switch');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+/** Same tab, other tank: Residents of one tank → Residents of the other. */
+function ffSwitchTank(id) {
+  ffCloseTankMenu();
+  if (!aqTankById(id) || id === _aqOpenTankId) return;
+  const tab = _aqTab;
+  const toolView = typeof _aqToolView !== 'undefined' ? _aqToolView : null;
+  aqOpenTank(id);
+  if (tab && tab !== 'tank') aqSetTab(tab, toolView);
+  ffSyncNav();
+}
+
+// ── More: a drawer of places ───────────────────────────────────────
+function ffMoreMenu() {
+  const sheet = document.getElementById('bottom-sheet');
+  if (sheet.classList.contains('open') && document.querySelector('#bs-body .ff-more-menu')) { ffCloseSheet(); return; }
+  ffCloseNotifs();
+  ffCloseTankMenu();
+  const tanks = AQ_STATE.tanks || [];
+  const item = (icon, label, fn, hint) => `
+    <button class="ff-plus-item" onclick="${fn}">
+      <span class="ff-plus-icon" aria-hidden="true">${icon}</span>
+      <span class="ff-plus-text"><b>${label}</b>${hint ? `<span>${hint}</span>` : ''}</span>
+    </button>`;
+  ffOpenSheetHtml('More', `<div class="ff-plus-list ff-more-menu">
+    ${item('⚙︎', 'Settings', "ffGo('more')", 'Units, reminders, appearance, account')}
+    ${item('🧰', 'Toolbox', 'ffToolbox()', 'Acclimation, dosing, medication, holiday mode')}
+    ${tanks.length ? `<div class="ff-menu-label">Your tanks</div>
+      ${tanks.map(t => item(ffEsc(aqTankIcon(t)), ffEsc(t.name || 'Tank'), `ffGoTank('${t.id}')`)).join('')}` : ''}
+    <div class="ff-menu-label">Guide</div>
+    ${item('🐟', 'Fish guide', "ffGo('guide', 'fish')")}
+    ${item('🌿', 'Plant guide', "ffGo('guide', 'plants')")}
+  </div>`);
+}
+
+function ffToolbox() {
+  ffGo('tanks');
+  aqOpenRoomTools();
+  ffSyncNav();
+}
+
+function ffGoTank(id) {
+  ffGo('tanks');
+  aqOpenTank(id);
+  ffSyncNav();
 }
 
 /** Called through AQ_HOST.setFab: 'aquarium' (the fish room) or 'aquarium-detail' (inside a tank). */
@@ -262,6 +368,7 @@ function ffToggleNotifs() {
   const p = document.getElementById('ff-notif-panel');
   if (p.classList.contains('open')) { ffCloseNotifs(); return; }
   ffCloseSheet();
+  ffCloseTankMenu();
   ffRenderNotifs();
   p.classList.add('open');
   document.getElementById('ff-notif-overlay').classList.add('open');
@@ -370,7 +477,7 @@ function ffRenderMore() {
     : `${ffEsc(me || '')}${HH.data && HH.data.name ? ` · ${ffEsc(HH.data.name)}` : ''}`;
 
   el.innerHTML = `
-    <h2 class="ff-page-title">More</h2>
+    <h2 class="ff-page-title">Settings</h2>
 
     <div class="ff-card">
       <div class="ff-card-title">Your fish room</div>

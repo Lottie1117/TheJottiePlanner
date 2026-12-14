@@ -55,13 +55,23 @@
 <!-- ── Top bar ───────────────────────────────────────────────────── -->
 <div class="ff-top">
   <button class="ff-brand" onclick="ffGo('tanks')" aria-label="Fin &amp; Flora, back to your tanks">
-    <span class="ff-brand-mark" aria-hidden="true">🐠</span><span>Fin &amp; Flora</span>
+    <span class="ff-brand-mark" aria-hidden="true">🐠</span><span class="ff-brand-name">Fin &amp; Flora</span>
   </button>
+  <!-- Inside a tank: which tank, and a quick switch to another on the same tab -->
+  <button class="ff-tank-switch" id="ff-tank-switch" onclick="ffToggleTankMenu()" aria-haspopup="true" aria-expanded="false" aria-controls="ff-tank-menu" hidden>
+    <span class="ff-tank-switch-name" id="ff-tank-switch-name"></span>
+    <svg class="ff-tank-switch-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <span class="ff-top-gap"></span>
   <button class="ff-bell" id="ff-bell" onclick="ffToggleNotifs()" aria-label="Reminders" aria-expanded="false" aria-controls="ff-notif-panel">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <span class="ff-bell-dot" id="ff-bell-dot" hidden></span>
   </button>
 </div>
+
+<!-- ── Tank switcher menu ────────────────────────────────────────── -->
+<div class="ff-tank-menu-overlay" id="ff-tank-menu-overlay" onclick="ffCloseTankMenu()"></div>
+<div class="ff-tank-menu" id="ff-tank-menu" role="menu" aria-label="Switch tank"></div>
 
 <!-- ── Reminders panel ───────────────────────────────────────────── -->
 <div class="ff-notif-overlay" id="ff-notif-overlay" onclick="ffCloseNotifs()"></div>
@@ -84,9 +94,9 @@
 <nav class="ff-nav" aria-label="Main">
   <button class="ff-nav-btn active" data-view="tanks" onclick="ffGo('tanks')"><span class="ff-nav-icon" aria-hidden="true">🐠</span>Tanks</button>
   <button class="ff-nav-btn" data-view="guide" onclick="ffGo('guide')"><span class="ff-nav-icon" aria-hidden="true">📖</span>Guide</button>
-  <button class="ff-nav-plus" id="ff-plus" onclick="ffPlus()" aria-label="Add">+</button>
+  <button class="ff-nav-plus" id="ff-plus" onclick="ffPlus()" aria-label="Add"><span class="ff-nav-plus-glyph" aria-hidden="true">+</span></button>
   <button class="ff-nav-btn" data-view="journal" onclick="ffGo('journal')"><span class="ff-nav-icon" aria-hidden="true">📔</span>Journal</button>
-  <button class="ff-nav-btn" data-view="more" onclick="ffGo('more')"><span class="ff-nav-icon" aria-hidden="true">☰</span>More</button>
+  <button class="ff-nav-btn" data-view="more" onclick="ffMoreMenu()" aria-haspopup="dialog"><span class="ff-nav-icon" aria-hidden="true">☰</span>More</button>
 </nav>
 
 <!-- ── Slide-up drawer ───────────────────────────────────────────── -->
