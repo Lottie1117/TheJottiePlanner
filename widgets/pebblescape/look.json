@@ -1,7 +1,7 @@
-{"level": 3, "use": "personal", "core": "the app's name and a tap that opens the aquarium app; in larger sizes shortcuts to Tanks, Guide and Journal", "asked": "none", "theme": null, "manner": null, "build": "bike",
+{"level": 3, "use": "personal", "core": "the chosen tank Clover Cottage as a picture, its name, and buttons Log a feed, Tank TV and Open tank", "asked": "a chosen living tank", "theme": null, "manner": null, "build": "bike",
  "ideas": [
-  {"name": "Pebble window", "body": "keys: name over 3 shortcut keys, a row of flat pebbles on the floor", "move": "symbol", "holds": "pebbles mark the tank floor, keys open each part", "own": true, "ground": "#DCEFEE #2F6F8F #8FD3D1 #B0D6BA; dark #15262D", "rows": "pill keys with a word", "fit": 4, "calm": false},
-  {"name": "Sea glass tiles", "body": "keys: 3 frosted tiles, one per part of the app", "move": "tiles", "holds": "each tile is one part", "own": false, "ground": "#F3F0E8 #2F6F8F #8FD3D1; dark #0E1C22", "rows": "tiles with a word", "fit": 3, "calm": false},
-  {"name": "Calm name", "body": "count: the name large on one box, shortcuts as plain buttons", "move": "keys", "holds": "the name says what opens", "own": false, "ground": "#DCEFEE #2F6F8F; dark #15262D #7FC6CF", "rows": "buttons", "fit": 4, "calm": true},
-  {"name": "Plant line", "body": "level: a stem plant rising beside the name", "move": "curve", "holds": "the plant marks the app", "own": false, "ground": "#DCEFEE #4E9A6A #2F6F8F; dark #15262D", "rows": "buttons", "fit": 2, "calm": false}
+  {"name": "Tank window", "body": "keys: the tank drawn as a glass box with water, plants, pebbles and fish, name over it, keys under", "move": "symbol", "holds": "the drawing is the tank, keys act on it", "own": true, "ground": "#DCEFEE #2F6F8F #BFE6E6 #4E9A6A; dark #15262D", "rows": "pill keys with a word", "fit": 5, "calm": false},
+  {"name": "Calm name", "body": "count: the tank name large, keys under", "move": "keys", "holds": "the name says which tank", "own": false, "ground": "#DCEFEE #2F6F8F; dark #15262D", "rows": "buttons", "fit": 3, "calm": true},
+  {"name": "Water band", "body": "split: water band with fish, name above", "move": "split", "holds": "the band is the tank", "own": false, "ground": "#DCEFEE #BFE6E6; dark #15262D", "rows": "buttons", "fit": 3, "calm": false},
+  {"name": "Plant tiles", "body": "keys: 3 tiles, one per action", "move": "tiles", "holds": "each tile is an action", "own": false, "ground": "#F3F0E8 #2F6F8F; dark #0E1C22", "rows": "tiles", "fit": 2, "calm": false}
  ]}
