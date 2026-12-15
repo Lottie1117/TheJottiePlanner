@@ -680,12 +680,38 @@ function ffRenderMore() {
 }
 
 // ── Links: ?tank=<id> · ?view=guide|journal|more ───────────────────
+// Links from the home-screen widget and elsewhere:
+//   ?tank=<id or name>            open that tank
+//   ?tank=<id or name>&do=feed    …and the feed log
+//   ?tank=<id or name>&do=tv      …and Tank TV
+//   ?view=guide|journal|more      open that page
 function ffApplyLinks() {
   let q;
   try { q = new URLSearchParams(location.search); } catch (e) { return; }
-  const tank = q.get('tank'), view = q.get('view');
-  if (tank) { ffGo('tanks'); aqOpenTank(tank); ffSyncNav(); }   // waits for the tank to load if needed
-  else if (['guide', 'journal', 'more'].includes(view)) setTimeout(() => ffGo(view), view === 'journal' ? 600 : 0);
+  const tank = q.get('tank'), view = q.get('view'), todo = q.get('do');
+  if (tank || view) {   // a reload doesn't run it again
+    ['tank', 'view', 'do'].forEach(k => q.delete(k));
+    const rest = q.toString().replace(/=(&|$)/g, '$1');
+    try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '')); } catch (e) {}
+  }
+  if (tank) { _ffOpenLinkedTank(tank, todo); return; }
+  if (['guide', 'journal', 'more'].includes(view)) setTimeout(() => ffGo(view), view === 'journal' ? 600 : 0);
+}
+
+const _ffKey = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** The tank by id, else by name (case, spaces and emoji ignored). */
+function ffFindTank(ref) {
+  const tanks = AQ_STATE.tanks || [];
+  return tanks.find(t => t.id === ref) || tanks.find(t => _ffKey(t.name) && _ffKey(t.name) === _ffKey(ref)) || null;
+}
+
+function _ffOpenLinkedTank(ref, todo, tries = 0) {
+  if (!AQ_STATE.loaded && tries < 75) { setTimeout(() => _ffOpenLinkedTank(ref, todo, tries + 1), 200); return; }   // tanks still loading (up to 15 s)
+  const tank = ffFindTank(ref);
+  if (!tank) { ffGo('tanks'); ffToast(`Couldn't find the tank "${ref}"`); return; }
+  ffGo('tanks'); aqOpenTank(tank.id); ffSyncNav();
+  if (todo === 'feed') setTimeout(() => aqOpenFeedSheet(), 300);
+  else if (todo === 'tv') setTimeout(() => aqFishTv(true), 300);
 }
 
 // ── Offline + install ──────────────────────────────────────────────
