@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   Fin & Flora — the app around the aquarium
+   Pebblescape — the app around the aquarium
    Top bar, bottom nav, the More page, the reminders panel and the
    sign-in screen. Everything inside a tank is styles/aquarium.css.
    The colour tokens are the aquarium's sea-glass ones, on every page.
@@ -73,7 +73,7 @@ html.dark body.ff {
 .ff-top-gap { flex: 1; }
 body:not(.ff-in-tank) .ff-top-gap { display: none; }
 
-/* Inside a tank: the tank's name beside Fin & Flora, a subtle switch to another tank */
+/* Inside a tank: the tank's name beside Pebblescape, a subtle switch to another tank */
 .ff-tank-switch {
   display: flex; align-items: center; gap: 6px; min-width: 0; max-width: calc(100% - 60px);
   min-height: 40px; margin-left: 0; padding: 6px 10px 6px 11px;
@@ -305,7 +305,8 @@ body.aq-sheet-open .ff-nav { transform: translateY(calc(100% + 40px)); transitio
   box-shadow: var(--sg-glow); padding: 28px 22px 20px;
 }
 .ff-gate-wave { font-size: 44px; margin-bottom: 8px; }
-.ff-gate-title { font-size: 24px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+.ff-gate-title { font-size: 24px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+.ff-gate-sub { font-size: 14px; font-weight: 600; color: var(--primary); margin-bottom: 12px; }
 .ff-gate-text { font-size: 15px; line-height: 1.5; color: var(--muted); margin-bottom: 18px; }
 .ff-gate-small { font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 12px; }
 .ff-gate-err { font-size: 13px; color: var(--sg-alert-t, #9A3B31); margin-top: 12px; }
@@ -315,7 +316,7 @@ body.aq-sheet-open .ff-nav { transform: translateY(calc(100% + 40px)); transitio
 /* Inside a tank the top bar holds the tank switcher instead (Start over is also in Settings) */
 body.ff-in-tank .aq-demo-bar { display: none; }
 
-/* ── The aquarium pages, Fin & Flora's way ───────────────────────── */
+/* ── The aquarium pages, Pebblescape's way ───────────────────────── */
 /* Guide has its own nav button and settings sit in the top bar, so the Fish Room's switch row goes */
 .ff .aq-room-top { display: none; }
 /* Tank setup is the top bar's cog inside a tank */

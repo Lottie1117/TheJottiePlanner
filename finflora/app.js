@@ -1,5 +1,5 @@
 /**
- * Fin & Flora — the app around the aquarium
+ * Pebblescape — the app around the aquarium
  * ──────────────────────────────────────────
  * Sign-in, the household lookup, the top bar with its bell, the bottom nav
  * (Tanks · Guide · ＋ · Journal · More), the More page with settings, and
@@ -93,19 +93,20 @@ function ffGate(state, msg) {
     loading: `<div class="ff-gate-wave" aria-hidden="true">🐠</div><p class="ff-gate-text">Opening your fish room…</p>`,
     signin: `
       <div class="ff-gate-wave" aria-hidden="true">🐠</div>
-      <h1 class="ff-gate-title">Fin &amp; Flora</h1>
+      <h1 class="ff-gate-title">Pebblescape</h1>
+      <p class="ff-gate-sub">Your cosy aquarium journal</p>
       <p class="ff-gate-text">A calm little home for your tanks: who lives there, what you've done and what's coming up.</p>
       <button class="ff-btn ff-btn-primary" id="ff-signin-btn" onclick="ffSignIn()">Sign in with Google</button>
       <p class="ff-gate-small">Use the same Google account as Jottie. Your tanks are shared between the two.</p>`,
     nohousehold: `
       <div class="ff-gate-wave" aria-hidden="true">🪴</div>
       <h1 class="ff-gate-title">Set up in Jottie first</h1>
-      <p class="ff-gate-text">For now, Fin &amp; Flora opens the tanks in your Jottie household. Start or join a household in Jottie, then come back here.</p>
+      <p class="ff-gate-text">For now, Pebblescape opens the tanks in your Jottie household. Start or join a household in Jottie, then come back here.</p>
       ${jottie}${out}`,
     notplus: `
       <div class="ff-gate-wave" aria-hidden="true">🪴</div>
       <h1 class="ff-gate-title">Not open for this household yet</h1>
-      <p class="ff-gate-text">Fin &amp; Flora is an early preview for households with the Aquarium in Jottie. You can keep using Jottie as normal.</p>
+      <p class="ff-gate-text">Pebblescape is an early preview for households with the Aquarium in Jottie. You can keep using Jottie as normal.</p>
       ${jottie}${out}`,
     error: `
       <div class="ff-gate-wave" aria-hidden="true">🌊</div>
@@ -139,7 +140,7 @@ async function ffSignIn() {
 }
 
 async function ffSignOut(skipAsk) {
-  if (!skipAsk && !(await ffConfirm('Sign out of Fin & Flora on this device?', { title: 'Sign out', confirmLabel: 'Sign out' }))) return;
+  if (!skipAsk && !(await ffConfirm('Sign out of Pebblescape on this device?', { title: 'Sign out', confirmLabel: 'Sign out' }))) return;
   await firebase.auth().signOut();
   location.reload();
 }
@@ -316,7 +317,7 @@ function ffSyncTop() {
   const name = tank ? (tank.name || 'Tank') : ffPageTitle();
   title.textContent = name;
   title.hidden = !!tank;               // inside a tank the switcher is the title
-  document.title = `${name} · Fin & Flora`;
+  document.title = `${name} · Pebblescape`;
   const cog = document.getElementById('ff-cog');
   const inSetup = tank && _aqTab === 'setup';
   cog.hidden = _ffView === 'more';
@@ -619,7 +620,7 @@ function ffRenderMore() {
     `<button role="radio" aria-checked="${theme === v}" class="${theme === v ? 'active' : ''}" onclick="ffSetTheme('${v}')">${l}</button>`).join('');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const install = _ffStandalone() ? '<div class="ff-hint">Installed. Open it from your home screen.</div>'
-    : _ffInstallEvt ? '<button class="ff-btn ff-btn-primary ff-btn-small" onclick="ffInstall()">Install Fin &amp; Flora</button>'
+    : _ffInstallEvt ? '<button class="ff-btn ff-btn-primary ff-btn-small" onclick="ffInstall()">Install Pebblescape</button>'
     : ios ? '<div class="ff-hint">In Safari, tap Share, then <b>Add to Home Screen</b>.</div>'
     : '<div class="ff-hint">Use your browser\'s menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</div>';
   const who = _ffDemo ? 'Preview: nothing here is saved to an account'
@@ -675,7 +676,7 @@ function ffRenderMore() {
         : '<button class="ff-btn ff-btn-ghost" onclick="ffSignOut()">Sign out</button>'}
     </div>
 
-    <div class="ff-foot">Fin &amp; Flora · early preview</div>`;
+    <div class="ff-foot">Pebblescape · early preview</div>`;
 }
 
 // ── Links: ?tank=<id> · ?view=guide|journal|more ───────────────────
