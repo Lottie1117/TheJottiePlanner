@@ -15,7 +15,8 @@
       "*.rules",
       "README*",
       "scripts/**",
-      "tests/**"
+      "tests/**",
+      "widgets/**"
     ],
     "headers": [
       {
