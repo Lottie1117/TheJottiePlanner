@@ -1,4 +1,4 @@
-// Fin & Flora service worker: works offline and makes the app installable.
+// Pebblescape service worker: works offline and makes the app installable.
 // The deploy workflow swaps __BUILD_TIME__ for the deploy time so each deploy gets a fresh cache.
 const CACHE_NAME = 'finflora-v__BUILD_TIME__';
 

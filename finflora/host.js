@@ -1,7 +1,7 @@
 /**
- * Fin & Flora — Host bridge
+ * Pebblescape — Host bridge
  * ──────────────────────────
- * Fin & Flora's own answers to AQ_HOST (see js/aquarium/aquariumHost.js).
+ * Pebblescape's own answers to AQ_HOST (see js/aquarium/aquariumHost.js).
  * Loaded straight after aquariumHost.js, so every aquarium file sees these
  * instead of Jottie's. Same data as Jottie: households/{hid}/aquarium*.
  *
@@ -151,7 +151,7 @@ Object.assign(AQ_HOST, {
   me: () => me || null,
   people: () => (typeof hhMemberNames === 'function' && HH.data ? hhMemberNames() : [me]).filter(Boolean),
   has: () => true,
-  appName: 'Fin & Flora',
+  appName: 'Pebblescape',
 
   esc: ffEsc,
   toast: ffToast,
@@ -173,7 +173,7 @@ Object.assign(AQ_HOST, {
   goTo: section => ffGo(section === 'aquarium' ? 'tanks' : section),
   setFab: context => ffSetContext(context),
 
-  // No dashboard in Fin & Flora
+  // No dashboard in Pebblescape
   dashEditing: () => false,
   dashRebuild: () => {},
 });

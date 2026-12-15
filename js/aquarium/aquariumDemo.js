@@ -360,7 +360,7 @@ function aqDemoBoot() {
     serverTime: () => AqDemoTs.now(),
     me: () => 'You',
     people: () => ['You'],
-    appName: 'Fin & Flora',
+    appName: 'Pebblescape',
     notifyAll: () => {},
     uploadPhoto: blob => new Promise((res, rej) => {
       const r = new FileReader();
@@ -378,7 +378,7 @@ function aqDemoBoot() {
   bar.innerHTML = '<b>Preview</b><button type="button" onclick="aqDemoReset()" title="Put the example tanks back">Start over</button>';
   document.body.appendChild(bar);
 
-  const greet = document.getElementById('header-greeting'); if (greet) greet.textContent = 'Fin & Flora';
+  const greet = document.getElementById('header-greeting'); if (greet) greet.textContent = 'Pebblescape';
   aqListenTanks();
   AQ_HOST.goTo('aquarium');
   setTimeout(() => AQ_HOST.toast('🐠 Preview: try anything, it stays on this device'), 800);

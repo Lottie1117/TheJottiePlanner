@@ -912,7 +912,7 @@ test('fish sex: one fish, a group, and counts kept within the group', () => {
   assert.deepEqual([s.male, s.female, s.unsure], [2, 1, 0]);
 });
 
-test('aquarium code reaches Jottie only through AQ_HOST (so Fin & Flora can host it too)', () => {
+test('aquarium code reaches Jottie only through AQ_HOST (so Pebblescape can host it too)', () => {
   const root = new URL('../', import.meta.url);
   const read = p => fs.readFileSync(new URL(p, root), 'utf8');
   const list = dir => fs.readdirSync(new URL(dir, root)).filter(f => f.endsWith('.js')).map(f => dir + f);
@@ -933,14 +933,14 @@ test('aquarium code reaches Jottie only through AQ_HOST (so Fin & Flora can host
   assert.deepEqual(leaks, [], 'use AQ_HOST (js/aquarium/aquariumHost.js) instead');
 });
 
-test('Fin & Flora loads the same aquarium scripts as Jottie, in the same order, with its own AQ_HOST', () => {
+test('Pebblescape loads the same aquarium scripts as Jottie, in the same order, with its own AQ_HOST', () => {
   const root = new URL('../', import.meta.url);
   const read = p => fs.readFileSync(new URL(p, root), 'utf8');
   const scripts = html => [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
   const aq = list => list.filter(s => s.startsWith('js/aquarium/'));
   const jottie = scripts(read('index.html')), ff = scripts(read('finflora/index.html'));
   assert.deepEqual(aq(ff), aq(jottie), 'add new js/aquarium files to finflora/index.html too');
-  // finflora/host.js straight after aquariumHost.js, so every other aquarium file sees Fin & Flora's answers
+  // finflora/host.js straight after aquariumHost.js, so every other aquarium file sees Pebblescape's answers
   assert.equal(ff[ff.indexOf('js/aquarium/aquariumHost.js') + 1], 'finflora/host.js');
   // and it answers everything Jottie's AQ_HOST does that needs the app around it
   const host = read('finflora/host.js');
