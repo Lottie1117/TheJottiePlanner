@@ -1,62 +1,73 @@
-// Pebblescape launcher: the app's name over a calm tank floor, and keys that open the app
-const APP = "https://jottieplans.web.app/finflora/";
-const KEYS = [{ word: "Tanks", url: APP }, { word: "Guide", url: APP + "?view=guide" }, { word: "Journal", url: APP + "?view=journal" }, { word: "More", url: APP + "?view=more" }];
+// Pebblescape: one tank on the Home screen, with keys that open the app at that tank
+const TANK = "Clover Cottage";
+const APP = "https://jottieplans.web.app/finflora/", AT = APP + "?tank=" + encodeURIComponent(TANK);
+const KEYS = [{ word: "Log a feed", short: "Feed", url: AT + "&do=feed" }, { word: "Tank TV", short: "TV", url: AT + "&do=tv" }, { word: "Open tank", short: "Open", url: AT }];
 const M = Modifier, P = ColorProvider;
 // Sea glass, the app's own colors
 const K = { ground: P("#DCEFEE", "#15262D"), ink: P("#1E3640", "#E3EEEE"), soft: P("#3D5E66", "#A9C2C6"), line: P("#7FAFB3", "#4E7178"), accent: P("#2F6F8F", "#7FC6CF"), onAccent: P("#FFFFFF", "#0E1C22"),
-  floor: P("#BFE0DD", "#1F3A41"), stone: P("#8FBFC2", "#3C6168"), stone2: P("#A9D1CC", "#2F5258"), plant: P("#4E9A6A", "#8FD0A8") };
+  water: P("#A6D9D8", "#21454F"), floor: P("#E6D9B8", "#4A4534"), stone: P("#8FA9AB", "#5E7478"), stone2: P("#B7C6C2", "#7A8C88"), plant: P("#3F8A5B", "#8FD0A8"), fish: P("#E07A4F", "#F29B72"), fish2: P("#2F6F8F", "#BFE6EE") };
 // SYSTEM
 const edge = ctx => (ctx.width < 150 || ctx.height < 130 ? 16 : 20);
 const say = (text, size, weight, color, m = M, more) => Text(String(text), m, { fontSize: size, fontWeight: weight, color, letterSpacing: 0, maxLines: 1, overflow: TextOverflow.Ellipsis, ...more });
-const pill = (text, onClick, fill, ink, m = M, high = 40) => Button(m.height(high), { onClick, shape: CircleShape, colors: ButtonDefaults.buttonColors({ containerColor: fill, contentColor: ink }), contentPadding: PaddingValues({ horizontal: 14 }) }, say(text, 15, FontWeight.SemiBold));
+const pill = (text, onClick, fill, ink, m = M, high = 40) => Button(m.height(high), { onClick, shape: CircleShape, colors: ButtonDefaults.buttonColors({ containerColor: fill, contentColor: ink }), contentPadding: PaddingValues({ horizontal: 12 }) }, say(text, 15, FontWeight.SemiBold));
 const quiet = (text, onClick, m = M, high = 32) => OutlinedButton(m.height(high), { onClick, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues({ horizontal: 12 }) }, say(text, 15, FontWeight.Medium));
-const oval = (x, y, w, h, color) => d => d.drawOval({ color, topLeft: Offset(x, y), size: Size(w, h) });
+const oval = (d, x, y, w, h, color) => d.drawOval({ color, topLeft: Offset(x, y), size: Size(w, h) });
 
-// The tank floor: sand, a stem plant that grows with the room, and three flat pebbles. vw, vh: the room in dp.
+// The tank: water in a rounded glass, sand, 2 stem plants, pebbles and 3 fish. vw, vh: its room in dp.
 const stem = (d, sx, top, base, bend) => {
   d.drawPath({ path: Path("M" + sx + " " + base + " Q" + (sx + bend) + " " + (top + (base - top) / 2) + " " + (sx + 2) + " " + top), color: K.plant, style: Stroke({ width: 3, cap: StrokeCap.Round }) });
-  for (let y = base - 14, i = 0; y > top + 6; y -= 15, i++) {
+  for (let y = base - 12, i = 0; y > top + 6; y -= 14, i++) {
     const x = sx + 2, side = i % 2 ? -1 : 1;
-    d.drawPath({ path: Path("M" + x + " " + y + " Q" + (x + side * 9) + " " + (y - 11) + " " + (x + side * 16) + " " + (y - 8) + " Q" + (x + side * 9) + " " + (y + 1) + " " + x + " " + y + " Z"), color: K.plant });
+    d.drawPath({ path: Path("M" + x + " " + y + " Q" + (x + side * 8) + " " + (y - 10) + " " + (x + side * 14) + " " + (y - 7) + " Q" + (x + side * 8) + " " + (y + 1) + " " + x + " " + y + " Z"), color: K.plant });
   }
 };
-const floor = (m, vw, vh) => Canvas(m, { viewport: [vw, vh] }, d => {
-  const base = vh - 8, two = vw >= 160 && vh >= 90;
-  d.drawRoundRect({ color: K.floor, topLeft: Offset(0, vh - 10), size: Size(vw, 10), cornerRadius: CornerRadius(5) });
-  stem(d, Math.min(vw * 0.22, 40), Math.max(6, vh * 0.06), base, 6);
-  if (two) stem(d, vw - 30, Math.max(6, vh * 0.3), base, -6);
-  const pw = Math.min(vw * (two ? 0.5 : 0.6), 120), px = two ? (vw - pw) / 2 + 8 : vw - pw - 4;
-  [oval(px, vh - 24, pw * 0.42, 16, K.stone), oval(px + pw * 0.4, vh - 20, pw * 0.32, 12, K.stone2), oval(px + pw * 0.74, vh - 17, pw * 0.22, 9, K.accent)].forEach(p => p(d));
+const fish = (d, x, y, s, color, left) => {
+  const dir = left ? -1 : 1;
+  d.drawPath({ path: Path("M" + (x - dir * s * 0.45) + " " + y + " L" + (x - dir * s * 0.85) + " " + (y - s * 0.28) + " L" + (x - dir * s * 0.85) + " " + (y + s * 0.28) + " Z"), color });
+  oval(d, x - s * 0.5, y - s * 0.3, s, s * 0.6, color);
+};
+const tank = (m, vw, vh) => Canvas(m.semantics({ contentDescription: TANK + ", a planted tank" }), { viewport: [vw, vh] }, d => {
+  const sand = Math.max(10, vh * 0.14), base = vh - sand + 4, s = Math.max(12, Math.min(24, Math.min(vw, vh) * 0.16));
+  d.drawRoundRect({ color: K.water, topLeft: Offset(0, 0), size: Size(vw, vh), cornerRadius: CornerRadius(14) });
+  d.drawRoundRect({ color: K.floor, topLeft: Offset(0, vh - sand), size: Size(vw, sand), cornerRadius: CornerRadius(14) });
+  d.drawRect({ color: K.floor, topLeft: Offset(0, vh - sand), size: Size(vw, sand / 2) });
+  stem(d, Math.max(14, vw * 0.14), Math.max(10, vh * 0.12), base, 5);
+  if (vw >= 120) stem(d, vw * 0.82, Math.max(10, vh * 0.32), base, -5);
+  const pw = Math.min(vw * 0.4, 110), px = vw * 0.36;
+  oval(d, px, vh - sand - 6, pw * 0.42, 14, K.stone); oval(d, px + pw * 0.38, vh - sand - 3, pw * 0.3, 10, K.stone2);
+  fish(d, vw * 0.5, vh * 0.3, s, K.fish, false);
+  fish(d, vw * 0.68, vh * 0.52, s * 0.8, K.fish2, true);
+  if (vh >= 70) fish(d, vw * 0.38, vh * 0.58, s * 0.7, K.fish, false);
 });
 
-const head = (ctx, big) => Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(4) },
-  say("Your aquarium", ctx.width < 150 ? 13 : 15, FontWeight.Normal, K.soft),
-  say("Pebblescape", big, FontWeight.Bold, K.ink, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: big }) }));
+const head = (ctx, big, tight) => Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(4) },
+  tight ? null : say("Pebblescape", ctx.width < 150 ? 13 : 15, FontWeight.Normal, K.soft),
+  say(TANK, big, FontWeight.Bold, K.ink, M.fillMaxWidth(), { maxLines: tight ? 1 : 2, autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: big }) }));
 
 widget = {
   initialState: {},
   render(ctx) {
-    const W = ctx.width, H = ctx.height, f = ctx.size, E = edge(ctx), go = openUrl(APP), fs = Math.min(ctx.fontScale, 1.3);
-    const button = (k, i, m) => i ? quiet(k.word, openUrl(k.url), m) : pill(k.word, openUrl(k.url), K.accent, K.onAccent, m, 32);
-    const keys = (list, row) => row
-      ? Row(M.fillMaxWidth(), { horizontalArrangement: Arrangement.spacedBy(8) }, list.map((k, i) => button(k, i, M.weight(1))))
-      : Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(8) }, list.map((k, i) => button(k, i, M.fillMaxWidth())));
-    const page = M.fillMaxSize().clickable(go).padding(E);
+    const W = ctx.width, H = ctx.height, f = ctx.size, E = edge(ctx), fs = Math.min(ctx.fontScale, 1.3);
+    const word = (k, room) => (room >= 116 * fs ? k.word : k.short);
+    const key = (k, i, m, room, high = 32) => i ? quiet(word(k, room), openUrl(k.url), m, high) : pill(word(k, room), openUrl(k.url), K.accent, K.onAccent, m, high);
+    const stack = room => Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(8) }, KEYS.map((k, i) => key(k, i, M.fillMaxWidth(), room)));
+    const page = M.fillMaxSize().clickable(openUrl(AT)).padding(E);
     const root = node => Surface({ color: K.ground, contentColor: K.ink }, node);
-    const headH = (big) => (18 + 4 + big * 1.2) * fs;
+    const pic = (pad, vw, vh) => Box(M.weight(1).fillMaxWidth().padding(pad), tank(M.fillMaxSize(), vw, Math.max(40, vh)));
+    const headH = big => (18 + 4 + big * 2.4) * fs;
     if (f === "wide" && H < 160) return root(Row(page, { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(12) },
-      say("Pebblescape", 20, FontWeight.Bold, K.ink, M.weight(1), { autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: 20 }) }), pill("Open", go, K.accent, K.onAccent)));
-    if (f === "wide") { const cw = (W - 2 * E - 16) * 0.58, ch = H - 2 * E - headH(28) - 8;
+      say(TANK, 20, FontWeight.Bold, K.ink, M.weight(1), { maxLines: 2, autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: 20 }) }), key(KEYS[0], 0, M, 999, 40)));
+    if (f === "wide") { const cw = Math.min(150, (W - 2 * E) * 0.42), lw = W - 2 * E - cw - 16;
       return root(Row(page, { horizontalArrangement: Arrangement.spacedBy(16) },
-        Column(M.weight(1).fillMaxHeight(), head(ctx, 28), Box(M.weight(1).fillMaxWidth().padding({ top: 8 }), { contentAlignment: Alignment.BottomStart }, floor(M.fillMaxSize(), cw, Math.max(30, ch)))),
-        Column(M.width(Math.min(140, (W - 2 * E) * 0.42)).fillMaxHeight(), { verticalArrangement: Arrangement.spacedBy(8, Alignment.Bottom) }, keys(KEYS.slice(0, 3), false)))); }
-    if (f === "small") { const ch = H - 2 * E - headH(28) - 16 - 40 * fs;
-      return root(Column(page, head(ctx, 28), Box(M.weight(1).fillMaxWidth().padding({ vertical: 8 }), floor(M.fillMaxSize(), W - 2 * E, Math.max(30, ch))), pill("Open", go, K.accent, K.onAccent, M.fillMaxWidth()))); }
-    const large = f === "large", row = large, list = large ? KEYS : KEYS.slice(0, 3), big = large ? 34 : 28;
+        Column(M.weight(1).fillMaxHeight(), head(ctx, 28), pic({ top: 8 }, lw, H - 2 * E - headH(28) - 8)),
+        Column(M.width(cw).fillMaxHeight(), { verticalArrangement: Arrangement.spacedBy(8, Alignment.Bottom) }, stack(cw)))); }
+    if (f === "small") { const tight = H < 190 * fs, big = tight ? 20 : 28;
+      return root(Column(page, head(ctx, big, tight), pic({ vertical: 6 }, W - 2 * E, H - 2 * E - (tight ? big * 1.2 * fs : headH(big)) - 52 * fs), key(KEYS[0], 0, M.fillMaxWidth(), W - 2 * E, 40))); }
+    const large = f === "large", room = W - 2 * E;
     const sub = large ? say("Your cosy aquarium journal", 15, FontWeight.Normal, K.soft, M.padding({ top: 6 }), { maxLines: 2 }) : null;
-    const keysH = row ? (large ? 2 * 32 + 8 : 32) : list.length * 32 + (list.length - 1) * 8;
-    const ch = H - 2 * E - headH(big) - (large ? 28 * fs : 0) - 24 - keysH * fs;
-    return root(Column(page, head(ctx, big), sub, Box(M.weight(1).fillMaxWidth().padding({ vertical: 12 }), floor(M.fillMaxSize(), W - 2 * E, Math.max(30, ch))),
-      row ? Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(8) }, keys(list.slice(0, 2), true), keys(list.slice(2), true)) : keys(list, false)));
+    const keys = large ? Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(8) }, key(KEYS[0], 0, M.fillMaxWidth(), room, 44),
+      Row(M.fillMaxWidth(), { horizontalArrangement: Arrangement.spacedBy(8) }, KEYS.slice(1).map((k, i) => key(k, i + 1, M.weight(1), (room - 8) / 2)))) : stack(room);
+    const keysH = large ? 44 + 8 + 32 : 3 * 32 + 16;
+    return root(Column(page, head(ctx, large ? 34 : 28), sub, pic({ vertical: 12 }, room, H - 2 * E - headH(large ? 34 : 28) - (large ? 28 : 0) - 24 - keysH * fs), keys));
   },
 };
