@@ -320,7 +320,7 @@ function aqPrevTest(tank) {
 }
 
 function _aqWaterSummaryHtml(tank) {
-  const s = aqWaterSummary(tank, aqPrevTest(tank)), a = s.wc;
+  const s = aqWaterSummary(tank, aqPrevTest(tank), aqOlderReadings(tank, _aqLogs.params)), a = s.wc;
   const btn = s.action === 'wc'
     ? `<button class="aq-btn-primary" onclick="aqOpenWaterChangeSheet(${a.percent})" ${aqVolumeLitres(tank) ? '' : 'disabled'}>Log change</button>`
     : s.action === 'test' ? `<button class="aq-btn-primary" onclick="aqOpenParamsSheet()">Log test</button>` : '';
@@ -430,19 +430,25 @@ function _aqWaterChangesHtml(tank) {
 }
 
 function _aqWaterHtml(tank) {
-  const latest = _aqLogs.params[0];
-  const tiles = latest ? AQ_PARAMS.map(p => `
-    <div class="aq-param-tile">
-      <div class="aq-param-val aq-param-${aqParamStatus(tank, p, latest[p.id]) || 'none'}">${latest[p.id] == null || latest[p.id] === '' ? '–' : aqEsc(aqParamVal(p, latest[p.id]))}</div>
+  const latest = _aqLogs.params[0], newest = aqNewestReadings(_aqLogs.params);
+  // Each tile: the newest value of that reading. One from an earlier test says how old it is, and fades after a month.
+  const tiles = latest ? AQ_PARAMS.map(p => {
+    const n = newest[p.id], fromLatest = n && n.at && latest.at && n.at.toMillis() === latest.at.toMillis();
+    const old = n && !fromLatest && aqDaysSince(n.at) > 30;
+    const age = !n ? 'Not yet' : fromLatest ? '' : aqAgeShort(n.at);
+    return `
+    <div class="aq-param-tile${old ? ' aq-param-old' : ''}${n ? '' : ' aq-param-never'}">
+      <div class="aq-param-val aq-param-${n ? aqParamStatus(tank, p, n.value) || 'none' : 'none'}">${n ? aqEsc(aqParamVal(p, n.value)) : '–'}</div>
       <div class="aq-param-lbl">${p.label}${aqParamUnit(p) ? ' <span>' + aqParamUnit(p) + '</span>' : ''}</div>
-    </div>`).join('') : '';
+      ${age ? `<div class="aq-param-age">${age}</div>` : ''}
+    </div>`; }).join('') : '';
   const last = tank.lastWaterChange, vol = aqVolumeLitres(tank);
   const latestCard = latest ? `
     <div class="aq-card">
       <div class="aq-card-hdr">
         <div class="aq-card-title">Latest readings</div>
       </div>
-      <div class="aq-hint" style="margin-top:0">${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div>
+      <div class="aq-hint" style="margin-top:0">Last test ${aqFmtDay(latest.at)} (${aqDaysAgo(latest.at)})</div>
       <div class="aq-param-grid">${tiles}</div>
     </div>` : '';
   const more = [tank.simple ? 'tests and chart' : 'testing', AQ_HOST.has('dosing') ? 'dosing' : '', 'ideal ranges', 'tap water'].filter(Boolean);

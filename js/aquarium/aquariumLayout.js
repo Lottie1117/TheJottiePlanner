@@ -244,7 +244,7 @@ function _aqNudgeHtml(tank) {
   if (aqAway(tank)) return n('🏖', `<b>Away until ${_aqDayTxt(aqAway(tank))}</b><span class="aq-nudge-sub">Reminders are paused</span>`, 'aqEndHolidayAsk()', "I'm back");
   if (aqIsCycling(tank)) return n('🔄', `<b>Cycling · day ${aqCycleDay(tank)}</b><span class="aq-nudge-sub">See how it's going</span>`, "aqSetTab('water')");
   // Same words as "How's the water?" on the Water tab, so the two never disagree
-  const w = aqWaterSummary(tank, aqPrevTest(tank)), cls = w.tone === 'alert' ? 'aq-note-alert' : '';
+  const w = aqWaterSummary(tank, aqPrevTest(tank), aqOlderReadings(tank, _aqLogs.params)), cls = w.tone === 'alert' ? 'aq-note-alert' : '';
   const sub = w.action === 'wc' ? `A water change of about ${w.wc.percent}% (${aqVolTxt(w.wc.litres)}) should bring it back` : w.sub;
   const txt = `<b>${aqEsc(w.title)}</b><span class="aq-nudge-sub">${aqEsc(sub)}</span>`;
   if (w.action === 'wc') return n('💧', txt, `aqOpenWaterChangeSheet(${w.wc.percent})`, 'Log it', cls);

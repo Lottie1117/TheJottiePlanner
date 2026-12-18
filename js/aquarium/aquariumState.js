@@ -558,7 +558,40 @@ function aqWaterOff(tank) {
   }).filter(Boolean);
 }
 
-function aqWaterSummary(tank, prev) {
+/**
+ * The newest value of each reading across the test log (newest first):
+ *   { [paramId]: { value, at } }. A test that skipped a reading doesn't hide an older one.
+ */
+function aqNewestReadings(tests) {
+  const out = {};
+  (tests || []).forEach(e => AQ_PARAMS.forEach(p => {
+    const v = e && e[p.id];
+    if (!out[p.id] && v != null && v !== '' && !isNaN(Number(v))) out[p.id] = { value: v, at: e.at };
+  }));
+  return out;
+}
+/** Whole days between a reading and today, by the calendar. */
+function aqDaysSince(at) {
+  if (!at || !at.toMillis) return null;
+  const start = ms => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  return Math.round((start(Date.now()) - start(at.toMillis())) / 86400000);
+}
+/** "today", "6 days ago", "3 wks ago", "2 months ago". */
+function aqAgeShort(at) {
+  const d = aqDaysSince(at);
+  if (d == null) return '';
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} wks ago` : `${Math.round(d / 30)} months ago`;
+}
+/** Readings the latest test didn't include, from earlier tests: [{ param, value, at }]. */
+function aqOlderReadings(tank, tests) {
+  const lp = tank && tank.lastParams;
+  if (!lp || !lp.at) return [];
+  const newest = aqNewestReadings(tests);
+  return AQ_PARAMS.filter(p => (lp[p.id] == null || lp[p.id] === '') && newest[p.id] && newest[p.id].at && newest[p.id].at.toMillis() < lp.at.toMillis())
+    .map(p => ({ param: p, value: newest[p.id].value, at: newest[p.id].at }));
+}
+
+function aqWaterSummary(tank, prev, older) {
   const lp = tank && tank.lastParams;
   const ago = lp && lp.at && typeof aqDaysAgo === 'function' ? aqDaysAgo(lp.at) : '';
   const hasRanges = !!(tank && tank.ideal && Object.keys(tank.ideal).length);
@@ -613,6 +646,16 @@ function aqWaterSummary(tank, prev) {
   }
   if (aqTestDue(tank)) return { ...base, tone: 'gentle', action: 'test', title: 'Time for a test, when you\'re ready', sub: `Last tested ${ago}` };
   if (!hasRanges) return { ...base, tone: 'none', title: `Tested ${ago}`, sub: 'Set your ideal ranges so the app can keep an eye on things' };
+  // Only some readings in the latest test: name them, and show the others' newest values with their age
+  const tested = AQ_PARAMS.filter(p => lp[p.id] != null && lp[p.id] !== '').map(p => p.label);
+  if (older && older.length && tested.length) {
+    const off = o => aqIdeal(tank, o.param.id) && aqParamStatus(tank, o.param, o.value) !== 'ok';
+    const groups = new Map();   // the rest, one line per age: "Earlier, 9 days ago: Nitrate 12 ppm, GH 6°dH"
+    older.filter(o => !off(o)).forEach(o => { const k = aqAgeShort(o.at); groups.set(k, [...(groups.get(k) || []), `${o.param.label} ${_aqWsVal(o.param, o.value)}`]); });
+    const lines = [...older.filter(off).map(o => `${o.param.label} was ${_aqWsVal(o.param, o.value)} ${aqAgeShort(o.at)}, outside your range then`),
+      ...[...groups].map(([age, vals]) => `Earlier, ${age}: ${vals.join(', ')}`)];
+    return { ...base, lines, tone: 'calm', title: tested.length > 3 ? 'Everything tested is in your range' : `${_aqWsList(tested)} ${tested.length > 1 ? 'are' : 'is'} in your range`, sub: `Tested ${ago}` };
+  }
   return { ...base, tone: 'calm', title: 'All in your range', sub: `Tested ${ago}` };
 }
 

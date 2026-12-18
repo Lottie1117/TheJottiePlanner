@@ -231,6 +231,10 @@ html.dark .aq-suggest-warn { color: #FF8A80; }
 .aq-param-val { font-size: var(--aq-t-row); font-weight: 700; color: var(--aq-blue); }
 .aq-param-lbl { font-size: var(--aq-t-label); font-weight: 700; color: var(--muted); }
 .aq-param-lbl span { font-weight: 400; }
+/* Newest of each reading: an older one says its age, and fades after a month */
+.aq-param-age { font-size: var(--aq-t-label); color: var(--muted); margin-top: 2px; }
+.aq-param-old .aq-param-val { opacity: .5; }
+.aq-param-never .aq-param-age { opacity: .8; }
 .aq-param-val.aq-param-ok { color: #2E7D32; }
 .aq-param-val.aq-param-warn { color: #EF6C00; }
 .aq-param-val.aq-param-bad { color: #D32F2F; }
