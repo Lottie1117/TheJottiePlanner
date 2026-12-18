@@ -792,6 +792,29 @@ test('card stats are just for fun but always the same for the same fish', () => 
   assert.equal(aq.aqCardMove({ key: 'x', species: 'Hillstream loach' }).length > 0, true);
 });
 
+// ── Newest of each reading ────────────────────────────────────────
+test('latest readings: the newest of each, and the summary names what the last test covered', () => {
+  const { aq } = load();
+  const day = 86400000, now = ts(Date.now()), d6 = ts(Date.now() - 6 * day), d40 = ts(Date.now() - 40 * day);
+  const tests = [{ at: now, ph: 7, kh: 4 }, { at: d6, ph: 6.8, nitrate: 20, ammonia: '' }, { at: d40, nitrate: 5, gh: 6 }];
+  const n = aq.aqNewestReadings(tests);
+  assert.equal(n.ph.value, 7);
+  assert.equal(n.nitrate.value, 20);                       // the newer nitrate wins
+  assert.equal(n.gh.at.toMillis(), d40.toMillis());
+  assert.equal(n.ammonia, undefined);                      // a blank isn't a reading
+  assert.equal(aq.aqAgeShort(d6), '6 days ago');
+  assert.equal(aq.aqAgeShort(d40), '6 wks ago');
+  const tank = tank60({ ideal: { nitrate: [0, 10], ph: [6.5, 7.5], kh: [3, 6] }, lastParams: { at: now, ph: 7, kh: 4 } });
+  const older = aq.aqOlderReadings(tank, tests);
+  assert.equal(older.map(o => o.param.id).sort().join(), 'gh,nitrate');
+  const s = aq.aqWaterSummary(tank, null, older);
+  assert.equal(s.title, 'pH and KH are in your range');
+  assert.ok(s.lines.some(l => /^Nitrate was 20 ppm 6 days ago, outside your range then$/.test(l)));
+  assert.ok(s.lines.some(l => /^Earlier, 6 wks ago: GH 6/.test(l)));
+  // a full latest test (or no log given): as before
+  assert.equal(aq.aqWaterSummary(tank).title, 'All in your range');
+});
+
 // ── Water summary ─────────────────────────────────────────────────
 test("how's the water: the states, in order, using only the user's ranges", () => {
   const { aq } = load();
