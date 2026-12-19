@@ -131,6 +131,7 @@ const AQ_SPECIES = [
   ['Mystery snail', ['apple snail'], [7.0, 8.0], [8, 18], [5, 12], [20, 28]],
   ['Ramshorn snail', ['ramshorn', 'rams horn snail'], [7.0, 8.0], [6, 18], [4, 12], [18, 27]],
   ['Bamboo shrimp', ['wood shrimp', 'singapore flower shrimp'], [6.5, 7.5], [3, 15], [3, 8], [22, 27]],
+  ['Giant African fan shrimp', ['vampire shrimp', 'african fan shrimp', 'gabon shrimp', 'blue rhino shrimp', 'viper shrimp', 'atya gabonensis'], [6.5, 7.8], [6, 20], [3, 10], [23, 28]],
   ['Malaysian trumpet snail', ['trumpet snail', 'mts'], [7.0, 8.0], [6, 18], [4, 12], [20, 28]],
   ['Assassin snail', ['assassin'], [7.0, 8.0], [8, 18], [5, 12], [22, 28]],
   ['Dwarf orange crayfish', ['cpo', 'cpo crayfish', 'mexican dwarf crayfish', 'orange crayfish'], [7.0, 8.0], [6, 18], [4, 12], [20, 26]],
@@ -200,7 +201,7 @@ const AQ_FISH_ART = {
   'Clown loach': 'clown-loach', 'German blue ram': 'german-blue-ram', 'Kuhli loach': 'kuhli-loach',
   'Angelfish': 'angelfish', 'Pea puffer': 'pea-puffer', 'Dwarf gourami': 'dwarf-gourami', 'Honey gourami': 'honey-gourami',
   'Otocinclus': 'otocinclus', 'Chili rasbora': 'chili-rasbora', 'Nerite snail': 'nerite-snail',
-  'Green neon tetra': 'green-neon-tetra', 'Emperor tetra': 'emperor-tetra', 'Buenos Aires tetra': 'buenos-aires-tetra', 'Kubotai rasbora': 'kubotai-rasbora', 'Scissortail rasbora': 'scissortail-rasbora', 'Glowlight danio': 'glowlight-danio', 'Black ruby barb': 'black-ruby-barb', 'Checker barb': 'checker-barb', 'Clown pleco': 'clown-pleco', 'Rubber lip pleco': 'rubber-lip-pleco', 'Yoyo loach': 'yoyo-loach', 'Zebra loach': 'zebra-loach', 'Chinese algae eater': 'chinese-algae-eater', 'Rainbow shark': 'rainbow-shark', 'Electric blue acara': 'electric-blue-acara', 'Bumblebee goby': 'bumblebee-goby', 'Threadfin rainbowfish': 'threadfin-rainbowfish', 'Forktail blue-eye': 'forktail-blue-eye', 'Medaka': 'medaka', 'Bamboo shrimp': 'bamboo-shrimp', 'Malaysian trumpet snail': 'malaysian-trumpet-snail', 'Assassin snail': 'assassin-snail', 'Dwarf orange crayfish': 'dwarf-orange-crayfish',
+  'Green neon tetra': 'green-neon-tetra', 'Emperor tetra': 'emperor-tetra', 'Buenos Aires tetra': 'buenos-aires-tetra', 'Kubotai rasbora': 'kubotai-rasbora', 'Scissortail rasbora': 'scissortail-rasbora', 'Glowlight danio': 'glowlight-danio', 'Black ruby barb': 'black-ruby-barb', 'Checker barb': 'checker-barb', 'Clown pleco': 'clown-pleco', 'Rubber lip pleco': 'rubber-lip-pleco', 'Yoyo loach': 'yoyo-loach', 'Zebra loach': 'zebra-loach', 'Chinese algae eater': 'chinese-algae-eater', 'Rainbow shark': 'rainbow-shark', 'Electric blue acara': 'electric-blue-acara', 'Bumblebee goby': 'bumblebee-goby', 'Threadfin rainbowfish': 'threadfin-rainbowfish', 'Forktail blue-eye': 'forktail-blue-eye', 'Medaka': 'medaka', 'Bamboo shrimp': 'bamboo-shrimp', 'Giant African fan shrimp': 'giant-african-fan-shrimp', 'Malaysian trumpet snail': 'malaysian-trumpet-snail', 'Assassin snail': 'assassin-snail', 'Dwarf orange crayfish': 'dwarf-orange-crayfish',
 
 };
 

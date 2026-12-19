@@ -7,7 +7,7 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
- *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more, 7 = new guide species)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more, 7 = new guide species, 8 = giant African fan shrimp)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 1)
@@ -235,6 +235,8 @@ FISH.push(
     'A small, slim fish with a flat back and an upturned mouth. Pale, soft orange-cream body (the common golden form), slightly see-through, with big eyes. Small dorsal fin set far back, long anal fin, square-ish tail.', { batch: 7 }],
   ['bamboo-shrimp', 'Bamboo shrimp (Atyopsis moluccensis)',
     'A freshwater SHRIMP, not a fish (same big friendly eye and smile style, adapted to a shrimp). Chunky body, brown-red with a pale stripe down the back. Instead of claws it has FOUR feathery FANS held out in front.', { batch: 7 }],
+  ['giant-african-fan-shrimp', 'Giant African fan shrimp / vampire shrimp (Atya gabonensis)',
+    'A big, chunky freshwater SHRIMP, not a fish (same big friendly eye and smile style, adapted to a shrimp). Thick, heavy, armoured-looking body, much stockier than other shrimp, with a curved segmented abdomen and a fan tail. Soft powder-blue to blue-grey colour with a slightly rough, speckled texture and a pale cream stripe along the top of the back. Instead of claws it has FOUR feathery FANS held out in front. Its walking legs are noticeably THICK and sturdy, the front pair especially chunky. Short antennae swept back.', { batch: 8 }],
   ['malaysian-trumpet-snail', 'Malaysian trumpet snail (Melanoides tuberculata)',
     'A small snail seen from the side with a LONG, pointed, cone-shaped spiral shell (like a little trumpet or ice-cream cone), cream-brown with reddish-brown flecks. A small grey head with two short feelers peeks out at the wide end.', { batch: 7 }],
   ['assassin-snail', 'Assassin snail (Anentome helena)',
