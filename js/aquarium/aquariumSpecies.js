@@ -131,6 +131,7 @@ const AQ_SPECIES = [
   ['Mystery snail', ['apple snail'], [7.0, 8.0], [8, 18], [5, 12], [20, 28]],
   ['Ramshorn snail', ['ramshorn', 'rams horn snail'], [7.0, 8.0], [6, 18], [4, 12], [18, 27]],
   ['Bamboo shrimp', ['wood shrimp', 'singapore flower shrimp'], [6.5, 7.5], [3, 15], [3, 8], [22, 27]],
+  ['Giant African fan shrimp', ['vampire shrimp', 'african fan shrimp', 'gabon shrimp', 'blue rhino shrimp', 'viper shrimp', 'atya gabonensis'], [6.5, 7.8], [6, 20], [3, 10], [23, 28]],
   ['Malaysian trumpet snail', ['trumpet snail', 'mts'], [7.0, 8.0], [6, 18], [4, 12], [20, 28]],
   ['Assassin snail', ['assassin'], [7.0, 8.0], [8, 18], [5, 12], [22, 28]],
   ['Dwarf orange crayfish', ['cpo', 'cpo crayfish', 'mexican dwarf crayfish', 'orange crayfish'], [7.0, 8.0], [6, 18], [4, 12], [20, 26]],

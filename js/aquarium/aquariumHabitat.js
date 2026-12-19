@@ -135,6 +135,7 @@ const AQ_FISH_HABITAT = {
   'Mystery snail': ['South America', 'still', 'Ponds, swamps and slow rivers.', 'They have a breathing tube like a snorkel they can stretch up to the surface.'],
   'Ramshorn snail': ['Worldwide', 'still', 'Ponds, lakes and slow, weedy waters.', 'Their shell is coiled flat, like a ram\'s horn.'],
   'Bamboo shrimp': ['Southeast Asia', 'moderate', 'Flowing streams, holding on in the current.', 'It catches food with feathery fans instead of claws.'],
+  'Giant African fan shrimp': ['West Africa and north-eastern South America', 'fast', 'Fast, rocky rivers, clinging to stones and wood in the current.', 'It can change colour after a moult, from cream or brown to a soft powder blue.'],
   'Malaysian trumpet snail': ['Africa and southern Asia', 'gentle', 'Soft-bottomed streams and ponds.', 'It spends the day burrowing, which stirs and airs the sand.'],
   'Assassin snail': ['Southeast Asia', 'gentle', 'Sandy riverbeds where it burrows.', 'It hunts other snails using a long snout.'],
   'Dwarf orange crayfish': ['Mexico', 'gentle', 'Lakes and slow streams with plants and hiding spots.', 'It sheds its whole shell to grow, then hides while the new one hardens.'],

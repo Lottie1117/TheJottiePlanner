@@ -127,6 +127,7 @@ const AQ_FISH_INFO = {
   'Mystery snail':            [5, 40, 1, 'peaceful', 'bottom', 0, 'z'],
   'Ramshorn snail':           [2, 10, 1, 'peaceful', 'bottom', 0, 'z'],
   'Bamboo shrimp':            [8, 60, 1, 'peaceful', 'mid', 0, 'i', 'Filter-feeds from the current, so it needs some flow.'],
+  'Giant African fan shrimp': [15, 110, 1, 'peaceful', 'mid', 0, 'i', 'Filter-feeds from the current, so it needs some flow and a perch to hold on to.'],
   'Malaysian trumpet snail':  [2.5, 10, 1, 'peaceful', 'bottom', 0, 'z'],
   'Assassin snail':           [2.5, 20, 1, 'peaceful', 'bottom', 0, 'zk', 'Eats other snails.'],
   'Dwarf orange crayfish':    [4, 40, 1, 'semi', 'bottom', 0, 'sk', 'May catch shrimp, snails and sleeping small fish.'],

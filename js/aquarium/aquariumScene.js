@@ -79,6 +79,7 @@ const AQ_FISH_LIFE = {
   'Malaysian trumpet snail':{ zone: 'bottom', w: 6,  crawl: true },
   'Assassin snail':         { zone: 'bottom', w: 6,  crawl: true },
   'Dwarf orange crayfish':  { zone: 'bottom', w: 9,  crawl: true },
+  'Giant African fan shrimp': { zone: 'bottom', w: 15, crawl: true },
 };
 // How many of each species swim in the living tank: the number set in Aquascape (fish.show),
 // else all of them up to AQ_SCENE_DEFAULT_EACH. Never more than AQ_SCENE_MAX_EACH, to keep it smooth.
