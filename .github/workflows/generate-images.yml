@@ -36,6 +36,9 @@ on:
         description: Save to a branch (images/run-N) as well as the download
         type: boolean
         default: false
+      ref_photo:
+        description: Optional anatomy photo for the one picture in "only", as base64 JPEG (small, under ~45 KB). Used for this run only, never saved to git.
+        required: false
 
 permissions:
   contents: write
@@ -68,6 +71,18 @@ jobs:
           credentials_json: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
 
       - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Use the given anatomy photo
+        if: inputs.ref_photo != ''
+        env:
+          ONLY: ${{ inputs.only }}
+          REF_PHOTO: ${{ inputs.ref_photo }}
+        run: |
+          case "$ONLY" in ""|*,*) echo "::error::A photo needs exactly one name in 'only'"; exit 1 ;; esac
+          case "$ONLY" in *[!a-z0-9-]*) echo "::error::Bad name in 'only'"; exit 1 ;; esac
+          mkdir -p scripts/fish-refs
+          printf '%s' "$REF_PHOTO" | base64 -d > "scripts/fish-refs/$ONLY.jpg"
+          python3 -c "from PIL import Image; im=Image.open('scripts/fish-refs/$ONLY.jpg'); im.verify(); print('Anatomy photo', im.size)"
 
       - name: Draw
         env:
