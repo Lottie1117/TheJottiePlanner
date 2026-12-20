@@ -125,6 +125,7 @@ const AQ_FISH_HABITAT = {
   'Killifish': ['Africa and the Americas', 'still', 'Temporary pools and puddles that can dry up for part of the year.', 'Some killifish eggs can wait in dried-out mud until the rain comes back.'],
   'Bumblebee goby': ['Southeast Asia', 'gentle', 'Brackish coastal water, mangroves and river mouths.', 'They perch on rocks and hop about rather than swim.'],
   'Threadfin rainbowfish': ['New Guinea and northern Australia', 'still', 'Swampy, weedy pools and lily-filled lagoons.', 'Males have long, flowing threads trailing from their fins.'],
+  'Spotted blue-eye': ['Northern Australia and New Guinea', 'still', 'Swamps, lily-filled lagoons and slow, plant-choked streams, often tinted by tannins.', 'Males flick open their big spotted fins to show off to females and rivals.'],
   'Forktail blue-eye': ['Papua New Guinea', 'gentle', 'Clear streams with plenty of plants.', 'Named for its bright blue eyes and forked yellow tail.'],
   'Medaka': ['Japan, China and Korea', 'still', 'Rice paddies, ponds and slow ditches.', 'Medaka have been to space: they bred aboard a space shuttle in 1994.'],
   'Cherry shrimp': ['Taiwan', 'gentle', 'Plant-filled streams and ponds, grazing on algae and biofilm.', 'The bright red colour was bred by fish keepers — wild ones are brownish.'],

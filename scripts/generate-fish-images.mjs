@@ -7,7 +7,7 @@
  * Run from Cloud Shell (already signed in as you — no API key needed):
  *   gcloud services enable aiplatform.googleapis.com     (once)
  *   node scripts/generate-fish-images.mjs                 (all fish below)
- *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more, 7 = new guide species, 8 = giant African fan shrimp)
+ *   node scripts/generate-fish-images.mjs --batch 2       (one batch: 1 = first 10, 2 = glass + Amano, 3 = next 10, 4 = swordtail + 9 more, 5 = tiger barb + 10 more, 7 = new guide species, 8 = giant African fan shrimp, 9 = spotted blue-eye)
  *   node scripts/generate-fish-images.mjs --only betta    (one fish, by file name)
  *   node scripts/generate-fish-images.mjs --force         (redo ones that already exist)
  *   node scripts/generate-fish-images.mjs --parallel 2    (how many to draw at once; default 1)
@@ -229,6 +229,8 @@ FISH.push(
     'A tiny, stubby goby with a rounded head and a cylindrical body, sitting on the ground propped on its fins. Bright YELLOW with FOUR bold BLACK vertical bands, like a bumblebee. Two small dorsal fins, round tail.', { batch: 7 }],
   ['threadfin-rainbowfish', 'Threadfin rainbowfish, male (Iriatherina werneri)',
     'A tiny, slim silvery fish with a soft gold-blue shimmer. The male has VERY long, flowing thread-like fin rays trailing from the dorsal and anal fins, black and red-edged, and a red-edged lyre-shaped tail.', { batch: 7 }],
+  ['spotted-blue-eye', 'Spotted blue-eye, male (Pseudomugil gertrudae)',
+    'A tiny, slim fish with a pointed snout and a BIG BRIGHT BLUE EYE ring. Body is pale golden-olive with a silvery-cream belly; each scale has a dark brown edge, making a fine net / dashed pattern of short dark vertical marks along the flank, and a thin dark line runs along the middle of the side to the tail. TWO dorsal fins: a small front one that is a thin bright ORANGE-YELLOW flag, and a large rounded rear one. The rear dorsal fin, the long rounded anal fin and the tail fin are BROAD, rounded and translucent pale yellow-green, covered all over in bold round BLACK SPOTS, with a thin pale edge. The pelvic fins are long and thin with bright ORANGE-YELLOW tips. Shown with all fins spread wide open, like a little display.', { batch: 9 }],
   ['forktail-blue-eye', 'Forktail blue-eye (Pseudomugil furcatus)',
     'A small slim fish with a BRIGHT BLUE EYE ring. Pale yellow-olive body. Bright YELLOW fins with black edges, and a deeply forked tail with yellow and black stripes on each lobe.', { batch: 7 }],
   ['medaka', 'Medaka / Japanese ricefish (Oryzias latipes)',

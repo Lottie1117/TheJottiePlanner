@@ -120,6 +120,7 @@ const AQ_SPECIES = [
   ['Bumblebee goby', ['bumble bee goby'], [7.0, 8.5], [10, 20], [8, 15], [24, 28]],
   ['Threadfin rainbowfish', ['threadfin rainbow', 'iriatherina'], [6.0, 7.5], [4, 12], [2, 8], [24, 29]],
   ['Forktail blue-eye', ['forktail rainbowfish', 'furcatus', 'blue eye'], [7.0, 8.0], [6, 15], [4, 10], [24, 28]],
+  ['Spotted blue-eye', ['gertrudae', 'pseudomugil gertrudae', 'gertrude\'s blue-eye', 'spotted blue eye', 'gertrudes blue eye'], [6.0, 7.5], [2, 12], [1, 6], [22, 28]],
   ['Medaka', ['ricefish', 'japanese ricefish'], [7.0, 8.0], [6, 15], [4, 10], [18, 26]],
 
   // Shrimp & snails
