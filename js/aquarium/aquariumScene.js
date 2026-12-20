@@ -74,6 +74,7 @@ const AQ_FISH_LIFE = {
   'Bumblebee goby':         { zone: 'bottom', w: 7 },
   'Threadfin rainbowfish':  { zone: 'top',    w: 10 },
   'Forktail blue-eye':      { zone: 'top',    w: 8 },
+  'Spotted blue-eye':       { zone: 'top',    w: 7 },
   'Medaka':                 { zone: 'top',    w: 9 },
   'Bamboo shrimp':          { zone: 'bottom', w: 12, crawl: true },
   'Malaysian trumpet snail':{ zone: 'bottom', w: 6,  crawl: true },

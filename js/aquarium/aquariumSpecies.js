@@ -120,6 +120,7 @@ const AQ_SPECIES = [
   ['Bumblebee goby', ['bumble bee goby'], [7.0, 8.5], [10, 20], [8, 15], [24, 28]],
   ['Threadfin rainbowfish', ['threadfin rainbow', 'iriatherina'], [6.0, 7.5], [4, 12], [2, 8], [24, 29]],
   ['Forktail blue-eye', ['forktail rainbowfish', 'furcatus', 'blue eye'], [7.0, 8.0], [6, 15], [4, 10], [24, 28]],
+  ['Spotted blue-eye', ['gertrudae', 'pseudomugil gertrudae', 'gertrude\'s blue-eye', 'spotted blue eye', 'gertrudes blue eye'], [6.0, 7.5], [2, 12], [1, 6], [22, 28]],
   ['Medaka', ['ricefish', 'japanese ricefish'], [7.0, 8.0], [6, 15], [4, 10], [18, 26]],
 
   // Shrimp & snails
@@ -201,7 +202,7 @@ const AQ_FISH_ART = {
   'Clown loach': 'clown-loach', 'German blue ram': 'german-blue-ram', 'Kuhli loach': 'kuhli-loach',
   'Angelfish': 'angelfish', 'Pea puffer': 'pea-puffer', 'Dwarf gourami': 'dwarf-gourami', 'Honey gourami': 'honey-gourami',
   'Otocinclus': 'otocinclus', 'Chili rasbora': 'chili-rasbora', 'Nerite snail': 'nerite-snail',
-  'Green neon tetra': 'green-neon-tetra', 'Emperor tetra': 'emperor-tetra', 'Buenos Aires tetra': 'buenos-aires-tetra', 'Kubotai rasbora': 'kubotai-rasbora', 'Scissortail rasbora': 'scissortail-rasbora', 'Glowlight danio': 'glowlight-danio', 'Black ruby barb': 'black-ruby-barb', 'Checker barb': 'checker-barb', 'Clown pleco': 'clown-pleco', 'Rubber lip pleco': 'rubber-lip-pleco', 'Yoyo loach': 'yoyo-loach', 'Zebra loach': 'zebra-loach', 'Chinese algae eater': 'chinese-algae-eater', 'Rainbow shark': 'rainbow-shark', 'Electric blue acara': 'electric-blue-acara', 'Bumblebee goby': 'bumblebee-goby', 'Threadfin rainbowfish': 'threadfin-rainbowfish', 'Forktail blue-eye': 'forktail-blue-eye', 'Medaka': 'medaka', 'Bamboo shrimp': 'bamboo-shrimp', 'Giant African fan shrimp': 'giant-african-fan-shrimp', 'Malaysian trumpet snail': 'malaysian-trumpet-snail', 'Assassin snail': 'assassin-snail', 'Dwarf orange crayfish': 'dwarf-orange-crayfish',
+  'Green neon tetra': 'green-neon-tetra', 'Emperor tetra': 'emperor-tetra', 'Buenos Aires tetra': 'buenos-aires-tetra', 'Kubotai rasbora': 'kubotai-rasbora', 'Scissortail rasbora': 'scissortail-rasbora', 'Glowlight danio': 'glowlight-danio', 'Black ruby barb': 'black-ruby-barb', 'Checker barb': 'checker-barb', 'Clown pleco': 'clown-pleco', 'Rubber lip pleco': 'rubber-lip-pleco', 'Yoyo loach': 'yoyo-loach', 'Zebra loach': 'zebra-loach', 'Chinese algae eater': 'chinese-algae-eater', 'Rainbow shark': 'rainbow-shark', 'Electric blue acara': 'electric-blue-acara', 'Bumblebee goby': 'bumblebee-goby', 'Threadfin rainbowfish': 'threadfin-rainbowfish', 'Forktail blue-eye': 'forktail-blue-eye', 'Spotted blue-eye': 'spotted-blue-eye', 'Medaka': 'medaka', 'Bamboo shrimp': 'bamboo-shrimp', 'Giant African fan shrimp': 'giant-african-fan-shrimp', 'Malaysian trumpet snail': 'malaysian-trumpet-snail', 'Assassin snail': 'assassin-snail', 'Dwarf orange crayfish': 'dwarf-orange-crayfish',
 
 };
 

@@ -117,6 +117,7 @@ const AQ_FISH_INFO = {
   'Bumblebee goby':           [3.5, 40, 4, 'semi', 'bottom', 0, '', 'Usually kept in slightly salty (brackish) water.'],
   'Threadfin rainbowfish':    [4, 40, 6, 'peaceful', 'top', 0, 'l'],
   'Forktail blue-eye':        [4, 40, 6, 'peaceful', 'top', 0, ''],
+  'Spotted blue-eye':         [3, 30, 6, 'peaceful', 'top', 0, '', 'Tiny and shy — best with other small, calm fish and plenty of plants.'],
   'Medaka':                   [4, 40, 6, 'peaceful', 'top', 0, '', 'Happy in cooler, unheated tanks.'],
   // Shrimp & snails
   'Cherry shrimp':            [2.5, 20, 10, 'peaceful', 'bottom', 0, 'i'],
