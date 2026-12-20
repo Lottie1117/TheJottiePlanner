@@ -32,6 +32,7 @@
  * scripts/cutout-images.py turns them into the app's transparent WebPs.
  *
  * Or run it from GitHub instead (no Cloud Shell needed): Actions → "Generate images"
+ * (it can take a small anatomy photo as base64 for one fish, used for that run only)
  * → Run workflow (.github/workflows/generate-images.yml).
  */
 import { execSync } from 'node:child_process';
